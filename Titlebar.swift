@@ -108,8 +108,10 @@ func dragUsingAccessibility(pid: pid_t, id: ID, desktop: Int) -> String? {
     let drag = mouse(.leftMouseDragged, offset), let back = mouse(.leftMouseDragged, point),
     let up = mouse(.leftMouseUp, point)
   else { return "Title bar blocked" }
-  guard CGWarpMouseCursorPosition(point) == .success else { return "Cannot reach title bar" }
-  defer { CGWarpMouseCursorPosition(original) }
+  guard desktopSessionAvailable(), CGWarpMouseCursorPosition(point) == .success else {
+    return "Cannot reach title bar"
+  }
+  defer { if desktopSessionAvailable() { CGWarpMouseCursorPosition(original) } }
   move.post(tap: .cghidEventTap)
   Thread.sleep(forTimeInterval: 0.02)
   guard desktopSessionAvailable(), let current = child(application, "AXFocusedWindow"),
@@ -118,10 +120,12 @@ func dragUsingAccessibility(pid: pid_t, id: ID, desktop: Int) -> String? {
   down.post(tap: .cghidEventTap)
   defer { up.post(tap: .cghidEventTap) }
   Thread.sleep(forTimeInterval: 0.03)
+  guard desktopSessionAvailable() else { return "Desktop unavailable" }
   drag.post(tap: .cghidEventTap)
   Thread.sleep(forTimeInterval: 0.05)
   let sent = focusUsingDesktopKey(desktop)
   if sent { Thread.sleep(forTimeInterval: 0.48) }
+  guard desktopSessionAvailable() else { return "Desktop unavailable" }
   back.post(tap: .cghidEventTap)
   Thread.sleep(forTimeInterval: 0.02)
   return sent ? nil : "Desktop shortcut unavailable"

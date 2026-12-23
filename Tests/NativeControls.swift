@@ -20,6 +20,16 @@ func trace(_ message: String) { print(message) }
     precondition(!desktopSessionAvailable(["CGSSessionScreenIsLocked": true]))
     precondition(!desktopSessionAvailable([kCGSessionOnConsoleKey as String: false]))
     precondition(desktopSessionAvailable([kCGSessionOnConsoleKey as String: true]))
+    // Impossible targets guarantee no user desktop could change even if
+    // the console becomes active during this check.
+    if !desktopSessionAvailable() {
+      let move = moveAndFollow(0, app: nil)
+      let focus = focusDesktop(0)
+      if !desktopSessionAvailable() {
+        precondition(move == "Desktop unavailable" && focus == move)
+        print("Inactive-session move and switch refusal passed")
+      }
+    }
     testHotkeys()
     testRebinding()
     try testOptionalKeys()

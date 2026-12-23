@@ -69,6 +69,7 @@ func describeFrontWindow(_ app: NSRunningApplication?, window: DesktopWindow?, s
 }
 
 func focusDesktop(_ target: Int) -> String {
+  guard desktopSessionAvailable() else { return "Desktop unavailable" }
   guard let desktop = nativeDesktops().first(where: { $0.number == target && $0.ordinary }) else {
     return "No ordinary Desktop \(target)"
   }
@@ -83,6 +84,9 @@ func focusDesktop(_ target: Int) -> String {
 func moveAndFollow(
   _ target: Int, app: NSRunningApplication?, expected: ID? = nil, reflow: (() -> Void)? = nil
 ) -> String {
+  // Both the legacy CLI and a request queued before lock can reach here
+  // without passing through the menu's current-session check.
+  guard desktopSessionAvailable() else { return "Desktop unavailable" }
   guard let app, app.activationPolicy == .regular, !app.isTerminated,
     app.isActive, !app.isHidden
   else { return "No active app" }
@@ -106,7 +110,7 @@ func moveAndFollow(
       ? "Enable Control-\(target) in Mission Control" : "Allow Wahoo Accessibility"
   }
   guard app.isActive, !app.isTerminated, !app.isHidden, desktopWindows(pid) == windows,
-    nativeDesktops() == all
+    nativeDesktops() == all, desktopSessionAvailable()
   else { return "Window or desktop changed" }
   switch plan {
   case .unavailable(let message): return message
@@ -132,7 +136,7 @@ func moveAndFollow(
     if outcome != "Desktop \(target)" {
       // Restore only if still on the original desktop and no other window
       // appeared. Never drag an unrelated window back after an app switch.
-      if !app.isTerminated, nativeDesktops() == all,
+      if desktopSessionAvailable(), !app.isTerminated, nativeDesktops() == all,
         let now = desktopWindows(pid), now.count == 1, now[0].id == id,
         now[0].spaces == [destination.id], !dockPin(app),
         relocateSingleWindow(
@@ -162,6 +166,7 @@ func confirmFocus(_ destination: Desktop, window: ID, app: NSRunningApplication)
     desktopWindows(app.processIdentifier)?.contains { $0.id == window && $0.onscreen } == true
   }
   guard visible else { return "Desktop \(number) · window not visible" }
+  guard desktopSessionAvailable() else { return "Desktop unavailable" }
   app.activate()
   if AXIsProcessTrusted(),
     let element = read(AXUIElementCreateApplication(app.processIdentifier), "AXFocusedWindow"),

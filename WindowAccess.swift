@@ -81,7 +81,7 @@ final class WindowAccess {
   }
 
   func place(_ requests: [PlacementRequest]) {
-    if requests.isEmpty { return }
+    guard !requests.isEmpty, desktopSessionAvailable() else { return }
     for req in requests {
       let ref = WindowRef(id: req.id, pid: req.pid)
       guard let element = handles[ref], windowID(element) == req.id,
@@ -92,7 +92,9 @@ final class WindowAccess {
     }
   }
   func focus(_ ref: WindowRef) {
-    guard let element = handles[ref], windowID(element) == ref.id else { return }
+    guard let element = handles[ref], windowID(element) == ref.id, desktopSessionAvailable() else {
+      return
+    }
     Window(element: element, pid: ref.pid).focus()
   }
   func release() {

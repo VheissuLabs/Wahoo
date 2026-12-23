@@ -533,7 +533,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func refreshFocus() {
     guard preferences.showFocusOutline, preferences.outlineOpacity > 0, tiler != nil, !paused,
       !needsAccess,
-      !busy, !recovering, !topology.settling, NSApp.keyWindow == nil
+      !busy, !recovering, !topology.settling, NSApp.keyWindow == nil, desktopSessionAvailable()
     else {
       focusIndicator.cancel()
       return

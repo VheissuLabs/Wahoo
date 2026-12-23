@@ -24,6 +24,7 @@ func focusUsingDesktopKey(_ number: Int) -> Bool {
   else { return false }
   down.flags = .maskControl
   up.flags = .maskControl
+  guard desktopSessionAvailable() else { return false }
   down.post(tap: .cghidEventTap)
   up.post(tap: .cghidEventTap)
   return true
