@@ -15,6 +15,7 @@ Wahoo uses Accessibility to read and change windows in other apps. That is a bro
 | Display changes | By default, Wahoo restarts the Dock once when an added display settles. The Dock may briefly disappear. Turn off **General → Refresh the Dock when a display connects** to keep display retiling without the restart. | [Display changes](../DisplayChanges.swift) · [Dock restart](../WorkspaceEvents.swift) |
 | Raycast | Off by default. When enabled, other local processes in your login session can also request the same predefined actions. The command interface accepts an action name and returns a status. **Copy Folder Path** writes the script directory to the clipboard when clicked. | [Actions](../Raycast.swift) · [Settings](../RaycastSettings.swift) · [Scripts](../Tools/raycast.sh) |
 | Installation | Wahoo checks the local Wahoo cask directory for a link to the running app. **Copy Command** copies a Homebrew upgrade command. You decide when to run it. For direct downloads, **View Latest Release** opens GitHub in your browser. | [Updates](../UpdateSettings.swift) |
+| Support summary | **General → Diagnostics → View Summary** shows versions, app architecture, installation type, display and Spaces settings, layout, permission status and counts. **Copy Summary** puts the reviewed text on the clipboard. Wahoo never submits a report. | [Summary fields](../SupportSettings.swift) · [Example](troubleshooting.md#inspect-the-running-setup) |
 
 ## What stays on disk
 

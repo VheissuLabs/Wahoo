@@ -70,6 +70,12 @@ In **Layout → Outlines**, verify that the relevant switch is on and opacity is
 
 ## Inspect the running setup
 
+For a bug report, open **Settings → General → Diagnostics → View Summary**. Review the text, then choose **Copy Summary** if you want to share it. Wahoo copies exactly what you saw, even if the desktop changes during review. Reopen the summary to refresh it.
+
+<img src="support-review.png" width="405" alt="Support summary showing version, display and layout details and status counts with a Copy Summary button">
+
+The summary includes the running app architecture. An Intel build can run on Apple silicon through Rosetta, so mention your Mac’s chip separately if relevant. The summary excludes app names, window titles, paths, keyboard combinations, rules and log messages. Nothing is uploaded. [What Wahoo reads and saves](trust.md)
+
 For a standard install, use the following read-only commands in Terminal.
 
 ```sh

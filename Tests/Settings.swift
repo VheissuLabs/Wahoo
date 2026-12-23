@@ -30,6 +30,7 @@ func trace(_ message: String) { print(message) }
     try checkOutline(output)
     checkFocus()
     try checkIssues(output: output, interactive: interactive)
+    try checkSummary(output: output, interactive: interactive)
     try checkSetup(interactive: interactive)
     try checkTransferUI(interactive: interactive, output: output)
     if interactive { try checkRecorder() }
@@ -185,6 +186,80 @@ func trace(_ message: String) { print(message) }
     model.waitingDesktops = []
     precondition(model.issue == nil)
     print("Accessibility, config and layout warnings, simultaneous errors and recovery passed")
+  }
+
+  @MainActor static func checkSummary(output: URL?, interactive: Bool) throws {
+    let model = SettingsModel()
+    model.preferences.desktopLayouts = [7: .dwindle]
+    model.preferences.disabledKeys = ["move.5"]
+    model.activeKeys = 31
+    model.conflicts = ["private combination"]
+    model.rules.set(
+      .float,
+      for: WindowName(app: "Private editor", bundle: "private.bundle", title: "Private title"),
+      byTitle: true)
+    model.waitingDesktops = [.init(number: 7, apps: ["Private editor"])]
+    model.configError = "Invalid file at /Users/private/config.json"
+    func sample() -> SupportSummary {
+      SupportSummary(
+        model: model, installation: .homebrew, version: "0.2.0",
+        system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
+        separate: true)
+    }
+    let failed = sample()
+    precondition(failed.text.contains("using last valid settings"))
+    precondition(!failed.text.lowercased().contains("private") && !failed.text.contains("/"))
+    model.configError = nil
+    let summary = sample()
+    precondition(summary.text.contains("0.2.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("31 of 32 active · conflicts 1"))
+    precondition(
+      summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))
+    precondition(!summary.text.lowercased().contains("private") && !summary.text.contains("move.5"))
+    model.paused = true
+    model.needsAccess = true
+    model.rulesReadable = false
+    precondition(sample().text.contains("Tiling paused · Accessibility required"))
+    precondition(
+      sample().text.contains("Configuration unavailable") && summary.text.contains("Tiling active"))
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.setString("unchanged", forType: .string)
+    var closed = false
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 450, height: 350), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    window.title = "Wahoo Settings Fixture"
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.appearance = NSAppearance(named: .aqua)
+    let view = NSHostingView(
+      rootView: SupportReview(summary: summary, board: board) { closed = true }
+        .background(Color(nsColor: .windowBackgroundColor)))
+    window.contentView = view
+    window.orderBack(nil)
+    defer { window.close() }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.14))
+    precondition(board.string(forType: .string) == "unchanged")
+    if let output {
+      view.layoutSubtreeIfNeeded()
+      let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+      view.cacheDisplay(in: view.bounds, to: image)
+      try image.representation(using: .png, properties: [:])!.write(
+        to: output.appendingPathComponent("support-review.png"))
+    }
+    if interactive {
+      try runProbe("CopySummary")
+      precondition(!closed && !window.isKeyWindow)
+      try runProbe("CloseSummary")
+      precondition(closed && !window.isKeyWindow)
+    } else {
+      precondition(summary.copy(to: board))
+    }
+    precondition(board.string(forType: .string) == summary.text)
+    print(
+      "Support summary excludes private app, title, path, hotkey and error text and copies only the reviewed snapshot"
+    )
   }
 
   // Render the recorder alone so it never opens a modal sheet over the

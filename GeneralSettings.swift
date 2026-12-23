@@ -23,6 +23,7 @@ enum LoginItem {
 struct GeneralSettings: View {
   @ObservedObject var model: SettingsModel
   @State private var loginStatus = SMAppService.mainApp.status
+  @State private var summary: SupportSummary?
 
   var body: some View {
     PaneHeader("General") {
@@ -111,17 +112,22 @@ struct GeneralSettings: View {
               }
             }
             Divider()
-            PreferenceRow("Diagnostics", "Show startup, shortcut and desktop events in Finder.") {
-              Button("Show Log") {
-                let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-                  "Library/Logs/Wahoo.log")
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+            PreferenceRow("Diagnostics", "Review a summary or reveal the local log in Finder.") {
+              HStack {
+                Button("View Summary…") { summary = SupportSummary(model: model) }
+                Button("Show Log") {
+                  let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                    "Library/Logs/Wahoo.log")
+                  NSWorkspace.shared.activateFileViewerSelecting([url])
+                }
               }
             }
           }
         }
         UpdateSettings()
       }.padding(.horizontal, 28).padding(.bottom, 24)
+    }.sheet(item: $summary) { snapshot in
+      SupportReview(summary: snapshot) { summary = nil }
     }.onAppear { refreshLogin() }
       .onChange(of: model.preferences.openAtLogin) { refreshLogin() }
       .onReceive(

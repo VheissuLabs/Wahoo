@@ -80,6 +80,8 @@ case "Issue": press("AXButton", "status.issue")
 case "Access": press("AXButton", "issue.access")
 case "Reload": press("AXButton", "issue.reload")
 case "CheckLayout": press("AXButton", "issue.checkLayout")
+case "CopySummary": press("AXButton", "diagnostics.copy")
+case "CloseSummary": press("AXButton", "Done")
 case "Cancel": press("AXButton", "Cancel")
 case "Restore":
   press("AXButton", "Restore Default")

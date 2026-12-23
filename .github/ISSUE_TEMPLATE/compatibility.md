@@ -8,6 +8,8 @@ title: ""
 
 ## Environment
 
+<!-- General → Diagnostics → View Summary can help with these details. The app architecture alone cannot distinguish Rosetta from physical Intel hardware. -->
+
 - Wahoo version and install method
 - macOS version
 - Apple silicon, physical Intel or Rosetta

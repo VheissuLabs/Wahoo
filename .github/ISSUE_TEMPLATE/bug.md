@@ -18,6 +18,8 @@ What did you expect instead? A sketch of the windows before and after helps.
 
 ## Setup
 
+<!-- If your version has General → Diagnostics → View Summary, review and paste that short summary here if you wish. -->
+
 - Wahoo version and install method (Homebrew, DMG, ZIP or local build)
 - macOS version and chip (Apple silicon or Intel)
 - Displays and desktop numbers involved

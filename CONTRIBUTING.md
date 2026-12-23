@@ -6,7 +6,7 @@ Wahoo tiles ordinary windows on the macOS desktops people already use. Keep Syst
 
 Check [troubleshooting](docs/troubleshooting.md), then [open a report](https://github.com/VheissuLabs/Wahoo/issues/new/choose). A numbered sketch is especially useful. For example, “Desktop 3 had A on the left and B on the right. I moved A to Desktop 4. B stayed half width after I swiped back.”
 
-Reports are public. Replace titles with A and B. Crop screenshots, hide personal paths and review any diagnostic output first. Please leave out full logs, private documents, credentials and exact-title rules. [What Wahoo reads and saves](docs/trust.md)
+Reports are public. Replace titles with A and B. Crop screenshots, hide personal paths and review any diagnostic output first. You can include the [support summary](docs/troubleshooting.md#inspect-the-running-setup) if available. Please leave out full logs, private documents, credentials and exact-title rules. [What Wahoo reads and saves](docs/trust.md)
 
 A short [compatibility report](docs/compatibility.md) helps even when everything works. Reports from physical Intel Macs, multiple displays and older supported macOS releases are particularly useful.
 
