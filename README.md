@@ -154,6 +154,8 @@ Build from this directory with Xcode and its command-line tools. The optional lo
 
 The tests cover layout geometry, focus changes, drop previews, mouse drops, shortcut ownership, placement rules, preference persistence, menu timing, display changes and rendering Settings. The interactive Settings test uses a hidden window and an in-memory model. The live Space tests use disposable windows and leave the active desktop in place. They need at least two ordinary desktops on the main display. The live tiler and interactive Settings tests also require the test host's Accessibility access.
 
+Only one copy manages windows at a time, even when a development build uses a different identifier. Quit the running copy from the four-tile menu before trying another. The diagnostic commands remain available while Wahoo runs.
+
 For read-only diagnostics, run
 
     Wahoo.app/Contents/MacOS/Wahoo --check-config docs/config.example.json

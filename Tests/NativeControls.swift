@@ -11,10 +11,30 @@ func trace(_ message: String) { print(message) }
       try checkScripts(CommandLine.arguments[2])
       return
     }
+    if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--test-lock" {
+      let folder = URL(fileURLWithPath: CommandLine.arguments[2])
+      exit(try ManagerLock(in: folder) == nil ? 0 : 1)
+    }
+    try testInstance()
     testHotkeys()
     testRebinding()
     testWindowCoverage()
     testMenu()
+  }
+
+  static func testInstance() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let process = Process()
+    process.executableURL = Bundle.main.executableURL
+    process.arguments = ["--test-lock", directory.path]
+    try withExtendedLifetime(ManagerLock(in: directory)!) { _ in
+      try process.run()
+      process.waitUntilExit()
+      precondition(process.terminationStatus == 0)
+    }
+    precondition((try? ManagerLock(in: directory)) != nil)
+    print("Competing manager refused and shared lock released on exit")
   }
 
   static func testHotkeys() {

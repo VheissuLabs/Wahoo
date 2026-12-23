@@ -186,11 +186,21 @@ if CommandLine.arguments.contains("--check-menu") {
   WindowAccess().release()
   exit(0)
 }
-if let bundle = Bundle.main.bundleIdentifier,
-  NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
-    .contains(where: { $0.processIdentifier != getpid() && !$0.isTerminated })
-{
-  print("Wahoo is already running. Use the menu to change tiling modes.")
+let managerLock: ManagerLock
+do {
+  guard ManagerLock.runningCopy == nil, let lock = try ManagerLock() else {
+    print("Wahoo is already running. Quit the active copy before starting this one.")
+    exit(0)
+  }
+  managerLock = lock
+} catch {
+  let message = "Could not lock the Wahoo application support folder. \(error.localizedDescription)"
+  print(message)
+  trace(message)
+  exit(1)
+}
+if CommandLine.arguments.contains("--check-instance") {
+  print("No other Wahoo manager is running.")
   exit(0)
 }
 app.delegate = controls
@@ -198,4 +208,4 @@ signal(SIGTERM, SIG_IGN)
 let termination = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 termination.setEventHandler { app.terminate(nil) }
 termination.resume()
-app.run()
+withExtendedLifetime(managerLock) { app.run() }
