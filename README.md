@@ -83,6 +83,8 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 
 A fifth window splits the upper-left tile. Further windows repeat the pattern inside the four corners. **Dwindle** splits the focused tile along its longer edge when possible. Each desktop keeps its own order and splits. Wahoo picks up compatible arrangements on launch.
 
+Choose **Layout → Desktops…** to [set a different layout for a desktop](docs/configuration.md#a-different-layout-on-one-desktop). Set it back to **Default** to follow the main layout again.
+
 ### Change the three-window split
 
 Focus window 3 and press **Control–Option–Shift–H** to give window 2 the entire right column. **Control–Option–Shift–L** puts window 3 back on the right.
@@ -108,7 +110,7 @@ Turn on **Hide when alone** to suppress the focus outline on a desktop with just
 - Hold **Option** as you drop a tile to float it at that position. An ordinary drag moves a floating window freely.
 - To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⇧⌥Space** or choose **Tile this window** in the menu. These actions affect only that window and leave saved app rules intact.
 - Drag an inside edge to resize adjacent tiles together. You can change the drag behavior or turn off divider resizing under **Layout**.
-- The preview count changes the illustrations only. Selecting a layout or changing the spacing takes effect across desktops. Window gaps and edge padding start at 8 points each.
+- The preview count changes the illustrations only. Spacing is shared across desktops. Window gaps and edge padding start at 8 points each.
 
 ## Window rules
 

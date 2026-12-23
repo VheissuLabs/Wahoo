@@ -16,6 +16,7 @@ struct Configuration: Equatable {
   private struct Document: Codable {
     let version: Int
     let layout: String
+    let desktopLayouts: [String: String]?
     let gap, padding: Int
     let drag: String
     let dragToResize, showFocusOutline, showDropOutline, hideFocusWhenAlone: Bool
@@ -30,7 +31,12 @@ struct Configuration: Equatable {
   func encoded() throws -> Data {
     let p = preferences
     let doc = Document(
-      version: 1, layout: p.layout.rawValue, gap: p.gap, padding: p.padding,
+      version: 1, layout: p.layout.rawValue,
+      desktopLayouts: p.desktopLayouts.isEmpty
+        ? nil
+        : Dictionary(
+          uniqueKeysWithValues: p.desktopLayouts.map { (String($0.key), $0.value.rawValue) }),
+      gap: p.gap, padding: p.padding,
       drag: p.drag.rawValue, dragToResize: p.dragToResize, showFocusOutline: p.showFocusOutline,
       showDropOutline: p.showDropOutline, hideFocusWhenAlone: p.hideFocusWhenAlone,
       outlineColor: p.outlineRGB.map { String(format: "#%06X", $0) } ?? "accent",
@@ -49,6 +55,12 @@ struct Configuration: Equatable {
     guard let input = try JSONSerialization.jsonObject(with: data) as? [String: Any],
       var fields = try JSONSerialization.jsonObject(with: Self().encoded()) as? [String: Any]
     else { throw Problem("Expected a JSON object in config.json.") }
+    // Omit empty overrides when writing so an untouched file remains
+    // readable by releases that predate per-desktop layouts.
+    fields["desktopLayouts"] = [String: String]()
+    if let layouts = input["desktopLayouts"], !(layouts is [String: String]) {
+      throw Problem("Use a desktop number and a layout name for each entry in desktopLayouts.")
+    }
     for (key, value) in input {
       guard fields[key] != nil else { throw Problem("Unknown setting “\(key)”.") }
       fields[key] = value
@@ -79,6 +91,12 @@ struct Configuration: Equatable {
     }
     var p = Preferences()
     p.layout = layout
+    for (key, name) in doc.desktopLayouts ?? [:] {
+      guard let number = Int(key), number > 0, String(number) == key,
+        let value = TileLayout(rawValue: name)
+      else { throw Problem("Use a positive desktop number and Fib or Dwindle in desktopLayouts.") }
+      p.desktopLayouts[number] = value
+    }
     p.drag = drag
     p.gap = doc.gap
     p.padding = doc.padding
@@ -193,6 +211,9 @@ final class ConfigurationFile {
     next.preferences = new
     // A command line override is only for this launch.
     if old.layout == new.layout { next.preferences.layout = saved.preferences.layout }
+    if old.desktopLayouts == new.desktopLayouts {
+      next.preferences.desktopLayouts = saved.preferences.desktopLayouts
+    }
     try save(next)
   }
 

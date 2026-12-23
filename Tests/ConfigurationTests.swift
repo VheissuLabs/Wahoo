@@ -12,6 +12,14 @@ func checkConfiguration() throws {
   let oldRules = folder.appendingPathComponent("rules.json")
 
   let initial = Preferences.load(from: store, arguments: [])
+  let mixed = try Configuration.decode(Data(#"{"desktopLayouts":{"3":"Dwindle","5":"Fib"}}"#.utf8))
+  precondition(mixed.preferences.desktopLayouts == [3: .dwindle, 5: .fib])
+  let mixedCopy = try Configuration.decode(mixed.encoded())
+  precondition(
+    mixedCopy == mixed
+      && mixed.preferences.overridingLayout(arguments: ["--fib"]).desktopLayouts.isEmpty)
+  let legacy = try String(decoding: Configuration().encoded(), as: UTF8.self)
+  precondition(!legacy.contains("desktopLayouts"))
   precondition(initial == Preferences() && initial.layout == .fib && initial.drag == .swap)
   precondition(initial.showFocusOutline && initial.showDropOutline && initial.outlineRGB == nil)
   precondition(!initial.hideFocusWhenAlone && initial.outlineOpacity == 100)
@@ -95,6 +103,9 @@ func checkConfiguration() throws {
   } catch is Configuration.Problem {}
   precondition((try? Data(contentsOf: real)) == bytes)
   let invalid = [
+    #"{"desktopLayouts":{"01":"Fib"}}"#, #"{"desktopLayouts":{"0":"Fib"}}"#,
+    #"{"desktopLayouts":{"2":"Other"}}"#, #"{"desktopLayouts":null}"#,
+    #"{"desktopLayouts":{"1":1}}"#, #"{"desktopLayouts":[]}"#,
     "{", "[]", #"{"version":2}"#, #"{"unknown":42}"#, #"{"layout":"Typo"}"#,
     #"{"gap":41}"#, #"{"outlineOpacity":-1}"#, #"{"outlineOpacity":101}"#,
     ##"{"outlineColor":"#xyzxyz"}"##, #"{"disabledKeys":["Nope"]}"#,

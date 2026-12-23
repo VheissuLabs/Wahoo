@@ -46,6 +46,23 @@ To leave ⌘1 to your browser, keep the screenshot shortcut ⇧⌘5, and move th
 
 Turning off a Wahoo shortcut frees it for other apps. A disabled action keeps its chosen binding, so it comes back with the same key when enabled again. You can exchange two bindings in one save. Every action needs a unique combination, including disabled actions.
 
+## A different layout on one desktop
+
+Choose **Layout → Desktops…** and change a desktop from **Default** to **Fib** or **Dwindle**. The normal Layout cards, menu layout choices and Raycast layout commands set the default. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
+
+For example, keep Fib everywhere except Desktop 3.
+
+```json
+{
+  "layout": "Fib",
+  "desktopLayouts": { "3": "Dwindle" }
+}
+```
+
+These choices follow Wahoo's numbered desktops. If macOS renumbers them, the preference applies to the new occupant of that number. A saved number with no available desktop remains listed until cleared. Only the layout choice is saved. Window IDs and temporary positions stay out of the file.
+
+Wahoo omits `desktopLayouts` when there are no overrides. If you share a config with a Mac running 0.1.1, upgrade it before adding this field. Earlier versions flag it as unknown.
+
 ## Put it in dotfiles
 
 The config directory or just the file can be a symbolic link. Wahoo follows the link to save the target and watches for changes, including replacements made by an editor or Git.
@@ -97,6 +114,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | --- | --- | --- |
 | `version` | `1` | File format version |
 | `layout` | `"Fib"` | `"Fib"` or `"Dwindle"` |
+| `desktopLayouts` | Omitted | Optional map of desktop numbers to `"Fib"` or `"Dwindle"` |
 | `gap` | `8` | Space between tiles, 0–40 points |
 | `padding` | `8` | Space around the desktop, 0–40 points |
 | `drag` | `"Swap tiles"` | `"Swap tiles"`, `"Float window"` or `"Snap back"` |

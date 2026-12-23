@@ -29,6 +29,7 @@ struct TileSnapshot {
   var focused: ID?
   var incomplete: Set<BoardKey> = []
   var displays: [String: CGRect] = [:]
+  var numbers: [UInt64: Int] = [:]
   var byID: [ID: TileWindow] { Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) }) }
 
   // Count visible standard windows before placement rules filter out floaters.
@@ -59,6 +60,7 @@ struct Board {
   var tree: Tree?
   var focus: ID?
   var area: CGRect = .zero
+  private(set) var selectedLayout: TileLayout?
   private var history: [Tree] = []
   // Tree traversal is left-to-right. A separate arrival order keeps clockwise
   // positions stable across focus changes, minimize, floating, and moves.
@@ -81,6 +83,8 @@ struct Board {
     _ ids: [ID], in rect: CGRect, existing: Set<ID>, limits: [ID: CGSize], layout: TileLayout,
     gap: CGFloat = defaultGap
   ) {
+    if let selectedLayout, selectedLayout != layout { resetSplits() }
+    selectedLayout = layout
     self.gap = gap
     let active = Set(ids)
     if !arrivals.prefix(3).allSatisfy(existing.contains) { thirdOnLeft = false }
@@ -147,19 +151,26 @@ struct Board {
 
 struct TileEngine {
   private(set) var layout: TileLayout
+  private(set) var desktopLayouts: [Int: TileLayout]
   var rules = Rules()
 
   var gap: CGFloat
-  init(layout: TileLayout = .dwindle, gap: CGFloat = defaultGap) {
+  init(
+    layout: TileLayout = .dwindle, gap: CGFloat = defaultGap,
+    desktopLayouts: [Int: TileLayout] = [:]
+  ) {
     self.layout = layout
     self.gap = gap
+    self.desktopLayouts = desktopLayouts
   }
 
-  mutating func select(_ layout: TileLayout) {
-    guard layout != self.layout else { return }
+  mutating func select(_ layout: TileLayout, desktopLayouts: [Int: TileLayout]? = nil) {
     self.layout = layout
-    for key in Array(boards.keys) { boards[key]?.resetSplits() }
-    targets.removeAll()
+    if let desktopLayouts { self.desktopLayouts = desktopLayouts }
+  }
+
+  func layout(for key: BoardKey, in snapshot: TileSnapshot) -> TileLayout {
+    snapshot.numbers[key.space].flatMap { desktopLayouts[$0] } ?? layout
   }
   private(set) var boards = [BoardKey: Board]()
   private(set) var targets = [ID: CGRect]()
@@ -222,7 +233,8 @@ struct TileEngine {
   // tall, reuse the same split as a mouse drop. Otherwise exchange its slots.
   @discardableResult
   mutating func stack(_ w: TileWindow, left: Bool) -> Bool {
-    guard layout == .fib, w.visible, placement(w) == .tile, targets[w.id] != nil,
+    guard boards[w.board]?.selectedLayout == .fib, w.visible, placement(w) == .tile,
+      targets[w.id] != nil,
       var board = boards[w.board], let trio = board.tree?.trio, trio.order.contains(w.id)
     else { return false }
     if trio.stackOnLeft == left {
@@ -258,6 +270,7 @@ struct TileEngine {
     var changes = [ID: CGRect]()
     for (key, area) in snapshot.areas {
       let windows = groups[key] ?? []
+      let layout = layout(for: key, in: snapshot)
       if snapshot.incomplete.contains(key) {
         for w in windows where live.contains(w.id) { next[w.id] = targets[w.id] }
         continue
@@ -404,7 +417,7 @@ extension TileEngine {
         let oldTree = board.tree, oldTree.ids.contains(w.id), oldTree.ids.contains(other.id)
       else { return nil }
       var zone = frame
-      if layout == .fib, oldTree.trio?.tall == other.id {
+      if layout(for: w.board, in: after) == .fib, oldTree.trio?.tall == other.id {
         // Reserve the center for the existing swap gesture. The preview
         // expires immediately when the pointer crosses between thirds.
         let band = frame.height / 3
@@ -459,7 +472,8 @@ extension TileEngine {
     .map(\.id).sorted()
     var board = boards[w.board] ?? Board()
     board.update(
-      ids, in: area, existing: Set(after.owners.keys), limits: limits, layout: layout, gap: gap)
+      ids, in: area, existing: Set(after.owners.keys), limits: limits,
+      layout: layout(for: w.board, in: after), gap: gap)
     guard let tree = board.tree, Set(tree.ids) == Set(ids) else { return nil }
     let frames = tree.frames(area, limits: limits, gap: gap)
     let column = frames.filter { _, rect in

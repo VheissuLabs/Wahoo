@@ -261,6 +261,16 @@ func trace(_ message: String) { print(message) }
       }
     }
     precondition(!window.isKeyWindow && dismissed == (interactive ? 2 : 0))
+    model.layoutDesktops = [3]
+    holder.rootView = AnyView(DesktopLayoutSettings(model: model) {})
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.14))
+    if interactive {
+      try runProbe("DesktopLayout")
+      precondition(
+        model.preferences.desktopLayouts == [3: .dwindle] && model.preferences.layout == .fib)
+      try runProbe("LayoutDefaults")
+      precondition(model.preferences.desktopLayouts.isEmpty)
+    }
     print("Setup access, conflicts, missing desktops and preset review passed")
   }
 

@@ -92,6 +92,9 @@ struct ConfigurationReview: View {
           "Window rules",
           "\(rules.count) total · \(rules.filter { $0.title != nil }.count) exact titles")
         Divider()
+        if !settings.desktopLayouts.isEmpty {
+          row("Desktop overrides", String(settings.desktopLayouts.count))
+        }
         row("Open at login", settings.openAtLogin ? "On" : "Off")
         row("Refresh Dock on connect", settings.refreshDock ? "On" : "Off")
         row("Accept local Raycast commands", settings.raycastCommands ? "On" : "Off")

@@ -70,6 +70,8 @@ case "Shortcuts":
 case "Record": press("AXButton", "Save")
 case "SetupAccess": press("AXButton", "setup.access")
 case "Preset": press("AXButton", "Apply Preset")
+case "DesktopLayout": press("AXRadioButton", "Dwindle")
+case "LayoutDefaults": press("AXButton", "Use Default for All")
 case "Import", "Reset": press("AXButton", "config.confirm")
 case "Issue": press("AXButton", "status.issue")
 case "Access": press("AXButton", "issue.access")

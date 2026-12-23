@@ -203,7 +203,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if tiler == nil {
       tiler = Tiler(
         access: WindowAccess(), rules: rules, layout: preferences.layout,
-        gap: CGFloat(preferences.gap))
+        gap: CGFloat(preferences.gap), desktopLayouts: preferences.desktopLayouts)
       startWatching()
     } else {
       windowEvents.watchRegularApps()
@@ -249,9 +249,12 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     guard let service = tiler,
       old.layout != next.layout || old.gap != next.gap || old.padding != next.padding
+        || old.desktopLayouts != next.desktopLayouts
     else { return }
     cancelDrag()
-    queue.async { service.select(next.layout, gap: CGFloat(next.gap)) }
+    queue.async {
+      service.select(next.layout, gap: CGFloat(next.gap), desktopLayouts: next.desktopLayouts)
+    }
     if old.layout != next.layout { report("Wahoo · \(next.layout.rawValue)") }
     schedule()
   }

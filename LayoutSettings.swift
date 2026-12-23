@@ -3,6 +3,7 @@ import SwiftUI
 struct LayoutSettings: View {
   @ObservedObject var model: SettingsModel
   @State private var count = 4
+  @State private var showDesktops = false
   private var prefs: Preferences { model.preferences }
   private var optionHint: String {
     let action = prefs.drag == .float ? "Hold ⌥ to swap." : "Hold ⌥ to float."
@@ -18,6 +19,12 @@ struct LayoutSettings: View {
         }
       }.labelsHidden().pickerStyle(.segmented).frame(width: 168)
         .help("Number of windows in the previews")
+      Button(
+        prefs.desktopLayouts.isEmpty ? "Desktops…" : "Desktops (\(prefs.desktopLayouts.count))…"
+      ) {
+        model.checkDesktopKeys()
+        showDesktops = true
+      }.accessibilityLabel("Desktop layouts")
     }
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
@@ -67,7 +74,59 @@ struct LayoutSettings: View {
         }
         OutlineSettings(model: model)
       }.padding(.horizontal, 28).padding(.bottom, 18)
+    }.sheet(isPresented: $showDesktops) {
+      DesktopLayoutSettings(model: model) { showDesktops = false }
     }
+  }
+}
+
+struct DesktopLayoutSettings: View {
+  @ObservedObject var model: SettingsModel
+  let dismiss: () -> Void
+
+  var body: some View {
+    let saved = model.preferences.desktopLayouts
+    let numbers = model.layoutDesktops.union(saved.keys).sorted()
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Desktop layouts").font(.title3.weight(.semibold))
+      Text(
+        "Choose a layout by desktop number. Default follows your main layout, currently \(model.preferences.layout.rawValue)."
+      )
+      .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
+      if numbers.isEmpty {
+        Text("No ordinary desktops detected. Return to a desktop and try again.")
+      } else {
+        ScrollView {
+          PreferenceBox {
+            ForEach(numbers, id: \.self) { number in
+              if number != numbers.first { Divider() }
+              PreferenceRow(
+                "Desktop \(number)", model.layoutDesktops.contains(number) ? nil : "Unavailable"
+              ) {
+                Picker(
+                  "Desktop \(number) layout",
+                  selection: Binding(
+                    get: { model.preferences.desktopLayouts[number] },
+                    set: { model.preferences.desktopLayouts[number] = $0 })
+                ) {
+                  Text("Default").tag(TileLayout?.none)
+                  ForEach(TileLayout.allCases, id: \.self) { layout in
+                    Text(layout.rawValue).tag(Optional(layout))
+                  }
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 240)
+              }
+            }
+          }
+        }.frame(height: min(285, CGFloat(numbers.count) * 52 + 4))
+      }
+      if let error = model.configError { Text(error).foregroundStyle(.orange) }
+      HStack {
+        Button("Use Default for All") { model.preferences.desktopLayouts = [:] }.disabled(
+          saved.isEmpty)
+        Spacer()
+        Button("Done", action: dismiss).keyboardShortcut(.defaultAction)
+      }
+    }.frame(width: 426).padding(22)
   }
 }
 

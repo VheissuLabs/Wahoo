@@ -20,9 +20,9 @@ final class Tiler {
 
   init(
     access: WindowAccess, rules: Rules, layout: TileLayout = .fib, gap: CGFloat = defaultGap,
-    onlyPIDs: Set<Int32>? = nil
+    desktopLayouts: [Int: TileLayout] = [:], onlyPIDs: Set<Int32>? = nil
   ) {
-    engine = TileEngine(layout: layout, gap: gap)
+    engine = TileEngine(layout: layout, gap: gap, desktopLayouts: desktopLayouts)
     self.access = access
     self.onlyPIDs = onlyPIDs
     engine.rules = rules
@@ -52,8 +52,8 @@ final class Tiler {
     misses.removeAll()
   }
 
-  func select(_ layout: TileLayout, gap: CGFloat? = nil) {
-    engine.select(layout)
+  func select(_ layout: TileLayout, gap: CGFloat? = nil, desktopLayouts: [Int: TileLayout]? = nil) {
+    engine.select(layout, desktopLayouts: desktopLayouts)
     if let gap { engine.gap = gap }
     lastInventory = nil
     misses.removeAll()

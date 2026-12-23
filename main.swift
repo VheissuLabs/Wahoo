@@ -111,16 +111,19 @@ if CommandLine.arguments.contains("--preview") {
     exit(1)
   }
   let preferences = configuration.preferences
-  var engine = TileEngine(layout: preferences.layout, gap: CGFloat(preferences.gap))
+  var engine = TileEngine(
+    layout: preferences.layout, gap: CGFloat(preferences.gap),
+    desktopLayouts: preferences.desktopLayouts)
   engine.rules = configuration.rules
   let changes = engine.arrange(snapshot)
   print(
     "Read-only \(engine.layout.rawValue) preview ·", "Accessibility"
   )
   for w in snapshot.windows {
-    let space = nativeDesktops().first { $0.id == w.board.space }?.number ?? 0
+    let space = snapshot.numbers[w.board.space] ?? 0
     print(
       "Desktop", space, w.name.app, w.id, engine.placement(w).rawValue,
+      engine.layout(for: w.board, in: snapshot).rawValue,
       w.frame, changes[w.id].map { "→ \($0)" } ?? "unchanged")
   }
   print("Unknown windows on", snapshot.incomplete.count, "desktops")

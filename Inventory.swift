@@ -84,6 +84,7 @@ struct WindowCoverage {
 // Skip the transition if there is no stable mapping between displays and Spaces.
 struct Inventory: Equatable {
   let areas: [BoardKey: CGRect]
+  let numbers: [UInt64: Int]
   let screenBounds: [String: CGRect]
   let active: Set<BoardKey>
   let owners: [ID: Int32]
@@ -98,6 +99,8 @@ struct Inventory: Equatable {
     var active = Set<BoardKey>()
     var areas = [BoardKey: CGRect]()
     var homes = [UInt64: [Region]]()
+    var numbers = [UInt64: Int]()
+    var number = 0
     for group in groups {
       guard let current = group["Current Space"] as? [String: Any],
         let id = current["id64"] as? UInt64,
@@ -107,8 +110,13 @@ struct Inventory: Equatable {
       let matches =
         groups.count == 1 ? screens : screens.filter { $0.display.lowercased() == label }
       guard !matches.isEmpty else { return nil }
-      for space in spaces where space["type"] as? Int == 0 {
+      for space in spaces {
+        // Match nativeDesktops() using this same inventory. A second query
+        // could see a different order during a display or Space transition.
+        number += 1
+        guard space["type"] as? Int == 0 else { continue }
         guard let sid = space["id64"] as? UInt64, sid > 0 else { continue }
+        numbers[sid] = number
         homes[sid] = matches
         for region in matches {
           let key = BoardKey(display: region.display, space: sid)
@@ -156,6 +164,7 @@ struct Inventory: Equatable {
     screenBounds = Dictionary(
       screens.map { ($0.display, $0.bounds) }, uniquingKeysWith: { a, _ in a })
     self.areas = areas
+    self.numbers = numbers
     self.active = active
     self.rows = rows
     self.owners = owners
@@ -184,7 +193,7 @@ struct Inventory: Equatable {
     let focus = list.first { $0.id == inspection.focus && $0.pid == front && $0.visible }?.id
     return TileSnapshot(
       areas: areas, windows: list, owners: owners, focused: focus, incomplete: incomplete,
-      displays: screenBounds)
+      displays: screenBounds, numbers: numbers)
   }
 }
 

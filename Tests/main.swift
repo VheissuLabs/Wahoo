@@ -104,6 +104,43 @@ let slack = window(68, "Slack", desktop3, CGRect(x: 15, y: 210, width: 650, heig
 let mail = window(71, "Mail", picture, area)
 let dialog = window(98, "Terminal", desktop4, right, resize: false)
 let before = snapshot([editor, browser4, slack, mail, dialog])
+do {
+  let first = (1...4).map { window(ID($0), "Editor", desktop3, macArea) }
+  let second = (5...8).map { window(ID($0), "Browser", desktop4, macArea) }
+  var mixed = snapshot(first + second, 1)
+  mixed.numbers = [desktop3.space: 3, desktop4.space: 4]
+  var tiled = TileEngine(layout: .fib, desktopLayouts: [4: .dwindle])
+  _ = tiled.arrange(mixed)
+  precondition(tiled.targets.count == 8 && tiled.targets[5] == left)
+  precondition(tiled.targets[1]!.height < left.height)
+  var wide = first[0]
+  wide.frame = tiled.targets[1]!
+  wide.frame.size.width += 121
+  tiled.resize(wide)
+  _ = tiled.arrange(mixed)
+  let changed = tiled.boards[desktop3]!.tree!
+  let resized = tiled.targets[1]
+  precondition(resized == wide.frame)
+  tiled.select(.fib, desktopLayouts: [:])
+  _ = tiled.arrange(mixed)
+  precondition(tiled.targets[5]!.height < left.height)
+  precondition(tiled.boards[desktop3]?.tree == changed && tiled.targets[1] == resized)
+  tiled.select(.dwindle, desktopLayouts: [3: .fib])
+  _ = tiled.arrange(mixed)
+  precondition(tiled.targets[5] == left && tiled.targets[1] == resized)
+  mixed.windows.removeAll { $0.id == 4 }
+  mixed.owners[4] = nil
+  _ = tiled.arrange(mixed)
+  precondition(tiled.stack(first[2], left: true))
+  _ = tiled.arrange(mixed)
+  precondition(tiled.targets[3]!.minX == left.minX && tiled.targets[2]!.height == left.height)
+  // Preferences follow desktop numbers if Mission Control changes the order.
+  mixed.numbers = [desktop3.space: 4, desktop4.space: 3]
+  _ = tiled.arrange(mixed)
+  precondition(!tiled.stack(first[2], left: true) && tiled.targets[5]!.height < left.height)
+  print(
+    "Mixed desktop layouts, divider preservation, corner actions and desktop renumbering passed")
+}
 precondition(before.windowsWithNeighbors.isEmpty)
 precondition(
   snapshot([browser3, slack, mail, editor]).windowsWithNeighbors == [browser3.ref, slack.ref])

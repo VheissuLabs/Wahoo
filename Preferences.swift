@@ -5,6 +5,7 @@ import Combine
 struct Preferences: Equatable {
   static let spacing = 0...40
   var layout: TileLayout = .fib
+  var desktopLayouts: [Int: TileLayout] = [:]
   var gap = Int(defaultGap)
   var padding = Int(defaultGap)
   var dragToResize = true
@@ -53,8 +54,10 @@ struct Preferences: Equatable {
     var result = self
     if arguments.contains("--fib") {
       result.layout = .fib
+      result.desktopLayouts = [:]
     } else if arguments.contains("--tile") || arguments.contains("--dwindle") {
       result.layout = .dwindle
+      result.desktopLayouts = [:]
     }
     return result
   }
@@ -135,6 +138,7 @@ final class SettingsModel: ObservableObject {
   @Published var conflicts: [String] = []
   @Published var desktopKeys = Set<Int>()
   @Published var desktopNumbers = Set<Int>()
+  @Published var layoutDesktops = Set<Int>()
   var missingDesktopKeys: [Int] {
     desktopNumbers.subtracting(desktopKeys).sorted()
   }
@@ -147,8 +151,8 @@ final class SettingsModel: ObservableObject {
   init(_ preferences: Preferences = Preferences()) { self.preferences = preferences }
 
   func checkDesktopKeys() {
-    desktopNumbers = Set(
-      nativeDesktops().filter { $0.ordinary && (1...9).contains($0.number) }.map(\.number))
+    layoutDesktops = Set(nativeDesktops().filter(\.ordinary).map(\.number))
+    desktopNumbers = layoutDesktops.filter { (1...9).contains($0) }
     desktopKeys = Set((1...9).filter { desktopKey($0) != nil })
   }
 }
