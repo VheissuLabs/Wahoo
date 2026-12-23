@@ -32,6 +32,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var schedulePending = false
   private var scanRunning = false
   private var forceScan = false
+  private var discovery = WindowDiscovery()
+  private var discoveryCheck: DispatchWorkItem?
   private lazy var outline: WindowOutline = {
     let panel = WindowOutline()
     panel.setOpacity(preferences.outlineOpacity)
@@ -197,6 +199,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     state.activeKeys = 0
     state.conflicts = []
     cancelDrag()
+    stopDiscovery()
     windowEvents.update([])
     report("Allow Wahoo Accessibility")
     watchForAccess()
@@ -300,7 +303,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       NSWorkspace.didWakeNotification,
     ] {
       observers.append(
-        center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
           guard let self else { return }
           if name == NSWorkspace.activeSpaceDidChangeNotification {
             self.windowsWithNeighbors.removeAll()
@@ -308,6 +311,13 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
           }
           if name == NSWorkspace.didTerminateApplicationNotification && !self.unavailable.isEmpty {
             self.registerKeys()
+          }
+          if name == NSWorkspace.didLaunchApplicationNotification, !self.paused,
+            self.tiler != nil, !self.needsAccess, desktopSessionAvailable(),
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+            app.activationPolicy == .regular, app.processIdentifier > 0
+          {
+            self.discovery.launched(app.processIdentifier)
           }
           if self.tiler != nil && !self.needsAccess
             && (name == NSWorkspace.didLaunchApplicationNotification
@@ -338,6 +348,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         [weak self] _ in
         self?.settleScreens?.cancel()
         self?.cancelDrag()
+        self?.stopDiscovery()
         self?.topology.sleep()
       })
     observers.append(
@@ -560,6 +571,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in
       guard desktopSessionAvailable() else {
         self?.cancelDrag()
+        self?.stopDiscovery()
         return
       }
       self?.checkAccess()
@@ -638,15 +650,38 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self.mouseMonitor = nil
     }
     forceScan = false
+    stopDiscovery()
     cancelDrag()
   }
 
-  private func schedule(force: Bool = true) {
+  private func stopDiscovery() {
+    discoveryCheck?.cancel()
+    discoveryCheck = nil
+    discovery = WindowDiscovery()
+  }
+
+  private func retryDiscovery(found: Set<Int32>, missing: Set<WindowRef>) {
+    discoveryCheck?.cancel()
+    discoveryCheck = nil
+    guard let retry = discovery.retry(found: found, missing: missing) else { return }
+    let work = DispatchWorkItem { [weak self] in
+      self?.discoveryCheck = nil
+      guard let self, desktopSessionAvailable(), !self.paused, !self.needsAccess else { return }
+      // If only a process is known, the cheap inventory comparison is enough.
+      // Once the window is visible, its geometry can stay identical while AX
+      // becomes ready. Bypass the five-second cache for that case.
+      self.schedule(force: retry.inspect, delay: 0)
+    }
+    discoveryCheck = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + retry.delay, execute: work)
+  }
+
+  private func schedule(force: Bool = true, delay: TimeInterval = 0.045) {
     guard tiler != nil, !needsAccess, !paused, !topology.settling, !recovering else { return }
     forceScan = forceScan || force
     guard !busy, !schedulePending, !scanRunning else { return }
     schedulePending = true
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
       self.schedulePending = false
       guard let service = self.tiler, !self.needsAccess, !self.paused, !self.busy,
         !self.scanRunning,
@@ -670,9 +705,14 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let inspected = previous != service.lastInspection
         let neighbors = inspected ? service.windowsWithNeighbors : nil
         let waiting = service.waitingDesktops
+        let found = service.knownWindowPIDs
+        let missing = service.missingVisible
         DispatchQueue.main.async {
           self.scanRunning = false
           guard service === self.tiler, !self.paused, !self.needsAccess else { return }
+          if error == nil, inspected || self.discoveryCheck == nil {
+            self.retryDiscovery(found: found, missing: missing)
+          }
           if drag != nil, error != nil, self.pendingDrag == nil { self.pendingDrag = drag }
           if let error, self.status != error { self.report(error, error: true) }
           if let neighbors { self.windowsWithNeighbors = neighbors }
@@ -733,6 +773,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func togglePause() {
     state.paused.toggle()
     if paused {
+      stopDiscovery()
       keyboard.close()
       state.waitingDesktops = []
       state.layoutCheck = .idle

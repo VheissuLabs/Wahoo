@@ -10,6 +10,10 @@ final class Tiler {
   private(set) var lastInspection = Date.distantPast
   private var lastSnapshot: TileSnapshot?
   var windowsWithNeighbors: Set<WindowRef> { lastSnapshot?.windowsWithNeighbors ?? [] }
+  var knownWindowPIDs: Set<Int32> {
+    Set(lastInventory?.rows.compactMap { $0.visible ? $0.ref.pid : nil } ?? [])
+  }
+  var missingVisible: Set<WindowRef> { access.coverage.missingVisible }
   private var misses = [ID: Miss]()
   private var pending = false
   private var deferred = DeferredLayouts()

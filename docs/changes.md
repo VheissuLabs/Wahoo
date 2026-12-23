@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.3.3
+
+[Download Wahoo 0.3.3](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.3) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Reopened windows join the layout sooner.** Some apps show a window before macOS can describe it to Wahoo. A window that stayed in the same place could wait several seconds for another check. Wahoo now checks again in short intervals and stops the extra checks when the window is ready or the retry period ends.
+
+Your shortcuts, window rules and configuration stay the same. [Try it with two empty windows](trying-wahoo.md) or [report a persistent delay](troubleshooting.md#an-app-takes-a-moment-to-tile-after-reopening).
+
 ## 0.3.2
 
 [Download Wahoo 0.3.2](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.2) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

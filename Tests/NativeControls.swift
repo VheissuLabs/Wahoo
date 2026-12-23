@@ -35,6 +35,7 @@ func trace(_ message: String) { print(message) }
     testRebinding()
     try testOptionalKeys()
     testWindowCoverage()
+    testWindowDiscovery()
     testWebHandlers()
     testDeferredLayouts()
     testTitleBar()
@@ -317,8 +318,11 @@ func trace(_ message: String) { print(message) }
         coverage.incomplete(rows: rows, active: active, inspected: inspected) == expected)
     }
     check([hidden], [second], [first])
+    precondition(coverage.missingVisible.isEmpty)
     check([visible, hidden], [first], [first], [])
+    precondition(coverage.missingVisible == [visible.ref])
     check([visible, hidden], [first], [])
+    precondition(coverage.missingVisible.isEmpty)
     check([row(1, false), hidden], [second], [])
     check([hidden], [second], [])
     check([row(2, true)], [first], [first])
@@ -332,6 +336,46 @@ func trace(_ message: String) { print(message) }
     check([hidden], [second], [first])
     check([visible, row(2, false, 18)], [first], [first])
     print("Hidden panels, inactive tiles, missing owners, ID reuse and Space changes passed")
+  }
+
+  static func testWindowDiscovery() {
+    var discovery = WindowDiscovery()
+    let first = WindowRef(id: 10, pid: 100)
+    let replacement = WindowRef(id: 10, pid: 101)
+    precondition(discovery.retry(found: [], missing: [], now: 0) == nil)
+    discovery.launched(first.pid, now: 0)
+    let early = discovery.retry(found: [], missing: [], now: 0)!
+    precondition(early.delay == 0.06 && !early.inspect)
+    precondition(discovery.retry(found: [first.pid], missing: [], now: 0.03) == nil)
+
+    // A visible replacement may be the only window on the desktop. It
+    // needs a forced AX inspection even when no other tile is waiting.
+    let wait = discovery.retry(found: [], missing: [first], now: 1)!
+    precondition(wait.inspect && abs(wait.delay - 0.06) < 0.0001)
+    let duplicate = discovery.retry(found: [], missing: [first], now: 1.04)!
+    precondition(duplicate.inspect && abs(duplicate.delay - 0.02) < 0.0001)
+    precondition(discovery.retry(found: [], missing: [first], now: 2.5) == nil)
+    precondition(discovery.retry(found: [], missing: [first], now: 8) == nil)
+    let newOwner = discovery.retry(found: [], missing: [replacement], now: 8)!
+    precondition(newOwner.inspect && abs(newOwner.delay - 0.06) < 0.0001)
+    precondition(discovery.retry(found: [replacement.pid], missing: [], now: 8.11) == nil)
+    discovery.launched(first.pid, now: 9)
+    precondition(discovery.retry(found: [], missing: [], now: 11) == nil)
+    discovery.launched(first.pid, now: 12)
+    discovery.launched(first.pid, now: 12.03)
+    let unchanged = discovery.retry(found: [], missing: [], now: 12.04)!
+    precondition(!unchanged.inspect && abs(unchanged.delay - 0.02) < 0.0001)
+    // A visible window replaces the launch check with its own AX budget.
+    let visible = discovery.retry(found: [], missing: [first], now: 12.05)!
+    precondition(visible.inspect && abs(visible.delay - 0.06) < 0.0001)
+    precondition(discovery.retry(found: [], missing: [], now: 12.07) == nil)
+    // A permanently unresponsive owner must not keep a second launch polling AX.
+    _ = discovery.retry(found: [], missing: [first], now: 13)
+    discovery.launched(replacement.pid, now: 15)
+    let independent = discovery.retry(found: [], missing: [first], now: 15)!
+    precondition(!independent.inspect)
+    precondition(discovery.retry(found: [replacement.pid], missing: [first], now: 15.1) == nil)
+    print("Launch checks, visible replacement, retry budget, owner reuse and early stop passed")
   }
 
   static func testDeferredLayouts() {

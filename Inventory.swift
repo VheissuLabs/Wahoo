@@ -55,12 +55,14 @@ struct WindowRow: Equatable {
 struct WindowCoverage {
   private var hidden = [WindowRef: BoardKey]()
   private(set) var missingApps = [BoardKey: Set<String>]()
+  private(set) var missingVisible = Set<WindowRef>()
 
   mutating func incomplete(
     rows: [WindowRow], active: Set<BoardKey>, inspected: Set<ID>
   ) -> Set<BoardKey> {
     var missing = Set<BoardKey>()
     missingApps.removeAll(keepingCapacity: true)
+    missingVisible.removeAll(keepingCapacity: true)
     var next = [WindowRef: BoardKey]()
     for row in rows where !inspected.contains(row.ref.id) {
       // Remember only while the exact same owner, ID and Space are hidden.
@@ -76,6 +78,7 @@ struct WindowCoverage {
         next[row.ref] = row.board
       } else if row.visible || !floats(row.app, title: "") {
         missing.insert(row.board)
+        if row.visible && active.contains(row.board) { missingVisible.insert(row.ref) }
         // The row has the owner even if AX couldn't provide the window.
         // Keep names in memory for the local explanation only.
         if active.contains(row.board), !row.app.isEmpty {
@@ -85,6 +88,45 @@ struct WindowCoverage {
     }
     hidden = next
     return missing
+  }
+}
+
+// A launch can precede the first WindowServer row. A visible row can in
+// turn precede Accessibility without any change to its ID or frame.
+struct WindowDiscovery {
+  struct Retry: Equatable {
+    let delay: TimeInterval
+    let inspect: Bool
+  }
+
+  private static let offsets = [0.06, 0.14, 0.28, 0.50, 0.85, 1.35]
+  private var launches = [Int32: TimeInterval]()
+  private var waiting = [WindowRef: TimeInterval]()
+
+  mutating func launched(_ pid: Int32, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    if launches[pid] == nil { launches[pid] = now }
+  }
+
+  mutating func retry(
+    found: Set<Int32>, missing: Set<WindowRef>,
+    now: TimeInterval = ProcessInfo.processInfo.systemUptime
+  ) -> Retry? {
+    // Absolute offsets prevent unrelated events from restarting the burst.
+    // Keep exhausted IDs until they disappear or become accessible.
+    guard !launches.isEmpty || !waiting.isEmpty || !missing.isEmpty else { return nil }
+    func next(_ start: TimeInterval) -> TimeInterval? {
+      Self.offsets.lazy.map { start + $0 }.first { $0 > now }
+    }
+    launches = launches.filter { !found.contains($0.key) && next($0.value) != nil }
+    waiting = waiting.filter { missing.contains($0.key) }
+    for ref in missing {
+      launches[ref.pid] = nil
+      if waiting[ref] == nil { waiting[ref] = now }
+    }
+    let app = launches.values.compactMap(next).min()
+    let window = waiting.values.compactMap(next).min()
+    guard let deadline = [app, window].compactMap({ $0 }).min() else { return nil }
+    return Retry(delay: deadline - now, inspect: window == deadline)
   }
 }
 

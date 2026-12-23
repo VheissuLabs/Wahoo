@@ -20,7 +20,7 @@ What did you expect instead? A sketch of the windows before and after helps.
 
 <!-- If your version has General → Diagnostics → View Summary, review and paste that short summary here if you wish. -->
 
-- Wahoo version and install method (Homebrew, DMG, ZIP or local build)
+- Exact Wahoo version when this happened and install method (Homebrew, DMG, ZIP or local build)
 - macOS version and chip (Apple silicon or Intel)
 - Displays and desktop numbers involved
 - Layout, relevant rule or shortcut, number of windows and affected app

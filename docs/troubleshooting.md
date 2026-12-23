@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## macOS says App Update Required
 
-If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.2 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.3 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
 
 1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
 2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
@@ -61,6 +61,12 @@ Wahoo can detect a popup when macOS lists it as a separate window above the focu
 In 0.3.0 and earlier, Wahoo could float a whole browser window when a tab title contained “Settings” or “Preferences”. The other tile then filled the desktop behind it. The same thing could happen with a document or a terminal title. [Update to 0.3.1](../README.md#install) to get the narrower title check.
 
 If a window still floats, focus it and open the four-tile menu. **Tile this window** puts it back in the layout for this session. The default shortcut is **⇧⌥Space**. If only one tab triggers the change, check **This window title** for a saved rule. An [exact-title rule](configuration.md#window-rules) takes priority over **All [app] windows**.
+
+## An app takes a moment to tile after reopening
+
+macOS can show a window before the app is ready to answer Accessibility requests. Starting with 0.3.3, Wahoo makes a few extra checks during launch and when a visible window is missing details. While the window is unidentified, Wahoo leaves that desktop in place. The other desktops can still update.
+
+If the delay repeats, note the app, how long the window was visible before it tiled, and whether another tiled window was already on that desktop. Include the Wahoo version from **Settings → General → Diagnostics → View Summary…** in a [bug report](https://github.com/VheissuLabs/Wahoo/issues/new?template=bug.md). You can omit window titles and screenshots.
 
 ## A tile is the wrong size
 

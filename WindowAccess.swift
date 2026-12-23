@@ -96,8 +96,12 @@ final class WindowAccess {
       else { continue }
       var size = DarwinBoolean(false)
       var position = DarwinBoolean(false)
-      AXUIElementIsAttributeSettable(element, "AXSize" as CFString, &size)
-      AXUIElementIsAttributeSettable(element, "AXPosition" as CFString, &position)
+      // A timeout during launch says nothing about whether the window is
+      // fixed-size. Keep its place pending until the app can answer.
+      let sizing = AXUIElementIsAttributeSettable(element, "AXSize" as CFString, &size)
+      guard sizing != .cannotComplete, sizing != .invalidUIElement else { continue }
+      let moving = AXUIElementIsAttributeSettable(element, "AXPosition" as CFString, &position)
+      guard moving != .cannotComplete, moving != .invalidUIElement else { continue }
       result.append(
         WindowDetail(
           id: ref.id, eligible: eligible, title: read(element, "AXTitle") as? String,

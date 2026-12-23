@@ -13,6 +13,15 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
   if !ok { throw Failure.test(reason) }
 }
 
+// Simulate a newly launched app whose WindowServer row is ready before
+// Accessibility can describe it. Revealing the role does not move the window.
+private final class FixtureWindow: NSWindow {
+  var ready = true
+  override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+    ready ? super.accessibilitySubrole() : nil
+  }
+}
+
 @main enum LiveTiler {
   static func main() {
     let app = NSApplication.shared
@@ -20,14 +29,15 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
     app.finishLaunching()
     if CommandLine.arguments.contains("--fixture") {
       var origin = CGPoint(x: 120, y: 122)
-      if CommandLine.arguments.count == 4, let x = Double(CommandLine.arguments[2]),
+      if CommandLine.arguments.count >= 4, let x = Double(CommandLine.arguments[2]),
         let y = Double(CommandLine.arguments[3])
       {
         origin = CGPoint(x: x, y: y)
       }
-      let window = NSWindow(
+      let window = FixtureWindow(
         contentRect: NSRect(origin: origin, size: CGSize(width: 320, height: 140)),
         styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+      window.ready = !CommandLine.arguments.contains("--late-ax")
       window.title = "Wahoo disposable test \(getpid())"
       window.isReleasedWhenClosed = false
       window.orderBack(nil)
@@ -35,13 +45,15 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       let close = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
       close.setEventHandler { window.close() }
       close.resume()
-      // The first request simulates a tab change. Later requests show and
+      // Once ready the first request simulates a tab change. Later requests show and
       // dismiss an accessory panel without changing real keyboard focus.
       var suggestion: NSPanel?
       signal(SIGUSR2, SIG_IGN)
       let change = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
       change.setEventHandler {
-        if window.title != "Settings — Example" {
+        if !window.ready {
+          window.ready = true
+        } else if window.title != "Settings — Example" {
           window.title = "Settings — Example"
         } else if let popup = suggestion {
           window.removeChildWindow(popup)
@@ -85,12 +97,13 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
   struct Fixture {
     let process: Process
     let ref: WindowRef
-    init(origin: CGPoint? = nil) throws {
+    init(origin: CGPoint? = nil, lateAX: Bool = false) throws {
       let child = Process()
       let pipe = Pipe()
       child.executableURL = Bundle.main.executableURL!
       child.arguments = ["--fixture"]
       if let origin { child.arguments = ["--fixture", "\(origin.x)", "\(origin.y)"] }
+      if lateAX { child.arguments?.append("--late-ax") }
       child.standardOutput = pipe
       try child.run()
       let output = pipe.fileHandleForReading.availableData
@@ -253,7 +266,7 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
     }
     let a = try Fixture()
     defer { a.stop() }
-    let b = try Fixture()
+    let b = try Fixture(lateAX: true)
     defer { b.stop() }
     let ids: Set<Int32> = [a.ref.pid, b.ref.pid]
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
@@ -271,6 +284,27 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       let access = WindowAccess()
       defer { access.release() }
       try requireTest(AXIsProcessTrusted(), "Test host needs Accessibility")
+      let pointer = Tiler(access: access, rules: Rules(), layout: .pinwheel, onlyPIDs: ids)
+      if let message = pointer.scan(screens, force: true) { throw Failure.test(message) }
+      try requireTest(
+        pointer.missingVisible == [b.ref] && pointer.engine.targets.isEmpty,
+        "A partially accessible desktop must wait before moving either window")
+      var discovery = WindowDiscovery()
+      func nextCheck() -> WindowDiscovery.Retry? {
+        discovery.retry(found: pointer.knownWindowPIDs, missing: pointer.missingVisible)
+      }
+      try requireTest(
+        b.process.isRunning && kill(b.ref.pid, SIGUSR2) == 0, "Cannot reveal the second window")
+      var attempts = 0
+      while let retry = nextCheck() {
+        try requireTest(retry.inspect && attempts < 6, "Unexpected launch retry")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: retry.delay))
+        if let message = pointer.scan(screens, force: retry.inspect) { throw Failure.test(message) }
+        attempts += 1
+      }
+      try requireTest(
+        attempts > 0 && pointer.missingVisible.isEmpty && pointer.engine.targets.count == 2,
+        "No layout after Accessibility became ready")
       guard let baseline = original.snapshot(access), baseline.windows.count == 2,
         baseline.windows.allSatisfy({ $0.resizable })
       else { throw Failure.test("AX did not identify both fixtures") }
@@ -278,7 +312,6 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       // release locations into the same code used by the menu app, then read
       // the resulting geometry from WindowServer.
       do {
-        let pointer = Tiler(access: access, rules: Rules(), layout: .pinwheel, onlyPIDs: ids)
         func scan(_ drag: WindowDrag? = nil, regions: [Region] = screens) throws {
           if let message = pointer.scan(regions, force: true, drag: drag) {
             throw Failure.test(message)
@@ -303,7 +336,13 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
             "Fixture expected \(frame) but WindowServer returned \(result)")
           return result
         }
-        try scan()
+        guard let left = pointer.engine.targets[a.ref.id],
+          let right = pointer.engine.targets[b.ref.id],
+          !left.intersects(right)
+        else { throw Failure.test("Missing launch split") }
+        _ = try settled(a.ref, at: left)
+        _ = try settled(b.ref, at: right)
+        print("Live delayed Accessibility recovered two tiles after \(attempts) launch checks")
         try scan()
         let originalA = try actual(a.ref)
         let originalB = try actual(b.ref)

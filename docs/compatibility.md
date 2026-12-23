@@ -50,7 +50,23 @@ On Apple silicon running macOS 27.4 with two displays, a disposable window showe
 
 Rendering tests verified transparent pixels under overlapping panels, a visible border beside them, and a full outline during drag previews. Geometry tests covered all four edges, zero screen padding and a secondary display above and to the left of the primary.
 
+## Evidence for 0.3.3
+
+On Apple silicon running macOS 27.4 with two displays, a disposable app showed its window before exposing its Accessibility subrole. Wahoo waited without moving its neighbor, then placed both windows on the first retry. The live test also checked all five layouts, a display move and an inactive desktop reflow. The installed app reported the same window positions before and after the run.
+
+In a separate controlled comparison, the test app withheld its subrole for 30, 100 or 200 ms. The test invoked each version’s tiler with a 450 ms fallback timer and no further window notifications. It measured the interval from the first successful Accessibility probe to confirmation of both window frames by WindowServer.
+
+| Delay introduced by the test app | Wahoo 0.3.2 | Wahoo 0.3.3 |
+| --- | ---: | ---: |
+| 30 ms | 2,284 ms | 78 ms |
+| 100 ms | 2,227 ms | 91 ms |
+| 200 ms | 2,119 ms | 171 ms |
+
+These are individual observations on one Mac. App startup time, notifications and load vary. A physical Intel Mac and older macOS releases still need separate testing.
+
 ## A five-minute check
+
+If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.
 
 1. Note the Wahoo version in General, macOS version, Mac chip, display arrangement and install method. Leave System Integrity Protection enabled. Use two ordinary desktops on the same display.
 2. In Pinwheel (Fib through 0.2.0), open two disposable, resizable windows. Check both fit side by side. Open a third and check it lands below the second. Finder or Messages should stay floating with the default rules.

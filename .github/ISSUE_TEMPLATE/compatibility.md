@@ -20,6 +20,7 @@ title: ""
 Use pass, fail or skipped for each step.
 
 - Startup and Accessibility
+- Reopening a test app with another tile present
 - Pinwheel (Fib through 0.2.0) with two or three tiles and a floating window
 - Tall, Wide or Centered and Make primary, if available
 - Move between desktops and reflow on return
