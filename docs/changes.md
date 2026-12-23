@@ -1,5 +1,11 @@
 # What changed in Wahoo
 
+## 0.4.1
+
+[Download Wahoo 0.4.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.4.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Show the direction control only for Pinwheel.** Selecting Dwindle, Tall, Wide or Centered in **Settings → Layout** hides the entire row. Select Pinwheel again and your previous [direction](configuration.md#pinwheel-direction) is still selected. Desktops with their own layout keep their settings.
+
 ## 0.4.0
 
 [Download Wahoo 0.4.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.4.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

@@ -84,6 +84,10 @@ Simulated relaunches preserved all 742 grids that fit the available space, split
 
 The universal build targets macOS 14 and later. The Intel slice was checked statically. Runtime tests used Apple silicon.
 
+## Evidence for 0.4.1
+
+An interactive Settings test on Apple silicon running macOS 27.4 reproduced the extra direction row in 0.4.0. In 0.4.1 the test selected Dwindle, Tall, Wide and Centered and checked that the label and both choices disappeared. Returning to Pinwheel restored Mirrored. The test also covered a desktop assigned to Pinwheel while Dwindle was the default.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

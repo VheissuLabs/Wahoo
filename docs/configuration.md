@@ -100,7 +100,9 @@ Saving the file updates Settings and retiles windows across desktops. To return 
 
 ## Pinwheel direction
 
-Choose **Settings → Layout → Pinwheel direction** in Wahoo 0.4.0 or later. **Clockwise** starts on the left. **Mirrored** starts on the right, then places the second window to its left. Compare the orders with the [four-window diagrams](../README.md#reverse-pinwheel).
+In **Settings → Layout**, select **Pinwheel**. The **Pinwheel direction** row appears below the previews. Starting in 0.4.1, selecting a different default layout hides that row, even if you use Pinwheel on an individual desktop.
+
+**Clockwise** starts on the left. **Mirrored** starts on the right, then places the second window to its left. Compare the orders with the [four-window diagrams](../README.md#reverse-pinwheel).
 
 <details>
 <summary>See Mirrored in Layout settings</summary>
@@ -112,7 +114,7 @@ Choose **Settings → Layout → Pinwheel direction** in Wahoo 0.4.0 or later. *
 
 </details>
 
-To start new Pinwheel layouts on the right, add the direction to your existing file.
+To start new Pinwheel layouts on the right in Wahoo 0.4.0 or later, add the direction to your existing file. If you use Pinwheel only on specific desktops, add just the `pinwheelDirection` field to keep your default layout.
 
 ```json
 {

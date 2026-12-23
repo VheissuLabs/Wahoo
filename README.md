@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.0/Wahoo-0.4.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.0/Wahoo-0.4.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.1/Wahoo-0.4.1.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.1/Wahoo-0.4.1.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.4.0](docs/changes.md#040)** · [Mirror Pinwheel](#reverse-pinwheel) to keep your first window on the right. Wahoo also recognizes larger Pinwheel grids on relaunch, including swapped tiles and resized dividers.
+**[New in 0.4.1](docs/changes.md#041)** · The direction control appears only when you select Pinwheel. Wahoo remembers your [Mirrored](#reverse-pinwheel) or Clockwise choice when you switch layouts.
 
 [New in 0.3.0](docs/changes.md#030) · Tall, Wide and Centered keep your main window in a [primary pane](docs/configuration.md#primary-panes). Fib is now called Pinwheel. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
 
@@ -44,7 +44,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.0/Wahoo-0.4.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.0/Wahoo-0.4.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.1/Wahoo-0.4.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.1/Wahoo-0.4.1.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -91,7 +91,7 @@ Window 5 appears beside 1 in the top left. Windows 6, 7 and 8 do the same in the
 
 ### Reverse Pinwheel
 
-Choose **Settings → Layout → Pinwheel direction → Mirrored**. Window 1 starts on the right. Window 2 takes the left column, and 3 goes below it. Window 4 fills the bottom right. The same left-right reflection repeats inside every corner.
+In **Settings → Layout**, select **Pinwheel** and choose **Mirrored** under **Pinwheel direction**. Window 1 starts on the right. Window 2 takes the left column, and 3 goes below it. Window 4 fills the bottom right. The same left-right reflection repeats inside every corner.
 
     Clockwise (default)          Mirrored
     ┌─────┬─────┐               ┌─────┬─────┐

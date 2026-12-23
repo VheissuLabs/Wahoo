@@ -48,6 +48,26 @@ func press(_ role: String, _ label: String, action: String = kAXPressAction) {
   }
   Thread.sleep(forTimeInterval: 0.1)
 }
+func selectLayout(_ name: String) {
+  press("AXButton", name)
+  if name == "Pinwheel" {
+    _ = control("AXRadioButton", "Clockwise")
+    _ = control("AXRadioButton", "Mirrored")
+    return
+  }
+  let directionLabels = ["Pinwheel direction", "Clockwise", "Mirrored"]
+  for node in nodes(window) {
+    guard let role = read(node, "AXRole") as? String,
+      role == "AXStaticText" || role == "AXRadioButton"
+    else { continue }
+    for field in ["AXTitle", "AXDescription", "AXValue"] {
+      if let label = read(node, field) as? String, directionLabels.contains(label) {
+        print("Unexpected \(label) control with \(name) selected")
+        exit(8)
+      }
+    }
+  }
+}
 switch page {
 case "Preview":
   let slider = control("AXSlider", "Preview windows")
@@ -82,14 +102,17 @@ case "Edges":
   }
 case "Mirrored": press("AXRadioButton", "Mirrored")
 case "Clockwise": press("AXRadioButton", "Clockwise")
+case "DirectionOverride":
+  selectLayout("Dwindle")
+  selectLayout("Pinwheel")
+  precondition(read(control("AXRadioButton", "Mirrored"), "AXValue") as? Int == 1)
 case "Shared": press("AXRadioButton", "All")
 case "PerEdge": press("AXRadioButton", "Per edge")
 case "ResetSpacing": press("AXLink", "spacing.reset")
 case "Layout":
-  for name in ["Tall", "Wide", "Centered", "Pinwheel"] {
-    press("AXButton", name)
+  for name in ["Tall", "Wide", "Centered", "Pinwheel", "Dwindle"] {
+    selectLayout(name)
   }
-  press("AXButton", "Dwindle")
   press("AXCheckBox", "Resize tiles")
   let wells = nodes(window).filter { read($0, "AXRole") as? String == "AXColorWell" }
   guard wells.count == 1 else {

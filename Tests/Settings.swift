@@ -93,7 +93,11 @@ func trace(_ message: String) { print(message) }
           withTransaction(snapshot) { model.preferences.pinwheelDirection = .mirrored }
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           try capture("Layout-mirrored")
+          withTransaction(snapshot) { model.preferences.layout = .dwindle }
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Layout-dwindle")
           withTransaction(snapshot) {
+            model.preferences.layout = .pinwheel
             model.preferences.pinwheelDirection = .clockwise
             model.preferences.edgePadding = EdgePadding(
               top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
@@ -113,6 +117,11 @@ func trace(_ message: String) { print(message) }
             try runProbe("Mirrored")
             precondition(model.preferences.pinwheelDirection == .mirrored)
             precondition(model.preferences.layout == original.layout)
+            model.preferences.desktopLayouts = [3: .pinwheel]
+            let withOverride = model.preferences
+            try runProbe("DirectionOverride")
+            precondition(model.preferences == withOverride)
+            model.preferences.desktopLayouts = original.desktopLayouts
             try runProbe("Clockwise")
             precondition(model.preferences == original)
             print("Both Pinwheel direction controls changed only the corner order")
@@ -138,6 +147,7 @@ func trace(_ message: String) { print(message) }
           switch page {
           case .layout:
             precondition(model.preferences.layout == .dwindle && !model.preferences.dragToResize)
+            print("Pinwheel direction visibility and Mirrored selection restoration passed")
             precondition(!model.preferences.showFocusOutline && !model.preferences.showDropOutline)
             precondition(
               model.preferences.outlineRGB == nil && model.preferences.hideFocusWhenAlone)
@@ -363,7 +373,7 @@ func trace(_ message: String) { print(message) }
     model.configError = "Invalid file at /Users/private/config.json"
     func sample() -> SupportSummary {
       SupportSummary(
-        model: model, installation: .homebrew, version: "0.4.0",
+        model: model, installation: .homebrew, version: "0.4.1",
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
@@ -375,7 +385,7 @@ func trace(_ message: String) { print(message) }
     precondition(summary.text.contains("Pinwheel direction clockwise"))
     model.preferences.pinwheelDirection = .mirrored
     precondition(sample().text.contains("Pinwheel direction mirrored"))
-    precondition(summary.text.contains("0.4.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("0.4.1 · Homebrew") && summary.text.contains("macOS 15.6.1"))
     precondition(summary.text.contains("31 of 32 active · conflicts 1"))
     precondition(
       summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))

@@ -36,18 +36,18 @@ struct LayoutSettings: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 11) {
         choices(primary: false)
-        HStack {
-          Text("Pinwheel direction").font(.callout.weight(.medium))
-          Spacer()
-          Picker("Pinwheel direction", selection: $model.preferences.pinwheelDirection) {
-            ForEach(PinwheelDirection.allCases, id: \.self) { direction in
-              Text(direction.label).tag(direction)
+        if prefs.layout == .pinwheel {
+          HStack {
+            Text("Pinwheel direction").font(.callout.weight(.medium))
+            Spacer()
+            Picker("Pinwheel direction", selection: $model.preferences.pinwheelDirection) {
+              ForEach(PinwheelDirection.allCases, id: \.self) { direction in
+                Text(direction.label).tag(direction)
+              }
             }
+            .labelsHidden().pickerStyle(.segmented).fixedSize()
+            .help("Mirror left and right on every desktop using Pinwheel.")
           }
-          .labelsHidden().pickerStyle(.segmented).fixedSize()
-          .help(
-            "Mirror left and right on every desktop using Pinwheel."
-          )
         }
         HStack {
           SectionLabel("Primary layouts")
