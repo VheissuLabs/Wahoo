@@ -207,6 +207,71 @@ final class ConfigurationFile {
     self.lastRead = bytes
     saved = next
   }
+
+  // Keep a review tied to the exact file that was open when the user
+  // requested it. The watcher can load a different file while the sheet is up.
+  struct Review: Identifiable {
+    let id = UUID()
+    let source: URL?
+    let proposed: Configuration
+    fileprivate let target: URL
+    fileprivate let original: Data
+  }
+
+  func review(from source: URL?) throws -> Review {
+    guard let lastRead, !changedOnDisk else {
+      throw Configuration.Problem("Reload or repair config.json before replacing it.")
+    }
+    let proposed: Configuration
+    if let source {
+      let file = source.resolvingSymlinksInPath()
+      guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+        throw Configuration.Problem("Choose a JSON file.")
+      }
+      proposed = try ConfigurationFile(url: file).read()
+    } else {
+      proposed = Configuration()
+    }
+    return Review(
+      source: source, proposed: proposed,
+      target: url.resolvingSymlinksInPath(), original: lastRead)
+  }
+
+  func apply(_ review: Review) throws {
+    guard review.original == lastRead, review.target == url.resolvingSymlinksInPath() else {
+      throw Configuration.Problem("Settings changed during review. Open a new review to continue.")
+    }
+    try save(review.proposed)
+  }
+
+  func export(to destination: URL) throws {
+    guard lastRead != nil else { throw Configuration.Problem("Load a valid configuration first.") }
+    let files = FileManager.default
+    let target = destination.resolvingSymlinksInPath()
+    let active = url.resolvingSymlinksInPath()
+    let currentID = try? active.resourceValues(forKeys: [.fileResourceIdentifierKey])
+      .fileResourceIdentifier
+    let targetID = try? target.resourceValues(forKeys: [.fileResourceIdentifierKey])
+      .fileResourceIdentifier
+    guard target != active, currentID?.isEqual(targetID) != true,
+      (try? files.destinationOfSymbolicLink(atPath: destination.path)) == nil
+    else {
+      throw Configuration.Problem(
+        "Choose a separate file for export. Keep the active file and its links in place.")
+    }
+    // Create the private copy on the destination volume, then install it in
+    // one rename. A failed export leaves any previous export untouched.
+    let staging = try files.url(
+      for: .itemReplacementDirectory, in: .userDomainMask,
+      appropriateFor: target, create: true)
+    defer { try? files.removeItem(at: staging) }
+    let file = staging.appendingPathComponent("config.json")
+    try saved.encoded().write(to: file, options: .withoutOverwriting)
+    try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    guard rename(file.path, target.path) == 0 else {
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+  }
 }
 
 // Editors and Git may replace a file, edit an inode in place, or switch a

@@ -6,6 +6,16 @@ Wahoo reads and writes one file, **`~/.config/wahoo/config.json`**. Open **Setti
 
 [All defaults](config.example.json) · [Shortcut editor](shortcuts.md) · [Action IDs](reference.md) · [Raycast](raycast.md)
 
+## Import, export and reset
+
+Open **General → Configuration**. To try someone else's dotfile, export yours first. You can import that copy to go back.
+
+- **Export…** writes a complete JSON copy of the last saved settings and window rules. Pick a separate file. The copy can contain private names from exact-title rules. A temporary command-line layout override stays out of it.
+- **Import…** validates the selected JSON and shows a summary before applying it. Check login startup, Dock refresh and local Raycast access. Selecting **Import Settings** replaces the whole configuration. Omitted fields take their defaults.
+- **Reset…** previews the defaults. **Reset Settings** clears saved rules, shortcuts and appearance changes, turns off login startup and Raycast commands, and restores the default display behavior.
+
+**Cancel** leaves everything as it was. Import and reset write through the active file’s symlink. Wahoo refuses the change if the target or its contents change during review. If a file error is showing, repair the active file and reload it before replacing it.
+
 ## Start small
 
 A file can contain just the settings you want to change. Missing fields use the defaults. Merge these examples into your file if you want to keep your existing choices. The next change made in Wahoo writes the complete configuration, sorted by key.

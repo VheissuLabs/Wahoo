@@ -93,6 +93,8 @@ struct GeneralSettings: View {
                 .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
             }
+            Divider()
+            ConfigurationTransfer(model: model)
           }
         }
         VStack(alignment: .leading, spacing: 9) {

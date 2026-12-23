@@ -68,6 +68,14 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     refreshIcon()
     state.preferencesChanged = { [weak self] old, next in self?.preferencesEdited(old, next) }
     state.reloadConfig = { [weak self] in self?.loadConfiguration() }
+    state.reviewConfig = config.review
+    state.exportConfig = config.export
+    state.applyReview = { [weak self] review in
+      guard let self else { return }
+      try self.config.apply(review)
+      self.loadConfiguration()
+      if let error = self.state.configError { throw Configuration.Problem(error) }
+    }
     state.recordingChanged = { [weak self] recording in
       guard let self, recording != self.recordingShortcut else { return }
       self.recordingShortcut = recording

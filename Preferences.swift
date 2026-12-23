@@ -109,6 +109,9 @@ final class SettingsModel: ObservableObject {
   @Published var loginError: String?
   @Published var raycastError: String?
   var reloadConfig: (() -> Void)?
+  var reviewConfig: ((URL?) throws -> ConfigurationFile.Review)?
+  var applyReview: ((ConfigurationFile.Review) throws -> Void)?
+  var exportConfig: ((URL) throws -> Void)?
   var recordingChanged: ((Bool) -> Void)?
   @Published var rulesReadable = true
   @Published var paused = false

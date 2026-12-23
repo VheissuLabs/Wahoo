@@ -27,6 +27,7 @@ func trace(_ message: String) { print(message) }
     checkFocus()
     try checkIssues(output: output, interactive: interactive)
     try checkSetup(interactive: interactive)
+    try checkTransferUI(interactive: interactive, output: output)
     if interactive { try checkRecorder() }
     let model = SettingsModel(Preferences())
     if interactive { model.preferences.outlineColor = .systemTeal }
@@ -297,6 +298,53 @@ func trace(_ message: String) { print(message) }
       }
     }
     print("Wahoo, Vim and Raycast presets, effective keys and preserved settings passed")
+  }
+
+  @MainActor static func checkTransferUI(interactive: Bool, output: URL?) throws {
+    let files = FileManager.default
+    let directory = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? files.removeItem(at: directory) }
+    let config = ConfigurationFile(url: directory.appendingPathComponent("config.json"))
+    let source = directory.appendingPathComponent("Wahoo.json")
+    _ = try config.load(create: true) { Configuration() }
+    var next = Configuration()
+    next.preferences.layout = .dwindle
+    next.preferences.raycastCommands = true
+    next.preferences.openAtLogin = true
+    next.preferences.disabledKeys = ["move.3", "move.4", "move.5"]
+    next.rules.set(
+      .float, for: WindowName(app: "Editor", bundle: "example", title: "Private"), byTitle: true)
+    try next.encoded().write(to: source)
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 468, height: 480),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    window.title = "Wahoo Settings Fixture"
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    let holder = NSHostingView(rootView: AnyView(EmptyView()))
+    window.contentView = holder
+    window.orderBack(nil)
+    defer { window.close() }
+    for name in ["Cancel", "Import", "Reset"] {
+      let review = try config.review(from: name == "Reset" ? nil : source)
+      var closed = false
+      holder.rootView = AnyView(
+        ConfigurationReview(review: review, save: config.apply) { closed = true })
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.14))
+      if let output, name == "Import" {
+        holder.layoutSubtreeIfNeeded()
+        let image = holder.bitmapImageRepForCachingDisplay(in: holder.bounds)!
+        holder.cacheDisplay(in: holder.bounds, to: image)
+        try image.representation(using: .png, properties: [:])!.write(
+          to: output.appendingPathComponent("config-review.png"))
+      }
+      if interactive {
+        try runProbe(name)
+        precondition(closed && !window.isKeyWindow)
+        precondition(config.saved == (name == "Import" ? next : Configuration()))
+      }
+    }
+    print("Configuration review, import, reset and cancellation controls passed")
   }
 
   @MainActor static func checkOutline(_ output: URL?) throws {

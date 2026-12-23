@@ -144,8 +144,64 @@ func checkConfiguration() throws {
   try manager.createSymbolicLink(atPath: broken.path, withDestinationPath: "deleted.json")
   precondition((try? ConfigurationFile(url: broken).load(create: true) { imported }) == nil)
   precondition(tryLink(broken) == "deleted.json")
+  watcher.stop()
+  try checkTransfers(file: stowed, exportFolder: folder, real: real, link: linkedFile)
   print(
     "Settings migration, round trip, CLI override, both Stow link types, conflicts, invalid JSON and live reload passed"
+  )
+}
+
+private func checkTransfers(file: ConfigurationFile, exportFolder: URL, real: URL, link: URL) throws
+{
+  let files = FileManager.default
+  let exported = exportFolder.appendingPathComponent("Export with spaces.json")
+  let invalid = exportFolder.appendingPathComponent("Broken.json")
+  let original = file.saved
+  let before = try Data(contentsOf: real)
+  try file.export(to: exported)
+  let exportedValue = try ConfigurationFile(url: exported).read()
+  precondition(exportedValue == original)
+  let attributes = try files.attributesOfItem(atPath: exported.path)
+  precondition(attributes[.posixPermissions] as? Int == 0o600)
+  let alias = exportFolder.appendingPathComponent("Alias.json")
+  try files.linkItem(at: real, to: alias)
+  for target in [real, link, alias] {
+    do {
+      try file.export(to: target)
+      preconditionFailure("Export overwrote the active config")
+    } catch is Configuration.Problem {}
+  }
+  try Data(#"{"shortcuts":{"move.1":"ctrl+1"}}"#.utf8).write(to: invalid)
+  precondition((try? file.review(from: invalid)) == nil)
+  let cancelled = try file.review(from: nil)
+  precondition(cancelled.proposed == Configuration() && file.saved == original)
+  precondition((try? Data(contentsOf: real)) == before)
+  var changed = original
+  changed.preferences.gap = 21
+  try changed.encoded().write(to: real, options: .atomic)
+  do {
+    try file.apply(cancelled)
+    preconditionFailure("Review overwrote an external edit")
+  } catch is Configuration.Problem {}
+  _ = try file.read()
+  do {
+    try file.apply(cancelled)
+    preconditionFailure("Review overwrote a watcher reload")
+  } catch is Configuration.Problem {}
+  precondition(file.saved == changed)
+  try file.apply(file.review(from: nil))
+  precondition(file.saved == Configuration() && tryLink(link) == "wahoo/config.json")
+  let imported = try file.review(from: exported)
+  precondition(imported.proposed == original)
+  // Only install the content the user actually reviewed.
+  try changed.encoded().write(to: exported, options: .atomic)
+  try file.apply(imported)
+  precondition(file.saved == original && tryLink(link) == "wahoo/config.json")
+  precondition((try? Data(contentsOf: real)) == before)
+  try file.export(to: exported)
+  precondition((try? Data(contentsOf: exported)) == before)
+  print(
+    "Private export, alias refusal, review, cancel, stale edits, reset and import through links passed"
   )
 }
 

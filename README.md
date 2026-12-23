@@ -129,7 +129,7 @@ Wahoo saves layouts, appearance, shortcuts, app rules and other preferences in *
 }
 ```
 
-Review saved window titles before sharing a dotfile. [Configuration guide and Stow setup](docs/configuration.md) · [Complete default file](docs/config.example.json)
+**General → Configuration** also offers [import, export and reset](docs/configuration.md#import-export-and-reset). Review saved window titles before sharing a dotfile. [Configuration guide and Stow setup](docs/configuration.md) · [Complete default file](docs/config.example.json)
 
 ## Raycast
 

@@ -70,6 +70,7 @@ case "Shortcuts":
 case "Record": press("AXButton", "Save")
 case "SetupAccess": press("AXButton", "setup.access")
 case "Preset": press("AXButton", "Apply Preset")
+case "Import", "Reset": press("AXButton", "config.confirm")
 case "Issue": press("AXButton", "status.issue")
 case "Access": press("AXButton", "issue.access")
 case "Reload": press("AXButton", "issue.reload")
