@@ -18,9 +18,11 @@ Earlier testing deliberately ran the Intel code on Apple silicon. This can trigg
 | macOS 14 and other older supported versions | Awaiting version-specific reports |
 | Apple silicon, macOS 27.4, two displays sharing Spaces | After connecting a second display, the installed Homebrew copy reported six windows, zero incomplete desktops and a full-width terminal on Desktop 3 |
 
-## Development checks
+## Evidence for 0.2.0
 
-The next build passed the geometry, native controls, Settings, Carbon hotkey and script-command suites as arm64 and as x86_64 through Rosetta on macOS 27.4. Both slices target macOS 14.
+On macOS 27.4 the native Apple silicon tests covered geometry, controls, Settings, Carbon hotkeys and all 40 script commands. The release build checks arm64 and x86_64 code statically. Both target macOS 14. Earlier development builds also ran under Rosetta. No Intel hardware results are available for 0.2.0.
+
+The interactive Settings check stepped the preview slider from 1 to 10 and adjusted each edge. Both layouts passed preview checks at 1× and 2×. On a 2× display, two disposable windows on an inactive desktop kept their shared gap and returned to their original frames. Odd pixel margins could round to whole points.
 
 On an Apple silicon Mac with two physical displays and **Displays have separate Spaces** off, disposable windows moved to the other display and back. The test checked both layouts, unchanged active Spaces and exact restoration. The same session passed live resize, maximize, undo, mouse drops, inactive desktop reflow and Settings interaction. Window frames in the installed app’s read-only preview matched before and after the test.
 

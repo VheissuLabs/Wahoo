@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## macOS says App Update Required
 
-If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 and 0.1.1 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0, 0.1.1 and 0.2.0 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
 
 1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
 2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
@@ -54,7 +54,7 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 
 **One window still occupies half the screen.** Update to 0.1.1 or later. In 0.1.0 an invisible panel could keep Wahoo from expanding the remaining window. A terminal window with multiple panes still counts as one window.
 
-**Waiting for window details** appears in the development build when macOS has left a visible tile waiting for at least two seconds. Click the warning in the menu, or **Check layout** in Settings, to see the affected desktop numbers and any app names macOS could identify. Bring the named app forward or finish any open dialog. Wahoo retries automatically. Choose **Check Again** to retry immediately. The warning clears when the layout is ready. Other desktops can still retile.
+**Waiting for window details** appears in Wahoo 0.2.0 when macOS has left a visible tile waiting for at least two seconds. Click the warning in the menu, or **Check layout** in Settings, to see the affected desktop numbers and any app names macOS could identify. Bring the named app forward or finish any open dialog. Wahoo retries automatically. Choose **Check Again** to retry immediately. The warning clears when the layout is ready. Other desktops can still retile.
 
 <img src="layout-help.png" width="390" alt="Check layout explains why Desktop 3 is waiting and offers Check Again">
 

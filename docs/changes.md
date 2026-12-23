@@ -1,8 +1,8 @@
 # What changed in Wahoo
 
-## In development
+## 0.2.0
 
-The current public download is [0.1.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.1.1). These changes are in the next build.
+[Download Wahoo 0.2.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.2.0) or upgrade with `brew upgrade --cask vheissulabs/tap/wahoo`. Open Wahoo again after upgrading. Your existing settings work as they are.
 
 ### Try one change at a time
 
@@ -22,7 +22,7 @@ To compare layouts without moving anything, slide **Settings → Layout → Prev
 
 ### Before sharing settings
 
-Use **General → Configuration** to [export a backup, review an import or reset the file](configuration.md#import-export-and-reset). If you sync dotfiles with a Mac running 0.1.1, check the [version notes](configuration.md#sharing-settings-between-versions) before adding new keys. The [compatibility guide](compatibility.md) lists the checks run on each platform.
+Open **General → Updates** for instructions specific to your installation. Use **General → Configuration** to [export a backup, review an import or reset the file](configuration.md#import-export-and-reset). If you sync dotfiles with a Mac running 0.1.1, check the [version notes](configuration.md#sharing-settings-between-versions) before adding new keys. The [compatibility guide](compatibility.md) lists the checks run on each platform.
 
 ### Release checks
 

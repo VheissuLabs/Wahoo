@@ -18,7 +18,7 @@ Open **General → Configuration**. To try someone else's dotfile, export yours 
 
 ## Sharing settings between versions
 
-The development build reads the 0.1.1 configuration. Both versions use the same default file. A separate local app identifier still uses the same dotfile unless you supply another configuration directory.
+Wahoo 0.2.0 reads the 0.1.1 configuration. Both versions use the same default file. A separate local app identifier still uses the same dotfile unless you supply another configuration directory.
 
 If one Mac still uses 0.1.1, keep these additions out of the shared file until both copies support them.
 
@@ -26,7 +26,7 @@ If one Mac still uses 0.1.1, keep these additions out of the shared file until b
 - The `edgePadding` field. Choose **Layout → Screen edges → All** to remove it and use the saved `padding` value.
 - The new action IDs in either `shortcuts` or `disabledKeys` — `resize.wider`, `resize.narrower`, `resize.taller`, `resize.shorter`, `toggleMaximize`, `undoLayout`, `display.previous` and `display.next`.
 
-Before trying the development build, commit the working file in your dotfiles or export a copy. To switch back, restore that version and validate it with the older app before starting it. For example, if the installed app is still 0.1.1, run
+Before adding settings that require 0.2.0, commit the working file in your dotfiles or export a copy. To switch back, restore that version and validate it with the older app before starting it. For example, if the installed app is still 0.1.1, run
 
 ```sh
 /Applications/Wahoo.app/Contents/MacOS/Wahoo --check-config ~/.config/wahoo/config.json
@@ -73,7 +73,7 @@ In **Settings → Layout → Spacing**, leave **Screen edges** on **All** for a 
   <img src="layout-edges-light.png" alt="Layout settings with Per edge and Pixels selected and four independent margin controls" width="824">
 </picture>
 
-To leave extra room below the menu bar, try this example in a development build.
+To leave extra room below the menu bar, try this example in 0.2.0 or later.
 
 ```json
 {
