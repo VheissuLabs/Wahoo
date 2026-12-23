@@ -43,6 +43,7 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 ## A tile is the wrong size
 
 - After a move, Wahoo tries to retile the source desktop while it is inactive. A swipe can briefly show an older Mission Control preview. If the gap stays after the swipe, open **General → Show Log** and check the read-only preview below.
+- **One window still occupies half the screen.** In 0.1.0 a hidden panel could block the remaining window, including a terminal with several panes. Update to 0.1.1 or later. If it happens again, note the desktop, the app and the number of unknown desktops in the preview.
 - When a desktop has incomplete Accessibility information, Wahoo waits for a reliable window list before changing its arrangement. Some apps impose minimum sizes that prevent a requested split.
 - After plugging in a display, give macOS time to settle. Wahoo rechecks the display geometry and retiles. Turn off **General → Refresh the Dock when a display connects** if you prefer to avoid a Dock restart.
 - For a three-window corner move, select **Fib** and check that there are exactly three tiled windows on that desktop and display. Floating windows do not count toward this requirement.
@@ -75,6 +76,6 @@ open -g -n -W "$app" --args --verify-native
 - `--check-menu` builds the menu and prints its entries without invoking an action.
 - `--verify-native` checks Wahoo’s own Accessibility and event-posting permissions when launched by macOS. This matters because shell diagnostics can inherit the terminal’s permissions. See the last entry in `~/Library/Logs/Wahoo.log`.
 
-Wahoo depends on private macOS interfaces for native Space membership and window identifiers. A macOS update can change their behavior. [Report an issue](https://github.com/VheissuLabs/Wahoo/issues/new) with the Wahoo version, macOS version, display setup, number of app windows, and the steps to reproduce it. Review logs, rules and menu output for private app names, paths and window titles before sharing.
+Wahoo depends on private macOS interfaces for native Space membership and window identifiers. A macOS update can change their behavior. [Report an issue](https://github.com/VheissuLabs/Wahoo/issues/new/choose) with the Wahoo version, macOS version, display setup, number of app windows, and the steps to reproduce it. Review logs, rules and menu output for private app names, paths and window titles before sharing.
 
 [Back to Wahoo](../README.md)

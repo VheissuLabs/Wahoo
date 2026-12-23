@@ -170,7 +170,9 @@ The preview compares proposed and actual frames without moving windows. The last
 
 ## Feedback
 
-[Troubleshoot a move, shortcut or layout](docs/troubleshooting.md) or [report an issue](https://github.com/VheissuLabs/Wahoo/issues/new) with your macOS version, display arrangement, Wahoo layout and the steps that reproduce the problem. Remove private window titles and paths from any diagnostics you choose to share.
+[Troubleshoot a move, shortcut or layout](docs/troubleshooting.md) or [report an issue](https://github.com/VheissuLabs/Wahoo/issues/new/choose) with your macOS version, display arrangement, Wahoo layout and the steps that reproduce the problem. Remove private window titles and paths from any diagnostics you choose to share.
+
+Want to help? [Try the five-minute compatibility check](docs/compatibility.md) or [build and contribute a change](CONTRIBUTING.md).
 
 Maintainers can follow the [release guide](docs/releasing.md) to sign, package and verify a universal build.
 
