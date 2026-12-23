@@ -550,17 +550,63 @@ for spacing: CGFloat in [0, 1, 7, 8, 17, 40] {
   precondition(engine.targets[b.id]!.minX - engine.targets[a.id]!.maxX == spacing)
 }
 print("Configurable gap, zero-gap recovery and live layout geometry passed")
+do {
+  let visible = CGRect(x: 0, y: 39, width: 2056, height: 1290)
+  let single = CGSize(width: 1, height: 1)
+  let retina = CGSize(width: 0.5, height: 0.5)
+  let pixels = EdgePadding(top: 10, right: 8, bottom: 12, left: 8, unit: .pixels)
+  let inset = pixels.inset(visible, pointsPerPixel: retina)
+  precondition(inset == CGRect(x: 4, y: 44, width: 2048, height: 1279))
+  precondition(
+    pixels.inset(visible, pointsPerPixel: single)
+      == CGRect(x: 8, y: 49, width: 2040, height: 1268))
+  let other = CGRect(x: -1600, y: -120, width: 1600, height: 900)
+  let asym = EdgePadding(top: 0, right: 7, bottom: 80, left: 19, unit: .points)
+  let external = asym.inset(other, pointsPerPixel: retina)
+  precondition(external == CGRect(x: -1581, y: -120, width: 1574, height: 820))
+  precondition(EdgePadding.uniform(0).inset(visible, pointsPerPixel: retina) == visible)
+  precondition(
+    EdgePadding.uniform(8).inset(visible, pointsPerPixel: retina) == visible.insetBy(dx: 8, dy: 8))
+  for kind in TileLayout.allCases {
+    var engine = TileEngine(layout: kind)
+    engine.gap = 17
+    var scene = snapshot([a, b, editor, mail, slack], a.id)
+    _ = engine.arrange(scene)
+    scene.areas = [desktop3: inset, desktop4: inset, picture: external]
+    let plan = engine.arrange(scene)
+    let first = plan[a.id]!
+    let second = plan[b.id]!
+    precondition(first.union(second) == inset && second.minX - first.maxX == engine.gap)
+    precondition(plan[editor.id] == inset && plan[mail.id] == external && plan[slack.id] == nil)
+
+    // An app that rounds a fractional point must receive the new target once.
+    var solo = snapshot([window(a.id, "A", desktop3, inset)])
+    solo.areas[desktop3] = inset
+    precondition(engine.arrange(solo).isEmpty)
+    var changed = pixels
+    changed.left += 1
+    let target = changed.inset(visible, pointsPerPixel: retina)
+    solo.areas[desktop3] = target
+    precondition(target.minX == inset.minX + 0.5 && target.maxX == inset.maxX)
+    precondition(engine.arrange(solo) == [a.id: target])
+    precondition(engine.arrange(solo).isEmpty)
+    solo.areas[desktop3] = inset
+    precondition(engine.arrange(solo).isEmpty)
+  }
+  print("Independent screen edges, live Spaces, display scales and one-pixel adjustments passed")
+}
 
 func checkEdgeDrops() {
   for kind in TileLayout.allCases {
-    for count in 1...6 {
+    func checkDrop(_ count: Int, in usable: CGRect) {
       // A floating app returns to a live desktop containing zero or more tiles.
       var engine = TileEngine(layout: kind)
-      var others = (1..<count).map { window(ID($0), "App\($0)", desktop3, macArea) }
-      _ = engine.arrange(snapshot(others + [slack]))
-      for i in others.indices { others[i].frame = engine.targets[others[i].id]! }
+      let others = (1..<count).map { window(ID($0), "App\($0)", desktop3, usable) }
       var before = snapshot(others + [slack], slack.id)
+      before.areas[desktop3] = usable
       before.displays = ["main": CGRect(x: 0, y: 0, width: 2056, height: 1329)]
+      _ = engine.arrange(before)
+      for i in others.indices { before.windows[i].frame = engine.targets[others[i].id]! }
       precondition(engine.arrange(before).isEmpty)
       let original = engine.targets
       let start = CGPoint(x: slack.frame.minX + 45, y: slack.frame.minY + 14)
@@ -577,7 +623,7 @@ func checkEdgeDrops() {
           precondition(
             target.zone.contains(end) && target.frame.minY <= y + 4 && target.frame.maxY >= y - 4)
           precondition(
-            x < 100 ? target.frame.minX == macArea.minX : target.frame.maxX == macArea.maxX)
+            x < 100 ? target.frame.minX == usable.minX : target.frame.maxX == usable.maxX)
           precondition(engine.placement(slack) == .float && engine.targets == original)
           var applied = engine
           precondition(applied.finishDrag(drag, from: before, to: after))
@@ -602,6 +648,13 @@ func checkEdgeDrops() {
           precondition(engine.dropTarget(drag, from: before, to: partial) == nil)
         }
       }
+    }
+    let visible = macArea.insetBy(dx: -defaultGap, dy: -defaultGap)
+    let edges = EdgePadding(top: 13, right: 7, bottom: 33, left: 77, unit: .pixels)
+    for count in 1...10 {
+      checkDrop(count, in: macArea)
+      checkDrop(count, in: visible)
+      checkDrop(count, in: edges.inset(visible, pointsPerPixel: CGSize(width: 0.5, height: 0.5)))
     }
     // An Option-drag starting on a tile always pulls it out, even near the side.
     var trial = TileEngine(layout: kind)
@@ -634,7 +687,7 @@ func checkEdgeDrops() {
 }
 checkEdgeDrops()
 print(
-  "Option edge return, both sides, 1–6 tiles, app rules, adjacent displays and stable previews passed"
+  "Option edge return, both sides, 1–10 tiles, custom padding, app rules and stable previews passed"
 )
 
 // With three tiles the outer thirds of the tall column accept the moving tile.

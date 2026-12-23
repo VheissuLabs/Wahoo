@@ -5,6 +5,39 @@ typealias ID = UInt32
 let defaultGap: CGFloat = 8
 let minimumTile = CGSize(width: 160, height: 96)
 
+// WindowServer and the tiler use a top-left origin in points. Resolve pixel
+// amounts once per screen, after converting AppKit's visible frame.
+struct EdgePadding: Codable, Equatable {
+  enum Unit: String, Codable {
+    case points = "pt"
+    case pixels = "px"
+  }
+
+  static let range = 0...80
+  var top: Int
+  var right: Int
+  var bottom: Int
+  var left: Int
+  var unit: Unit
+
+  static func uniform(_ points: Int) -> Self {
+    Self(top: points, right: points, bottom: points, left: points, unit: .points)
+  }
+
+  var summary: String {
+    "↑\(top)  →\(right)  ↓\(bottom)  ←\(left) \(unit.rawValue)"
+  }
+
+  func inset(_ rect: CGRect, pointsPerPixel: CGSize, magnification: CGFloat = 1) -> CGRect {
+    let dx = magnification * (unit == .pixels ? pointsPerPixel.width : 1)
+    let dy = magnification * (unit == .pixels ? pointsPerPixel.height : 1)
+    return CGRect(
+      x: rect.minX + CGFloat(left) * dx, y: rect.minY + CGFloat(top) * dy,
+      width: max(0, rect.width - CGFloat(left + right) * dx),
+      height: max(0, rect.height - CGFloat(top + bottom) * dy))
+  }
+}
+
 enum Axis: Equatable {
   case x, y
   init(_ area: CGRect) { self = area.width >= area.height ? .x : .y }

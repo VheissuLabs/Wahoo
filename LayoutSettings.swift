@@ -12,13 +12,19 @@ struct LayoutSettings: View {
 
   var body: some View {
     PaneHeader("Layout") {
-      Text("Preview").foregroundStyle(.secondary)
-      Picker("Preview windows", selection: $count) {
-        ForEach(1...6, id: \.self) { number in
-          Text("\(number)").tag(number)
-        }
-      }.labelsHidden().pickerStyle(.segmented).frame(width: 168)
-        .help("Number of windows in the previews")
+      HStack(spacing: 8) {
+        Text("Preview").foregroundStyle(.secondary)
+        Slider(
+          value: Binding(get: { Double(count) }, set: { count = Int($0.rounded()) }),
+          in: 1...10, step: 1
+        )
+        .frame(width: 138)
+        .accessibilityLabel("Preview windows")
+        .accessibilityValue(count == 1 ? "1 window" : "\(count) windows")
+        .help("Preview 1 to 10 windows without changing your desktop")
+        Text("\(count)").monospacedDigit().frame(width: 18, alignment: .trailing)
+          .accessibilityHidden(true)
+      }.fixedSize()
       Button(
         prefs.desktopLayouts.isEmpty ? "Desktops…" : "Desktops (\(prefs.desktopLayouts.count))…"
       ) {
@@ -27,7 +33,7 @@ struct LayoutSettings: View {
       }.accessibilityLabel("Desktop layouts")
     }
     ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 11) {
         HStack(spacing: 14) {
           ForEach(TileLayout.allCases, id: \.self) { layout in
             LayoutChoice(layout: layout, count: count, prefs: prefs) {
@@ -35,27 +41,8 @@ struct LayoutSettings: View {
             }
           }
         }
-        VStack(alignment: .leading, spacing: 9) {
-          HStack {
-            SectionLabel("Spacing")
-            Spacer()
-            Button("Reset") {
-              var next = prefs
-              next.gap = Int(defaultGap)
-              next.padding = Int(defaultGap)
-              model.preferences = next
-            }
-            .buttonStyle(.link).controlSize(.small)
-            .disabled(prefs.gap == Int(defaultGap) && prefs.padding == Int(defaultGap))
-            .help("Restore both values to 8 points")
-          }
-          PreferenceBox {
-            SpacingRow(name: "Between windows", points: $model.preferences.gap)
-            Divider()
-            SpacingRow(name: "Screen edges", points: $model.preferences.padding)
-          }
-        }
-        VStack(alignment: .leading, spacing: 9) {
+        SpacingSettings(model: model)
+        VStack(alignment: .leading, spacing: 7) {
           SectionLabel("Mouse")
           PreferenceBox {
             PreferenceRow("Drag a tiled window", optionHint) {
@@ -193,20 +180,146 @@ private struct OutlineSettings: View {
   }
 }
 
-private struct SpacingRow: View {
+private struct SpacingSettings: View {
+  @ObservedObject var model: SettingsModel
+  @State private var lastEdges: EdgePadding?
+  private var prefs: Preferences { model.preferences }
+
+  private var individual: Binding<Bool> {
+    Binding(
+      get: { model.preferences.edgePadding != nil },
+      set: { enabled in
+        if enabled {
+          model.preferences.edgePadding = lastEdges ?? .uniform(model.preferences.padding)
+        } else {
+          lastEdges = model.preferences.edgePadding
+          model.preferences.edgePadding = nil
+        }
+      })
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      HStack {
+        SectionLabel("Spacing")
+        Spacer()
+        Button("Reset") {
+          lastEdges = nil
+          var next = prefs
+          next.gap = Int(defaultGap)
+          next.padding = Int(defaultGap)
+          next.edgePadding = nil
+          model.preferences = next
+        }
+        .buttonStyle(.link).controlSize(.small)
+        .disabled(
+          prefs.gap == Int(defaultGap) && prefs.padding == Int(defaultGap)
+            && prefs.edgePadding == nil
+        )
+        .help("Restore the window gap and all four screen edges to 8 points")
+        .accessibilityIdentifier("spacing.reset")
+      }
+      PreferenceBox {
+        PreferenceRow("Between windows") {
+          SpacingControls(name: "Between windows", points: $model.preferences.gap)
+        }
+        Divider()
+        HStack(spacing: 12) {
+          Text("Screen edges")
+          Picker("Screen edges", selection: individual) {
+            Text("All").tag(false)
+            Text("Per edge").tag(true)
+          }.labelsHidden().pickerStyle(.segmented).frame(width: 132)
+            .help("All uses your shared spacing. Per edge gives each side its own value.")
+          Spacer(minLength: 4)
+          if let edges = Binding($model.preferences.edgePadding) {
+            Picker("Padding units", selection: edges.unit) {
+              Text("Points").tag(EdgePadding.Unit.points)
+              Text("Pixels").tag(EdgePadding.Unit.pixels)
+            }.labelsHidden().pickerStyle(.segmented).frame(width: 140)
+              .help("Keep the same numbers. Pixels use each display’s backing scale.")
+          } else {
+            SpacingControls(name: "Screen edges", points: $model.preferences.padding)
+          }
+        }.frame(minHeight: 42)
+        if let edges = Binding($model.preferences.edgePadding) {
+          HStack(spacing: 6) {
+            edge("Top", value: edges.top)
+            Spacer(minLength: 2)
+            edge("Right", value: edges.right)
+            Spacer(minLength: 2)
+            edge("Bottom", value: edges.bottom)
+            Spacer(minLength: 2)
+            edge("Left", value: edges.left)
+          }.padding(.bottom, 10)
+        }
+      }
+    }.onChange(of: model.preferences.padding) { lastEdges = nil }
+  }
+
+  private func edge(_ name: String, value: Binding<Int>) -> some View {
+    let unit = prefs.screenPadding.unit.rawValue
+    let label = "\(name) padding"
+    let amount = Binding<Int>(
+      get: { value.wrappedValue },
+      set: { new in
+        value.wrappedValue = min(
+          EdgePadding.range.upperBound, max(EdgePadding.range.lowerBound, new))
+      })
+    return HStack(spacing: 4) {
+      Text(name)
+      TextField(label, value: amount, format: .number.grouping(.never))
+        .labelsHidden().monospacedDigit().multilineTextAlignment(.trailing).frame(width: 39)
+        .accessibilityLabel(label).accessibilityIdentifier("padding.\(name)")
+      Stepper(label, value: amount, in: EdgePadding.range)
+        .labelsHidden().controlSize(.small)
+        .accessibilityIdentifier("padding.\(name).step")
+    }.help("\(label) from 0 to \(EdgePadding.range.upperBound) \(unit)")
+  }
+}
+
+private struct SpacingControls: View {
   let name: String
   @Binding var points: Int
   var body: some View {
-    PreferenceRow(name) {
-      HStack(spacing: 9) {
-        Slider(
-          value: Binding(get: { Double(points) }, set: { points = Int($0.rounded()) }),
-          in: Double(Preferences.spacing.lowerBound)...Double(Preferences.spacing.upperBound)
-        )
-        .frame(width: 156).accessibilityLabel(name).accessibilityValue("\(points) points")
-        Text("\(points) pt").monospacedDigit().frame(width: 38, alignment: .trailing)
-        Stepper(name, value: $points, in: Preferences.spacing).labelsHidden().controlSize(.small)
-      }
+    HStack(spacing: 9) {
+      Slider(
+        value: Binding(get: { Double(points) }, set: { points = Int($0.rounded()) }),
+        in: Double(Preferences.spacing.lowerBound)...Double(Preferences.spacing.upperBound)
+      )
+      .frame(width: 156).accessibilityLabel(name).accessibilityValue("\(points) points")
+      Text("\(points) pt").monospacedDigit().frame(width: 38, alignment: .trailing)
+      Stepper(name, value: $points, in: Preferences.spacing).labelsHidden().controlSize(.small)
+    }
+  }
+}
+
+// Use the tiler's real trees, with enough room for ten tiles even at maximum spacing.
+enum LayoutPreview {
+  static func frames(
+    _ layout: TileLayout, count: Int, prefs: Preferences, size: CGSize, displayScale: CGFloat
+  ) -> [ID: CGRect] {
+    guard size.width > 0, size.height > 0 else { return [:] }
+    let ids = (1...count).map { ID($0) }
+    let screen = CGSize(width: 1600, height: 1000)
+    let magnification: CGFloat = 2
+    let gap = CGFloat(prefs.gap) * magnification
+    let pixel = 1 / max(1, displayScale)
+    let rect = prefs.screenPadding.inset(
+      CGRect(origin: .zero, size: screen), pointsPerPixel: CGSize(width: pixel, height: pixel),
+      magnification: magnification)
+    let tree =
+      layout == .fib
+      ? Tree.fib(ids) : Tree.update(nil, windows: ids, focus: nil, in: rect, gap: gap)
+    guard let tree else { return [:] }
+    // Keep the split order. Constrain only the miniature frames so labels on
+    // the last few Dwindle tiles stay legible at the smallest window size.
+    let labelSize = CGSize(width: minimumTile.width, height: ceil(16 * screen.height / size.height))
+    let limits = Dictionary(uniqueKeysWithValues: ids.map { ($0, labelSize) })
+    let frames = tree.frames(
+      rect, limits: tree.fits(rect, limits, gap: gap) ? limits : [:], gap: gap)
+    return frames.mapValues {
+      $0.applying(.init(scaleX: size.width / screen.width, y: size.height / screen.height))
     }
   }
 }
@@ -218,6 +331,7 @@ private struct LayoutChoice: View {
   let select: () -> Void
   @State private var hovering = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.displayScale) private var displayScale
   private var selected: Bool { layout == prefs.layout }
   private var description: String {
     if layout == .dwindle { return "Split the focused tile." }
@@ -229,7 +343,8 @@ private struct LayoutChoice: View {
     Button(action: select) {
       VStack(alignment: .leading, spacing: 9) {
         GeometryReader { geo in
-          let frames = preview(geo.size)
+          let frames = LayoutPreview.frames(
+            layout, count: count, prefs: prefs, size: geo.size, displayScale: displayScale)
           ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 8).fill(.primary.opacity(0.06))
             ForEach(1...count, id: \.self) { number in
@@ -238,6 +353,7 @@ private struct LayoutChoice: View {
                   .fill(tileColor(number))
                   .overlay(
                     Text("\(number)").font(.system(size: 13, weight: .bold, design: .rounded))
+                      .lineLimit(1).minimumScaleFactor(0.6)
                       .foregroundStyle(selected ? Color.white : Color.secondary)
                   )
                   .frame(width: frame.width, height: frame.height)
@@ -286,20 +402,4 @@ private struct LayoutChoice: View {
     return selected ? colors[(number - 1) % colors.count] : Color.secondary.opacity(0.19)
   }
 
-  // Draw the same trees as the tiler. Magnify the spacing for legibility.
-  private func preview(_ size: CGSize) -> [ID: CGRect] {
-    guard size.width > 0, size.height > 0 else { return [:] }
-    let ids = (1...count).map { ID($0) }
-    let screen = CGSize(width: 1600, height: 1000)
-    let pad = CGFloat(prefs.padding) * 2.4
-    let gap = CGFloat(prefs.gap) * 2.4
-    let rect = CGRect(
-      x: pad, y: pad, width: screen.width - 2 * pad, height: screen.height - 2 * pad)
-    let tree =
-      layout == .fib
-      ? Tree.fib(ids) : Tree.update(nil, windows: ids, focus: nil, in: rect, gap: gap)
-    return (tree?.frames(rect, gap: gap) ?? [:]).mapValues {
-      $0.applying(.init(scaleX: size.width / screen.width, y: size.height / screen.height))
-    }
-  }
 }

@@ -20,7 +20,20 @@ func checkConfiguration() throws {
     mixedCopy == mixed
       && mixed.preferences.overridingLayout(arguments: ["--fib"]).desktopLayouts.isEmpty)
   let legacy = try String(decoding: Configuration().encoded(), as: UTF8.self)
-  precondition(!legacy.contains("desktopLayouts"))
+  precondition(!legacy.contains("desktopLayouts") && !legacy.contains("edgePadding"))
+  let plain = try Configuration.decode(Data(#"{"padding":19}"#.utf8))
+  precondition(plain.preferences.screenPadding == .uniform(19))
+  let custom = try Configuration.decode(
+    Data(#"{"padding":19,"edgePadding":{"top":0,"right":32,"bottom":80,"left":9}}"#.utf8))
+  precondition(custom.preferences.padding == 19 && custom.preferences.gap == initial.gap)
+  precondition(
+    custom.preferences.screenPadding
+      == EdgePadding(top: 0, right: 32, bottom: 80, left: 9, unit: .points))
+  var reverted = custom
+  reverted.preferences.edgePadding = nil
+  precondition(reverted == plain)
+  let revertedFile = try String(decoding: reverted.encoded(), as: UTF8.self)
+  precondition(!revertedFile.contains("edgePadding"))
   precondition(initial == Preferences() && initial.layout == .fib && initial.drag == .swap)
   precondition(initial.showFocusOutline && initial.showDropOutline && initial.outlineRGB == nil)
   precondition(!initial.hideFocusWhenAlone && initial.outlineOpacity == 100)
@@ -59,6 +72,7 @@ func checkConfiguration() throws {
   let runtime = imported.preferences.overridingLayout(arguments: ["--fib"])
   var edited = runtime
   edited.padding = 23
+  edited.edgePadding = EdgePadding(top: 10, right: 8, bottom: 12, left: 8, unit: .pixels)
   edited.gap = 0
   edited.drag = .float
   edited.dragToResize = false
@@ -104,6 +118,16 @@ func checkConfiguration() throws {
   } catch is Configuration.Problem {}
   precondition((try? Data(contentsOf: real)) == bytes)
   let invalid = [
+    #"{"edgePadding":null}"#, #"{"edgePadding":[]}"#, #"{"edgePadding":8}"#,
+    #"{"edgePadding":{"top":1,"bottom":2,"right":3}}"#,
+    #"{"edgePadding":{"top":1,"bottom":2,"right":3,"left":4,"side":5}}"#,
+    #"{"edgePadding":{"top":1,"bottom":2,"right":3,"left":4,"unit":"inch"}}"#,
+    #"{"edgePadding":{"top":1,"bottom":2,"right":3,"left":4,"unit":null}}"#,
+    #"{"edgePadding":{"top":-1,"bottom":2,"right":3,"left":4}}"#,
+    #"{"edgePadding":{"top":1,"bottom":81,"right":3,"left":4}}"#,
+    #"{"edgePadding":{"top":1,"bottom":2,"right":3.5,"left":4}}"#,
+    #"{"edgePadding":{"top":1,"bottom":2,"right":3,"left":true}}"#,
+    #"{"edgePadding":{"top":1,"bottom":"2","right":3,"left":4}}"#,
     #"{"desktopLayouts":{"01":"Fib"}}"#, #"{"desktopLayouts":{"0":"Fib"}}"#,
     #"{"desktopLayouts":{"2":"Other"}}"#, #"{"desktopLayouts":null}"#,
     #"{"desktopLayouts":{"1":1}}"#, #"{"desktopLayouts":[]}"#,
@@ -138,10 +162,21 @@ func checkConfiguration() throws {
   try Data("{".utf8).write(to: real, options: .atomic)
   wait { rejected > 0 }
   precondition(stowed.saved == imported)
-  let valid = Data(#"{"layout":"Fib","gap":17,"shortcuts":{"stack.left":"ctrl+option+u"}}"#.utf8)
+  let valid = Data(
+    """
+    {"layout":"Fib","gap":17,"shortcuts":{"stack.left":"ctrl+option+u"},
+     "edgePadding":{"top":18,"right":12,"bottom":26,"left":6,"unit":"px"}}
+    """.utf8)
   try valid.write(to: real, options: .atomic)
   wait { events == 1 }
   precondition(stowed.saved.preferences.gap == 17 && stowed.saved.preferences.layout == .fib)
+  precondition(
+    stowed.saved.preferences.screenPadding
+      == EdgePadding(top: 18, right: 12, bottom: 26, left: 6, unit: .pixels))
+  let errors = rejected
+  try Data(#"{"edgePadding":{"left":4}}"#.utf8).write(to: real, options: .atomic)
+  wait { rejected > errors }
+  precondition(stowed.saved.preferences.edgePadding?.top == 18 && events == 1)
   precondition(stowed.saved.preferences.binding(for: lowerLeft)?.code == 32)
   let handle = try FileHandle(forWritingTo: real)
   try handle.truncate(atOffset: 0)

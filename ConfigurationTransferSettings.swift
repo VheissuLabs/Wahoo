@@ -81,9 +81,14 @@ struct ConfigurationReview: View {
       )
       .fixedSize(horizontal: false, vertical: true)
       PreferenceBox {
-        row(
-          "Layout",
-          "\(settings.layout.rawValue) · gap \(settings.gap) · padding \(settings.padding)")
+        if let edges = settings.edgePadding {
+          row("Layout", "\(settings.layout.rawValue) · gap \(settings.gap) pt")
+          row("Screen edges", edges.summary)
+        } else {
+          row(
+            "Layout",
+            "\(settings.layout.rawValue) · gap \(settings.gap) · padding \(settings.padding)")
+        }
         Divider()
         row(
           "Shortcuts",

@@ -6,6 +6,8 @@ The current public download is [0.1.1](https://github.com/VheissuLabs/Wahoo/rele
 
 ### Try one change at a time
 
+To compare layouts without moving anything, slide **Settings → Layout → Preview** from 1 to 10 windows. To give one side of the screen more room, select **Spacing → Screen edges → Per edge**. Set [each edge in points or pixels](configuration.md#screen-edge-padding) while keeping the gap between tiles.
+
 1. Start with **Settings → Setup** to check Accessibility, the desktop keys macOS has enabled and any shortcut conflicts. Your existing bindings stay in place unless you edit them or apply a [preset](shortcuts.md#start-from-a-preset).
 2. If you like Fib for most things but want Dwindle on a coding desktop, open **Layout → Desktops…**. Choose Dwindle for just that [desktop number](configuration.md#a-different-layout-on-one-desktop).
 3. Try **Arrange window → Maximize tile** while reading a long document. Choose **Restore tile** to recover your split, or focus another tile. You can also resize or undo the last layout edit. These [new actions](shortcuts.md#resize-maximize-or-undo) leave your keyboard free until you assign keys.

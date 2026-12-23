@@ -23,6 +23,7 @@ The development build reads the 0.1.1 configuration. Both versions use the same 
 If one Mac still uses 0.1.1, keep these additions out of the shared file until both copies support them.
 
 - The `desktopLayouts` field, including an empty object.
+- The `edgePadding` field. Choose **Layout → Screen edges → All** to remove it and use the saved `padding` value.
 - The new action IDs in either `shortcuts` or `disabledKeys` — `resize.wider`, `resize.narrower`, `resize.taller`, `resize.shorter`, `toggleMaximize`, `undoLayout`, `display.previous` and `display.next`.
 
 Before trying the development build, commit the working file in your dotfiles or export a copy. To switch back, restore that version and validate it with the older app before starting it. For example, if the installed app is still 0.1.1, run
@@ -62,6 +63,34 @@ To leave ⌘1 to your browser, keep the screenshot shortcut ⇧⌘5, and move th
 ```
 
 Turning off a Wahoo shortcut frees it for other apps. A disabled action keeps its chosen binding, so it comes back with the same key when enabled again. You can exchange two bindings in one save. Every action needs a unique combination, including disabled actions.
+
+## Screen edge padding
+
+In **Settings → Layout → Spacing**, leave **Screen edges** on **All** for a single margin. Select **Per edge** to edit **Top**, **Right**, **Bottom** and **Left**. Type a whole number from 0 to 80 or use the small arrows. **Between windows** remains independent.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="layout-edges-dark.png">
+  <img src="layout-edges-light.png" alt="Layout settings with Per edge and Pixels selected and four independent margin controls" width="824">
+</picture>
+
+To leave extra room below the menu bar, try this example in a development build.
+
+```json
+{
+  "padding": 8,
+  "edgePadding": {
+    "unit": "px",
+    "top": 36,
+    "right": 16,
+    "bottom": 22,
+    "left": 12
+  }
+}
+```
+
+All four sides are required. Use `"pt"` for points (the default if `unit` is missing) or `"px"` for display backing pixels. Changing units keeps the numbers. On a 2× display, 36 pixels occupy 18 points. Some apps round their frames to whole points. Wahoo measures from the usable desktop, taking the menu bar and Dock into account.
+
+Saving the file updates Settings and retiles windows across desktops. To return to the saved shared margin, remove `edgePadding` or choose **All**. **Reset** in Spacing restores both the shared margin and the window gap to 8 points. The **Preview** slider only changes how many windows the two illustrations show. It starts at four, accepts 1–10 and stays out of the file.
 
 ## A different layout on one desktop
 
@@ -133,7 +162,8 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `layout` | `"Fib"` | `"Fib"` or `"Dwindle"` |
 | `desktopLayouts` | Omitted | Optional map of desktop numbers to `"Fib"` or `"Dwindle"` |
 | `gap` | `8` | Space between tiles, 0–40 points |
-| `padding` | `8` | Space around the desktop, 0–40 points |
+| `padding` | `8` | Shared margin around the desktop, 0–40 points |
+| `edgePadding` | Omitted | [Four separate margins](#screen-edge-padding), each 0–80 in `pt` or `px`. Takes precedence over `padding` |
 | `drag` | `"Swap tiles"` | `"Swap tiles"`, `"Float window"` or `"Snap back"` |
 | `dragToResize` | `true` | Drag an inside edge to resize neighboring tiles |
 | `showFocusOutline` | `true` | Outline the focused window |
@@ -149,7 +179,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `disabledKeys` | `[]` | IDs of shortcuts Wahoo should release |
 | `rules` | `[]` | Saved app and exact-title overrides |
 
-Use integers for point sizes and percentages. Window positions, temporary floating decisions, the current pause state, Settings window size, shortcut conflicts and macOS permissions stay local. On first launch with no config file, Wahoo imports its earlier macOS preferences, login status and `~/Library/Application Support/Wahoo/rules.json` if present.
+Use integers for point sizes, pixel sizes and percentages. Window positions, temporary floating decisions, the current pause state, Settings window size, shortcut conflicts and macOS permissions stay local. On first launch with no config file, Wahoo imports its earlier macOS preferences, login status and `~/Library/Application Support/Wahoo/rules.json` if present.
 
 ## Check an edit
 

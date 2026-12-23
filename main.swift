@@ -139,7 +139,9 @@ if CommandLine.arguments.contains("--doctor") {
   print("Accessibility:", AXIsProcessTrusted(), "Displays via SkyLight:", displays()?.count ?? 0)
   print("Enabled Mission Control number keys:", (1...9).filter { desktopKey($0) != nil })
   let prefs = diagnosticConfiguration().preferences
-  print("Layout", prefs.layout.rawValue, "· gap", prefs.gap, "· padding", prefs.padding)
+  print(
+    "Layout", prefs.layout.rawValue, "· gap", prefs.gap, "· padding",
+    prefs.edgePadding?.summary ?? "\(prefs.padding) pt")
   print("Event posting allowed", CGPreflightPostEventAccess())
   print("Desktop indices:", nativeDesktops().map { "\($0.number):\($0.id)\($0.active ? "*" : "")" })
   if let active = NSWorkspace.shared.frontmostApplication {

@@ -20,13 +20,14 @@ func trace(_ message: String) { print(message) }
       exit(2)
     }
     try checkConfiguration()
+    checkPreviews()
     checkShortcutGroups()
     try checkPresets()
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
-    let output =
-      interactive ? nil : CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath: $0) }
+    let output = CommandLine.arguments.dropFirst().first { $0 != "--interact" }
+      .map { URL(fileURLWithPath: $0) }
     try checkOutline(output)
     checkFocus()
     try checkIssues(output: output, interactive: interactive)
@@ -47,7 +48,8 @@ func trace(_ message: String) { print(message) }
     var retries = 0
     model.retry = { retries += 1 }
     model.checkDesktopKeys()
-    let appearances: [NSAppearance.Name] = output == nil ? [.aqua] : [.aqua, .darkAqua]
+    let appearances: [NSAppearance.Name] =
+      output == nil || interactive ? [.aqua] : [.aqua, .darkAqua]
     for appearance in appearances {
       for page in SettingsPage.allCases {
         let owner = SettingsWindow(model: model, page: page, rememberFrame: false)
@@ -61,16 +63,48 @@ func trace(_ message: String) { print(message) }
         view.layoutSubtreeIfNeeded()
         precondition(view.bounds.width >= 760 && view.bounds.height >= 540)
         precondition(!window.isKeyWindow)
-        if let output {
-          let name =
-            page.rawValue.replacingOccurrences(of: " ", with: "")
-            + (appearance == .aqua ? "-light" : "-dark")
+        func capture(_ base: String) throws {
+          guard let output else { return }
+          let name = base + (appearance == .aqua ? "-light" : "-dark")
           let path = output.appendingPathComponent("\(name).png")
+          view.layoutSubtreeIfNeeded()
           let pixels = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
           view.cacheDisplay(in: view.bounds, to: pixels)
           try pixels.representation(using: .png, properties: [:])!.write(to: path)
         }
+        try capture(page.rawValue.replacingOccurrences(of: " ", with: ""))
+        if page == .layout && output != nil {
+          model.preferences.edgePadding = EdgePadding(
+            top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.25))
+          try capture("Layout-edges")
+          window.setContentSize(NSSize(width: 760, height: 540))
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Layout-compact")
+          model.preferences.edgePadding = nil
+          window.setContentSize(NSSize(width: 824, height: 664))
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+        }
         if interactive {
+          if page == .layout {
+            let original = model.preferences
+            try runProbe("Preview")
+            precondition(model.preferences == original)
+            model.preferences.gap = 19
+            try runProbe("Edges")
+            let edges = EdgePadding(top: 9, right: 10, bottom: 11, left: 12, unit: .pixels)
+            precondition(model.preferences.edgePadding == edges && model.preferences.gap == 19)
+            try capture("Layout-ten")
+            try runProbe("Shared")
+            precondition(model.preferences.edgePadding == nil && model.preferences.padding == 8)
+            try runProbe("PerEdge")
+            precondition(model.preferences.edgePadding == edges)
+            try runProbe("ResetSpacing")
+            precondition(model.preferences == original)
+            print(
+              "Preview slider from 1 to 10, all four pixel controls, shared spacing and reset passed"
+            )
+          }
           try runProbe(page.rawValue)
           precondition(!window.isKeyWindow)
           switch page {
@@ -103,6 +137,38 @@ func trace(_ message: String) { print(message) }
       }
     }
     print("Settings window checks passed without taking focus")
+  }
+
+  @MainActor static func checkPreviews() {
+    let size = CGSize(width: 224, height: 92)
+    var prefs = Preferences()
+    let asymmetric = EdgePadding(top: 0, right: 7, bottom: 80, left: 26, unit: .pixels)
+    for layout in TileLayout.allCases {
+      for edges in [nil, .uniform(0), .uniform(80), asymmetric] {
+        prefs.edgePadding = edges
+        for gap in [0, 8, 40] {
+          prefs.gap = gap
+          for scale: CGFloat in [1, 2] {
+            for count in 1...10 {
+              let frames = LayoutPreview.frames(
+                layout, count: count, prefs: prefs, size: size, displayScale: scale)
+              precondition(frames.count == count, "Missing preview tile in \(layout) at \(count)")
+              for id in 1...count {
+                let rect = frames[ID(id)]!
+                let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01)
+                precondition(!rect.isEmpty && bounds.contains(rect))
+                if edges == nil && gap == 8 { precondition(rect.height >= 16) }
+                precondition(
+                  frames.allSatisfy { other, tile in
+                    other == ID(id) || !rect.insetBy(dx: 0.01, dy: 0.01).intersects(tile)
+                  })
+              }
+            }
+          }
+        }
+      }
+    }
+    print("Fib and Dwindle previews for 1–10 tiles, both display scales and maximum spacing passed")
   }
 
   @MainActor static func runProbe(_ page: String) throws {
@@ -416,6 +482,8 @@ func trace(_ message: String) { print(message) }
     _ = try config.load(create: true) { Configuration() }
     var next = Configuration()
     next.preferences.layout = .dwindle
+    next.preferences.edgePadding = EdgePadding(
+      top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
     next.preferences.raycastCommands = true
     next.preferences.openAtLogin = true
     next.preferences.disabledKeys = ["move.3", "move.4", "move.5"]

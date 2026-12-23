@@ -27,24 +27,64 @@ func nodes(_ element: AXUIElement, depth: Int = 0) -> [AXUIElement] {
   let children = read(element, "AXChildren") as? [AXUIElement] ?? []
   return [element] + children.flatMap { nodes($0, depth: depth + 1) }
 }
-func press(_ role: String, _ label: String, action: String = kAXPressAction) {
+func control(_ role: String, _ label: String) -> AXUIElement {
   let element = nodes(window).first { node in
     read(node, "AXRole") as? String == role
       && ["AXTitle", "AXDescription", "AXIdentifier"].contains {
         read(node, $0) as? String == label
       }
   }
-  guard let element, AXUIElementPerformAction(element, action as CFString) == .success
-  else {
+  guard let element else {
+    print("Could not find \(label)")
+    exit(4)
+  }
+  return element
+}
+func press(_ role: String, _ label: String, action: String = kAXPressAction) {
+  let element = control(role, label)
+  guard AXUIElementPerformAction(element, action as CFString) == .success else {
     print("Could not press \(label)")
     exit(4)
   }
   Thread.sleep(forTimeInterval: 0.1)
 }
 switch page {
+case "Preview":
+  let slider = control("AXSlider", "Preview windows")
+  func check(_ count: Int) {
+    guard read(slider, "AXValue") as? Int == count,
+      read(slider, "AXValueDescription") as? String
+        == (count == 1 ? "1 window" : "\(count) windows")
+    else {
+      print("Expected \(count) preview windows")
+      exit(7)
+    }
+  }
+  precondition(read(slider, "AXMinValue") as? Int == 1 && read(slider, "AXMaxValue") as? Int == 10)
+  check(4)
+  for value in (1...3).reversed() {
+    press("AXSlider", "Preview windows", action: kAXDecrementAction)
+    check(value)
+  }
+  for value in 2...10 {
+    press("AXSlider", "Preview windows", action: kAXIncrementAction)
+    check(value)
+  }
+case "Edges":
+  press("AXRadioButton", "Per edge")
+  press("AXRadioButton", "Pixels")
+  for (index, side) in ["Top", "Right", "Bottom", "Left"].enumerated() {
+    for _ in 0...index {
+      press("AXIncrementor", "padding.\(side).step", action: kAXIncrementAction)
+    }
+    let field = control("AXTextField", "padding.\(side)")
+    precondition(read(field, "AXValue") as? String == String(9 + index))
+  }
+case "Shared": press("AXRadioButton", "All")
+case "PerEdge": press("AXRadioButton", "Per edge")
+case "ResetSpacing": press("AXLink", "spacing.reset")
 case "Layout":
   press("AXButton", "Dwindle")
-  press("AXRadioButton", "5")
   press("AXCheckBox", "Resize tiles")
   let wells = nodes(window).filter { read($0, "AXRole") as? String == "AXColorWell" }
   guard wells.count == 1 else {

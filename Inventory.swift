@@ -5,7 +5,7 @@ struct Region: Equatable {
   let bounds: CGRect
   let area: CGRect
 
-  static func screens(padding: CGFloat = defaultGap) -> [Region] {
+  static func screens(padding: EdgePadding = .uniform(Int(defaultGap))) -> [Region] {
     guard let primary = NSScreen.screens.first else { return [] }
     func convert(_ frame: CGRect) -> CGRect {
       CGRect(
@@ -17,9 +17,10 @@ struct Region: Equatable {
         let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue()
       else { return nil }
       let display = CFUUIDCreateString(nil, uuid)! as String
+      let pixel = screen.convertRectFromBacking(CGRect(x: 0, y: 0, width: 1, height: 1)).size
+      let area = padding.inset(convert(screen.visibleFrame), pointsPerPixel: pixel)
       return Region(
-        display: display, bounds: convert(screen.frame),
-        area: convert(screen.visibleFrame).insetBy(dx: padding, dy: padding))
+        display: display, bounds: convert(screen.frame), area: area)
     }
   }
 }

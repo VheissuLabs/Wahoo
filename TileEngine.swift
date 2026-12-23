@@ -464,7 +464,11 @@ struct TileEngine {
           returning[w.id] = nil
           if restore[w.id] == nil { restore[w.id] = w.frame }
           next[w.id] = frame
-          if !frame.near(w.frame) { changes[w.id] = frame }
+          // Apply even a one-pixel adjustment when the requested layout
+          // changes. Once attempted, tolerate apps rounding to whole points.
+          if !frame.near(w.frame) || (targets[w.id] != frame && frame != w.frame) {
+            changes[w.id] = frame
+          }
         } else if w.resizable && placement(w) == .float {
           if let original = restore.removeValue(forKey: w.id) {
             var restored = original.clamped(to: area)

@@ -18,6 +18,7 @@ struct Configuration: Equatable {
     let layout: String
     let desktopLayouts: [String: String]?
     let gap, padding: Int
+    let edgePadding: EdgePadding?
     let drag: String
     let dragToResize, showFocusOutline, showDropOutline, hideFocusWhenAlone: Bool
     let outlineColor: String
@@ -36,7 +37,7 @@ struct Configuration: Equatable {
         ? nil
         : Dictionary(
           uniqueKeysWithValues: p.desktopLayouts.map { (String($0.key), $0.value.rawValue) }),
-      gap: p.gap, padding: p.padding,
+      gap: p.gap, padding: p.padding, edgePadding: p.edgePadding,
       drag: p.drag.rawValue, dragToResize: p.dragToResize, showFocusOutline: p.showFocusOutline,
       showDropOutline: p.showDropOutline, hideFocusWhenAlone: p.hideFocusWhenAlone,
       outlineColor: p.outlineRGB.map { String(format: "#%06X", $0) } ?? "accent",
@@ -56,12 +57,30 @@ struct Configuration: Equatable {
       var fields = try JSONSerialization.jsonObject(with: Self().encoded()) as? [String: Any]
     else { throw Problem("Expected a JSON object in config.json.") }
     // Omit empty overrides when writing so an untouched file remains
-    // readable by releases that predate per-desktop layouts.
+    // readable by releases that predate these settings.
     fields["desktopLayouts"] = [String: String]()
     if let layouts = input["desktopLayouts"], !(layouts is [String: String]) {
       throw Problem("Use a desktop number and a layout name for each entry in desktopLayouts.")
     }
-    for (key, value) in input {
+    if let edges = input["edgePadding"] {
+      let sides = ["top", "right", "bottom", "left"]
+      guard var values = edges as? [String: Any],
+        Set(values.keys).isSubset(of: sides + ["unit"])
+      else { throw Problem("Use top, right, bottom, left and unit in edgePadding.") }
+      for side in sides {
+        guard let number = values[side] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+          let value = number as? Int, EdgePadding.range.contains(value)
+        else {
+          throw Problem(
+            "Use a whole number from 0 to \(EdgePadding.range.upperBound) for edgePadding.\(side).")
+        }
+      }
+      if values["unit"] == nil { values["unit"] = EdgePadding.Unit.points.rawValue }
+      guard let unit = values["unit"] as? String, EdgePadding.Unit(rawValue: unit) != nil
+      else { throw Problem("Choose pt or px for edgePadding.unit.") }
+      fields["edgePadding"] = values
+    }
+    for (key, value) in input where key != "edgePadding" {
       guard fields[key] != nil else { throw Problem("Unknown setting “\(key)”.") }
       fields[key] = value
     }
@@ -100,6 +119,7 @@ struct Configuration: Equatable {
     p.drag = drag
     p.gap = doc.gap
     p.padding = doc.padding
+    p.edgePadding = doc.edgePadding
     p.dragToResize = doc.dragToResize
     p.showFocusOutline = doc.showFocusOutline
     p.showDropOutline = doc.showDropOutline

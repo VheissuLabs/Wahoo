@@ -127,8 +127,8 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       // the resulting geometry from WindowServer.
       do {
         let pointer = Tiler(access: access, rules: Rules(), layout: .fib, onlyPIDs: ids)
-        func scan(_ drag: WindowDrag? = nil) throws {
-          if let message = pointer.scan(screens, force: true, drag: drag) {
+        func scan(_ drag: WindowDrag? = nil, regions: [Region] = screens) throws {
+          if let message = pointer.scan(regions, force: true, drag: drag) {
             throw Failure.test(message)
           }
           RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.09))
@@ -139,15 +139,16 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
           }
           return row.frame
         }
-        func settled(_ ref: WindowRef, at frame: CGRect) throws -> CGRect {
+        func settled(_ ref: WindowRef, at frame: CGRect, tolerance: CGFloat = 1) throws -> CGRect {
           let timeout = Date(timeIntervalSinceNow: 1.35)
           var result = try actual(ref)
-          while !result.near(frame) && Date() < timeout {
+          while !result.near(frame, tolerance: tolerance) && Date() < timeout {
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.04))
             result = try actual(ref)
           }
           try requireTest(
-            result.near(frame), "Fixture expected \(frame) but WindowServer returned \(result)")
+            result.near(frame, tolerance: tolerance),
+            "Fixture expected \(frame) but WindowServer returned \(result)")
           return result
         }
         try scan()
@@ -156,6 +157,36 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
         let originalB = try actual(b.ref)
         try requireTest(
           pointer.commands(for: a.ref)?.sizes == [.wider, .narrower], "Incorrect divider choices")
+        // Compare the real display's working area with a reduced copy for our
+        // two windows. Changing only the top by one point must move both.
+        let scale = NSScreen.screens[0].backingScaleFactor
+        let visible = Region.screens(padding: .uniform(0))[0].area
+        for top in [18, 18 + Int(scale)] {
+          let edges = EdgePadding(top: top, right: 12, bottom: 26, left: 6, unit: .pixels)
+          let live = Region.screens(padding: edges)[0]
+          let dx = live.area.minX - visible.minX
+          let dy = live.area.minY - visible.minY
+          let dw = visible.width - live.area.width
+          let dh = visible.height - live.area.height
+          try requireTest(
+            dx == 6 / scale && dy == CGFloat(top) / scale && dw == 18 / scale
+              && dh == CGFloat(top + 26) / scale, "Wrong per-edge display conversion")
+          let adjusted = CGRect(
+            x: area.minX + dx, y: area.minY + dy, width: area.width - dw, height: area.height - dh)
+          var regions = screens
+          regions[0] = Region(display: live.display, bounds: live.bounds, area: adjusted)
+          try scan(regions: regions)
+          let one = try settled(a.ref, at: pointer.engine.targets[a.ref.id]!, tolerance: 0.1)
+          let two = try settled(b.ref, at: pointer.engine.targets[b.ref.id]!, tolerance: 0.1)
+          try requireTest(
+            one.union(two) == adjusted
+              && abs(one.midX - two.midX) - (one.width + two.width) / 2 == defaultGap,
+            "Independent edges changed the gap between windows")
+        }
+        try scan()
+        _ = try settled(a.ref, at: originalA, tolerance: 0.1)
+        _ = try settled(b.ref, at: originalB, tolerance: 0.1)
+        print("Live pixel padding, one-point move, unchanged gap and exact restoration passed")
         // Use a copy of the live engine and supply focus for this fixture
         // only. Never activate the helper over the user's frontmost app.
         var actions = pointer.engine

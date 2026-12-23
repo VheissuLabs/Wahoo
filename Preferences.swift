@@ -8,6 +8,8 @@ struct Preferences: Equatable {
   var desktopLayouts: [Int: TileLayout] = [:]
   var gap = Int(defaultGap)
   var padding = Int(defaultGap)
+  var edgePadding: EdgePadding?
+  var screenPadding: EdgePadding { edgePadding ?? .uniform(padding) }
   var dragToResize = true
   var drag: DragBehavior = .swap
   var showFocusOutline = true
@@ -97,7 +99,7 @@ struct Preferences: Equatable {
     return prefs.overridingLayout(arguments: arguments)
   }
 
-  var screens: [Region] { Region.screens(padding: CGFloat(padding)) }
+  var screens: [Region] { Region.screens(padding: screenPadding) }
 }
 
 final class SettingsModel: ObservableObject {

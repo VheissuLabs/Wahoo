@@ -254,7 +254,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       refreshFocus()
     }
     guard let service = tiler,
-      old.layout != next.layout || old.gap != next.gap || old.padding != next.padding
+      old.layout != next.layout || old.gap != next.gap || old.screenPadding != next.screenPadding
         || old.desktopLayouts != next.desktopLayouts
     else { return }
     cancelDrag()
