@@ -197,7 +197,7 @@ private struct OutlineSettings: View {
           .accessibilityLabel("Outline color")
           if prefs.outlineRGB != nil {
             Button("Reset Color") { model.preferences.resetOutlineColor() }
-              .buttonStyle(.link).controlSize(.small)
+              .buttonStyle(.link).controlSize(.small).fixedSize()
               .help("Use the macOS accent color")
           }
           Spacer(minLength: 6)
@@ -208,7 +208,7 @@ private struct OutlineSettings: View {
               set: { model.preferences.outlineOpacity = Int($0.rounded()) }
             ), in: 0...100
           )
-          .frame(width: 156)
+          .frame(minWidth: 104, idealWidth: 156, maxWidth: 156)
           .accessibilityLabel("Outline opacity")
           .accessibilityValue("\(prefs.outlineOpacity) percent")
           .help("Adjust both the focused window and drop target outlines")
@@ -332,7 +332,7 @@ private struct SpacingSettings: View {
         }
         Divider()
         HStack(spacing: 12) {
-          Text("Screen edges")
+          Text("Screen edges").fixedSize()
           Picker("Screen edges", selection: individual) {
             Text("All").tag(false)
             Text("Per edge").tag(true)
@@ -394,7 +394,8 @@ private struct SpacingControls: View {
         value: Binding(get: { Double(points) }, set: { points = Int($0.rounded()) }),
         in: Double(Preferences.spacing.lowerBound)...Double(Preferences.spacing.upperBound)
       )
-      .frame(width: 156).accessibilityLabel(name).accessibilityValue("\(points) points")
+      .frame(minWidth: 104, idealWidth: 156, maxWidth: 156).accessibilityLabel(name)
+      .accessibilityValue("\(points) points")
       Text("\(points) pt").monospacedDigit().frame(width: 38, alignment: .trailing)
       Stepper(name, value: $points, in: Preferences.spacing).labelsHidden().controlSize(.small)
     }

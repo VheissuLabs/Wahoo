@@ -36,6 +36,10 @@ func trace(_ message: String) { print(message) }
     app.finishLaunching()
     let output = CommandLine.arguments.dropFirst().first { $0 != "--interact" }
       .map { URL(fileURLWithPath: $0) }
+    if let output {
+      try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+    }
+    try checkSidebar(output: output, interactive: interactive)
     try checkSettingsSearch(output: output, interactive: interactive)
     try checkOutline(output)
     checkFocus()
@@ -62,7 +66,7 @@ func trace(_ message: String) { print(message) }
       output == nil || interactive ? [.aqua] : [.aqua, .darkAqua]
     for appearance in appearances {
       for page in SettingsPage.allCases {
-        let owner = SettingsWindow(model: model, page: page, rememberFrame: false)
+        let owner = SettingsWindow(model: model, page: page, defaults: nil)
         let window = owner.window
         if output != nil && !interactive {
           if page == .layout { window.setContentSize(NSSize(width: 824, height: 1030)) }
@@ -113,6 +117,20 @@ func trace(_ message: String) { print(message) }
           }
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           try capture("Layout-edges")
+          let split = view as! SettingsSplitView
+          split.setPosition(360, ofDividerAt: 0)
+          model.preferences.outlineColor = .systemTeal
+          model.preferences.desktopLayouts = [1: .tall, 2: .wide]
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Layout-tight")
+          model.preferences.edgePadding = nil
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Layout-tight-uniform")
+          model.preferences.desktopLayouts = [:]
+          model.preferences.resetOutlineColor()
+          model.preferences.edgePadding = EdgePadding(
+            top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
+          split.setPosition(SettingsSplitView.defaultWidth, ofDividerAt: 0)
           window.setContentSize(minimum)
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           try capture("Layout-compact")
@@ -126,6 +144,10 @@ func trace(_ message: String) { print(message) }
           window.setContentSize(minimum)
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           precondition(window.minSize == minimum && view.bounds.size == minimum)
+          let split = view as! SettingsSplitView
+          split.setPosition(360, ofDividerAt: 0)
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          precondition(split.arrangedSubviews[1].frame.width == 528)
           try capture(page.rawValue.replacingOccurrences(of: " ", with: "") + "-compact")
         }
         if interactive {
@@ -176,11 +198,11 @@ func trace(_ message: String) { print(message) }
             )
           case .keys:
             precondition(
-              model.preferences.disabledKeys == Set(ShortcutGroup.desktop.keys.map(\.id)))
+              model.preferences.disabledKeys == Set((1...9).map { "desktop.\($0)" }))
           case .raycast:
             precondition(model.preferences.raycastCommands)
             precondition(
-              model.preferences.disabledKeys == Set(ShortcutGroup.desktop.keys.map(\.id)))
+              model.preferences.disabledKeys == Set((1...9).map { "desktop.\($0)" }))
           case .general:
             precondition(model.preferences.showNumber && model.preferences.layout == .pinwheel)
           case .setup:
@@ -194,12 +216,133 @@ func trace(_ message: String) { print(message) }
     print("Settings window checks passed without taking focus")
   }
 
+  @MainActor static func checkSidebar(output: URL?, interactive: Bool) throws {
+    let suite = "wahoo.tests.sidebar." + UUID().uuidString
+    let store = UserDefaults(suiteName: suite)!
+    defer { store.removePersistentDomain(forName: suite) }
+    let model = SettingsModel()
+    model.activeKeys = model.preferences.assignedKeys.count
+    var changes = 0
+    model.preferencesChanged = { _, _ in changes += 1 }
+    let owner = SettingsWindow(model: model, page: .keys, defaults: store)
+    let window = owner.window
+    let navigation = owner.navigation
+    let split = window.contentView as! SettingsSplitView
+    let sidebar = split.arrangedSubviews[0]
+    let detail = split.arrangedSubviews[1]
+    let key = SettingsSplitView.widthKey
+    prepareFixture(window)
+    window.orderBack(nil)
+    defer { window.close() }
+    func settle() {
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+      split.layoutSubtreeIfNeeded()
+      precondition(!window.isKeyWindow && window.minSize == NSSize(width: 760, height: 540))
+      precondition(sidebar.frame.maxX + split.dividerThickness == detail.frame.minX)
+      precondition(detail.frame.width >= 528 && detail.frame.maxX == split.bounds.width)
+    }
+    func capture(_ name: String) throws {
+      guard let output, !interactive else { return }
+      for style in [NSAppearance.Name.aqua, .darkAqua] {
+        window.appearance = NSAppearance(named: style)
+        settle()
+        let image = split.bitmapImageRepForCachingDisplay(in: split.bounds)!
+        split.cacheDisplay(in: split.bounds, to: image)
+        let path = output.appendingPathComponent(
+          name + (style == .aqua ? "-light.png" : "-dark.png"))
+        try image.representation(using: .png, properties: [:])!.write(to: path)
+      }
+    }
+    let now = ProcessInfo.processInfo.systemUptime
+    func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ delay: Double, count: Int = 1) -> NSEvent
+    {
+      NSEvent.mouseEvent(
+        with: type, location: NSPoint(x: x, y: 208), modifierFlags: [],
+        timestamp: now + delay, windowNumber: window.windowNumber, context: nil, eventNumber: 1,
+        clickCount: count, pressure: 1)!
+    }
+    settle()
+    precondition(sidebar.frame.width == 196 && store.object(forKey: key) == nil)
+    precondition(split.hitTest(NSPoint(x: 192, y: 208)) === split)
+    precondition(split.hitTest(NSPoint(x: 182, y: 208)) !== split)
+    if interactive {
+      // Events stay in this fixture's app queue. Never move the actual pointer.
+      NSApp.postEvent(mouse(.leftMouseDragged, 274, 0.04), atStart: false)
+      NSApp.postEvent(mouse(.leftMouseUp, 274, 0.06), atStart: false)
+      split.mouseDown(with: mouse(.leftMouseDown, 196, 0))
+    } else {
+      split.setPosition(274, ofDividerAt: 0)
+    }
+    settle()
+    precondition(sidebar.frame.width == 274 && store.double(forKey: key) == 274)
+    let reopened = SettingsWindow(model: model, defaults: store)
+    precondition(
+      (reopened.window.contentView as! SettingsSplitView).arrangedSubviews[0].frame.width == 274)
+    reopened.window.close()
+    navigation.show(.keys, target: .shortcut(.focus))
+    settle()
+    navigation.jump = nil
+    window.setContentSize(NSSize(width: 940, height: 730))
+    settle()
+    try capture("Shortcuts-paired")
+    navigation.field.stringValue = "option+left"
+    navigation.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+    window.setContentSize(NSSize(width: 760, height: 540))
+    settle()
+    precondition(detail.frame.width == 528 && store.double(forKey: key) == 274)
+    precondition(navigation.results.first?.id == .shortcut(.focus))
+    navigation.cancel()
+    try capture("Shortcuts-tight")
+    window.setContentSize(NSSize(width: 980, height: 680))
+    settle()
+    precondition(sidebar.frame.width == 274 && navigation.page == .keys)
+    navigation.show(.rules)
+    settle()
+    try capture("Sidebar-wide")
+    split.setPosition(900, ofDividerAt: 0)
+    settle()
+    precondition(sidebar.frame.width == 360)
+    split.setPosition(10, ofDividerAt: 0)
+    settle()
+    precondition(sidebar.frame.width == 176)
+    try capture("Sidebar-narrow")
+    split.mouseDown(with: mouse(.leftMouseDown, 176, 0.1, count: 2))
+    settle()
+    precondition(sidebar.frame.width == 196 && store.object(forKey: key) == nil)
+    precondition(changes == 0)
+    if output != nil && !interactive {
+      // Exercise the narrowest detail pane with long key names and a conflict.
+      // This fixture has no shortcut registration or settings file.
+      model.preferencesChanged = nil
+      var prefs = Preferences()
+      for (index, key) in ShortcutGroup.move.actions.enumerated() {
+        prefs.bind(key.secondary, to: KeyChord("ctrl+option+shift+cmd+f\(index + 1)"))
+      }
+      let secondary = ShortcutGroup.move.actions[0].secondary
+      let longKey = KeyChord("ctrl+option+shift+cmd+forwardDelete")!
+      prefs.bind(secondary, to: longKey)
+      model.preferences = prefs
+      model.conflicts = [longKey.label]
+      model.activeKeys = prefs.assignedKeys.count - 1
+      window.setContentSize(NSSize(width: 760, height: 800))
+      split.setPosition(360, ofDividerAt: 0)
+      navigation.show(.keys, target: .shortcut(.move))
+      settle()
+      navigation.jump = nil
+      settle()
+      try capture("Shortcuts-long")
+    }
+    print(
+      "Sidebar resize, minimum content width, saved width, independent search and double-click reset passed"
+    )
+  }
+
   @MainActor static func checkSettingsSearch(output: URL?, interactive: Bool) throws {
     let model = SettingsModel()
     var changes = 0
     model.preferencesChanged = { _, _ in changes += 1 }
     model.activeKeys = model.preferences.assignedKeys.count
-    let owner = SettingsWindow(model: model, page: .general, rememberFrame: false)
+    let owner = SettingsWindow(model: model, page: .general, defaults: nil)
     let nav = owner.navigation
     let window = owner.window
     let field = nav.field
@@ -261,6 +404,12 @@ func trace(_ message: String) { print(message) }
     }
     type("bottom left")
     precondition(nav.results.first?.subtitle.contains("Bottom left") == true)
+    type("arrow.left")
+    precondition(nav.results.first?.subtitle.contains("⌥←") == true)
+    type("second.swap.left")
+    precondition(nav.results.first?.id == .shortcut(.swap))
+    type("option+shift+left")
+    precondition(nav.results.isEmpty)
     type("shift+option+ctrl+h")
     precondition(nav.results.map(\.id) == [.shortcut(.stack)])
     type("Raycast stack window at bottom left")
@@ -287,6 +436,14 @@ func trace(_ message: String) { print(message) }
       SettingsResult.matching("ctrl+cmd+f7", preferences: preferences).first?.id
         == .shortcut(.stack))
     precondition(SettingsResult.matching("⌃⌥⇧H", preferences: preferences).isEmpty)
+    preferences.bind(special.secondary, to: KeyChord("ctrl+option+shift+left"))
+    let pair = SettingsResult.matching("bottom left", preferences: preferences)
+    precondition(
+      pair.first?.subtitle.contains("⌃⌥⇧←") == true && pair.first?.subtitle.contains("⌃⌘F7") == true
+    )
+    precondition(
+      SettingsResult.matching("shift+ctrl+option+left", preferences: preferences).first?.id
+        == .shortcut(.stack))
     for key in Hotkey.all {
       precondition(
         SettingsResult.matching(key.id, preferences: preferences).contains {
@@ -560,7 +717,7 @@ func trace(_ message: String) { print(message) }
     model.configError = "Invalid file at /Users/private/config.json"
     func sample() -> SupportSummary {
       SupportSummary(
-        model: model, installation: .homebrew, version: "0.5.0",
+        model: model, installation: .homebrew, version: "0.6.0",
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
@@ -572,7 +729,7 @@ func trace(_ message: String) { print(message) }
     precondition(summary.text.contains("Pinwheel direction clockwise"))
     model.preferences.pinwheelDirection = .mirrored
     precondition(sample().text.contains("Pinwheel direction mirrored"))
-    precondition(summary.text.contains("0.5.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("0.6.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
     precondition(summary.text.contains("31 of 32 active · conflicts 1"))
     precondition(
       summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))
@@ -631,8 +788,15 @@ func trace(_ message: String) { print(message) }
     var transitions = [Bool]()
     model.recordingChanged = { transitions.append($0) }
     let optional = Hotkey.all.first { $0.id == "toggleMaximize" }!
-    for step in ["Record", "Cancel", "Restore", "Assign", "Clear"] {
-      let key = ["Assign", "Clear"].contains(step) ? optional : key
+    let arrow = KeyChord("ctrl+option+shift+left")!
+    let secondarySteps = ["Duplicate", "Reserved", "Unavailable", "Second", "ClearSecond"]
+    for step in [
+      "Record", "Cancel", "Duplicate", "Reserved", "Unavailable", "Second", "Restore",
+      "ClearSecond", "Assign", "Clear",
+    ] {
+      let primary = ["Assign", "Clear"].contains(step) ? optional : key
+      let key = secondarySteps.contains(step) ? primary.secondary : primary
+      let before = model.preferences
       transitions.removeAll()
       let window = NSWindow(
         contentRect: NSRect(x: 0, y: 0, width: 448, height: 254),
@@ -644,18 +808,25 @@ func trace(_ message: String) { print(message) }
         rootView: AnyView(
           ShortcutRecorder(
             model: model, key: key,
-            available: { _ in true }, dismiss: { dismissed = true })))
+            available: { _ in step != "Unavailable" }, dismiss: { dismissed = true })))
       window.contentView = view
       window.orderBack(nil)
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.16))
       precondition(!window.isKeyWindow && transitions == [true])
-      if !["Restore", "Clear"].contains(step) {
+      if !["Restore", "Clear", "ClearSecond"].contains(step) {
+        let code: UInt16 =
+          switch step {
+          case "Cancel": 34
+          case "Reserved": 18
+          case "Unavailable", "Second": 123
+          default: 32
+          }
         let event = NSEvent.keyEvent(
           with: .keyDown, location: .zero,
-          modifierFlags: [.control, .option, .shift], timestamp: 0,
+          modifierFlags: step == "Reserved" ? [.control] : [.control, .option, .shift],
+          timestamp: 0,
           windowNumber: window.windowNumber, context: nil, characters: "U",
-          charactersIgnoringModifiers: "U", isARepeat: false,
-          keyCode: step == "Cancel" ? 34 : 32)!
+          charactersIgnoringModifiers: "U", isARepeat: false, keyCode: code)!
         NSApp.sendEvent(event)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
       }
@@ -665,17 +836,27 @@ func trace(_ message: String) { print(message) }
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.08))
       window.close()
       precondition(transitions == [true, false])
-      precondition(
-        model.preferences.binding(for: key)
-          == (["Restore", "Clear"].contains(step) ? key.chord : replacement))
+      var expected = before
+      switch step {
+      case "Record", "Assign": expected.bind(key, to: replacement)
+      case "Second": expected.bind(key, to: arrow)
+      case "Restore", "Clear", "ClearSecond": expected.bind(key, to: key.chord)
+      default: break
+      }
+      precondition(model.preferences == expected, "Unexpected edit during \(step)")
     }
     precondition(model.preferences.shortcuts.isEmpty)
     print("Recorder Save, Cancel, Restore Default and registration lifecycle passed")
+    print("Second shortcut recording, clearing, shared defaults and conflict safeguards passed")
   }
 
   @MainActor static func checkShortcutGroups() {
-    let names = ShortcutGroup.allCases.flatMap(\.keys).map(\.name)
-    precondition(names.count == Hotkey.all.count && Set(names) == Set(Hotkey.all.map(\.name)))
+    let slots = ShortcutGroup.allCases.flatMap(\.keys)
+    precondition(slots.map(\.id).sorted() == Hotkey.all.map(\.id).sorted())
+    for key in Hotkey.actions {
+      precondition(key.actionLabel == key.secondary.actionLabel)
+      precondition(ShortcutGroup(key) == ShortcutGroup(key.secondary))
+    }
     print("All shortcuts are represented in Settings")
   }
 
@@ -762,7 +943,8 @@ func trace(_ message: String) { print(message) }
         precondition(prefs.shortcuts["move.5"]?.text == "ctrl+option+shift+5")
         precondition(prefs.shortcuts["desktop.1"]?.text == "ctrl+option+1")
         precondition(
-          keyboard.count == 29 && prefs.disabledKeys == Set(ShortcutGroup.arrows.keys.map(\.id)))
+          keyboard.count == 29
+            && prefs.disabledKeys == Set(["arrow.left", "arrow.down", "arrow.up", "arrow.right"]))
       case .raycast:
         precondition(keyboard.count == 0 && !preset.applying(to: Preferences()).raycastCommands)
       }

@@ -149,8 +149,30 @@ case "Shortcuts":
       exit(6)
     }
   }
-case "Record", "Assign": press("AXButton", "Save")
-case "Clear":
+  _ = control("AXButton", "shortcut.second.stack.left")
+  press("AXButton", "expand.Focus a window")
+  _ = control("AXButton", "shortcut.focus.left")
+  _ = control("AXButton", "shortcut.arrow.left")
+  let first = control("AXCheckBox", "Focus a window Left")
+  let second = control("AXCheckBox", "Secondary Focus a window Left")
+  press("AXCheckBox", "Secondary Focus a window Left")
+  precondition(read(first, "AXValue") as? Int == 1 && read(second, "AXValue") as? Int == 0)
+  press("AXCheckBox", "Secondary Focus a window Left")
+case "Record", "Assign", "Second": press("AXButton", "Save")
+case "Duplicate", "Reserved", "Unavailable":
+  let reason = [
+    "Duplicate": "primary shortcut already uses", "Reserved": "Mission Control",
+    "Unavailable": "another app is using",
+  ][page]!
+  guard
+    nodes(window).contains(where: { (read($0, "AXValue") as? String)?.contains(reason) == true }),
+    read(control("AXButton", "Save"), "AXEnabled") as? Bool == false
+  else {
+    print("Missing conflict warning on " + page)
+    exit(11)
+  }
+  press("AXButton", "Cancel")
+case "Clear", "ClearSecond":
   press("AXButton", "Clear Shortcut")
   press("AXButton", "Save")
 case "SetupAccess": press("AXButton", "setup.access")

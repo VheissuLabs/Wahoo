@@ -5,31 +5,44 @@ struct Hotkey: Equatable, Identifiable {
     case desktop(Int, move: Bool)
     case layout(LayoutAction)
     case select(TileLayout)
+    case settings
   }
   let chord: KeyChord?
   let name: String
   let command: Command
+  let isSecondary: Bool
 
-  init(code: Int, flags: Int, name: String, command: Command) {
+  init(code: Int, flags: Int, name: String, command: Command, isSecondary: Bool = false) {
+    self.isSecondary = isSecondary
     chord = KeyChord(code: code, flags: flags)
     self.name = name
     self.command = command
   }
 
-  init(unassigned name: String, command: Command) {
+  init(unassigned name: String, command: Command, isSecondary: Bool = false) {
+    self.isSecondary = isSecondary
     chord = nil
     self.name = name
     self.command = command
   }
 
-  var isArrow: Bool { chord.map { (123...126).contains($0.code) } ?? false }
-
+  // A slot keeps its identity when remapped, cleared or disabled. The original
+  // arrow IDs are the second focus slots so existing dotfiles need no migration.
   var id: String {
+    guard isSecondary else { return actionID }
+    if case .layout(.focus(let direction)) = command {
+      return "arrow." + String(describing: direction)
+    }
+    return "second." + actionID
+  }
+
+  var actionID: String {
     switch command {
+    case .settings: return "settings"
     case .select(let layout): return layout.actionID
     case .desktop(let number, let move): return (move ? "move." : "desktop.") + String(number)
     case .layout(.focus(let direction)):
-      return (isArrow ? "arrow." : "focus.") + String(describing: direction)
+      return "focus." + String(describing: direction)
     case .layout(.swap(let direction)): return "swap." + String(describing: direction)
     case .layout(.stack(let left)): return left ? "stack.left" : "stack.right"
     case .layout(.toggle): return "toggleFloat"
@@ -41,7 +54,22 @@ struct Hotkey: Equatable, Identifiable {
     }
   }
 
-  static let all: [Hotkey] = {
+  var movesWindowToDesktop: Bool {
+    if case .desktop(_, true) = command { return true }
+    return false
+  }
+
+  var secondary: Hotkey {
+    if case .layout(.focus(let direction)) = command {
+      let i = direction.rawValue
+      return Hotkey(
+        code: [123, 125, 126, 124][i], flags: optionKey, name: "⌥" + ["←", "↓", "↑", "→"][i],
+        command: command, isSecondary: true)
+    }
+    return Hotkey(unassigned: chord == nil ? name : actionID, command: command, isSecondary: true)
+  }
+
+  static let actions: [Hotkey] = {
     var result = [Hotkey]()
     func add(_ code: Int, _ flags: Int, _ name: String, _ command: Command) {
       result.append(Hotkey(code: code, flags: flags, name: name, command: command))
@@ -55,10 +83,8 @@ struct Hotkey: Equatable, Identifiable {
     for d in Direction.allCases {
       let i = d.rawValue
       let letter = [4, 38, 40, 37][i]
-      let arrow = [123, 125, 126, 124][i]
       let label = ["H", "J", "K", "L"][i]
       add(letter, optionKey, "⌥" + label, .layout(.focus(d)))
-      add(arrow, optionKey, "⌥" + ["←", "↓", "↑", "→"][i], .layout(.focus(d)))
       add(letter, optionKey | shiftKey, "⌥⇧" + label, .layout(.swap(d)))
     }
     add(49, optionKey | shiftKey, "⌥⇧Space", .layout(.toggle))
@@ -79,7 +105,15 @@ struct Hotkey: Equatable, Identifiable {
     for layout in TileLayout.allCases {
       result.append(Hotkey(unassigned: layout.rawValue, command: .select(layout)))
     }
+    result.append(Hotkey(unassigned: "Open Wahoo Settings", command: .settings))
     return result
+  }()
+
+  // Carbon assigns a fixed index to each slot, including unassigned ones.
+  // Keep the 33 original default registrations in their established order.
+  static let all: [Hotkey] = {
+    let slots = actions.flatMap { [$0, $0.secondary] }
+    return slots.filter { $0.chord != nil } + slots.filter { $0.chord == nil }
   }()
 }
 
@@ -90,7 +124,8 @@ final class Keyboard {
   var handle: ((LayoutAction) -> Void)?
   var desktop: ((Int, Bool) -> Void)?
   var select: ((TileLayout) -> Void)?
-  var moveCount: Int { active.keys.filter { $0 < 9 }.count }
+  var openSettings: (() -> Void)?
+  var moveCount: Int { active.keys.filter { Hotkey.all[$0].movesWindowToDesktop }.count }
   var count: Int { active.count }
 
   init(unbind: @escaping (Int32) -> Void = unbindKey) { self.unbind = unbind }
@@ -101,6 +136,7 @@ final class Keyboard {
     case .desktop(let number, let move): desktop?(number, move)
     case .layout(let action): handle?(action)
     case .select(let layout): select?(layout)
+    case .settings: openSettings?()
     }
   }
 

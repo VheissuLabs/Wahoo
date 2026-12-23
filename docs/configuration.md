@@ -16,7 +16,27 @@ Open **General → Configuration**. To try someone else's dotfile, export yours 
 
 **Cancel** leaves everything as it was. Import and reset write through the active file’s symlink. Wahoo refuses the change if the target or its contents change during review. If a file error is showing, repair the active file and reload it before replacing it.
 
+## Two shortcuts in a dotfile
+
+On Wahoo 0.6.0 and later, add a second key to an action by giving its [secondary ID](reference.md) a combination. For example, this adds Control–Option–Shift–Left Arrow alongside the built-in Control–Option–Shift–H. Both put the focused tile in the bottom left of a three-window Pinwheel layout.
+
+```json
+{
+  "shortcuts": {
+    "second.stack.left": "ctrl+option+shift+left"
+  }
+}
+```
+
+Merge the entry into your existing `shortcuts` object. To release one combination while keeping its assignment, include just that ID in `disabledKeys`. Removing an override restores that slot’s default. Most secondary slots start empty.
+
+**Focus keeps its original IDs.** For example, `focus.left` and `arrow.left` control the two shortcuts for focusing left. Existing remaps and disabled arrows carry over. Other secondary IDs use `second.` followed by the primary ID. The two slots for opening Settings are `settings` and `second.settings`.
+
+The sidebar width stays in local macOS preferences alongside the window frame. Dragging the divider leaves your dotfile and exported settings unchanged.
+
 ## Sharing settings between versions
+
+**Still using 0.5.0 or earlier on another Mac?** Keep `settings` and IDs starting with `second.` out of `shortcuts` and `disabledKeys` in the shared file until every Mac supports them. Older versions reject unknown IDs. You can keep using `focus.*` and `arrow.*`.
 
 **Using Wahoo 0.3.5 or earlier on another Mac?** Leave out [`pinwheelDirection`](#pinwheel-direction) until every Mac sharing the file runs 0.4.0 or later. Selecting **Clockwise** in Settings removes the field on save.
 
@@ -254,7 +274,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `showNumber` | `false` | Show the desktop number in the menu bar for two seconds after a switch |
 | `openAtLogin` | `false` | Request startup at login. macOS may require approval in Login Items |
 | `raycastCommands` | `false` | Allow local action requests while Wahoo runs |
-| `shortcuts` | `{}` | Overrides keyed by [action ID](reference.md) |
+| `shortcuts` | `{}` | Overrides keyed by [primary or secondary shortcut ID](reference.md) |
 | `disabledKeys` | `[]` | IDs of shortcuts Wahoo should release |
 | `rules` | `[]` | Saved app and exact-title overrides |
 

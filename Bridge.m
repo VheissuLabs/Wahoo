@@ -35,15 +35,14 @@ int assignProcessSpace(pid_t pid, uint64_t sid) {
     if (!assign || !cid || pid <= 0) return kCGErrorNotImplemented;
     return assign(cid, pid, sid);
 }
-enum { keyCapacity = 64 };
-static EventHotKeyRef bindings[keyCapacity];
+static EventHotKeyRef bindings[wahooKeyCapacity];
 int bindKey(int key, int mods, int index) {
-    if (index < 0 || index >= keyCapacity || bindings[index]) return paramErr;
+    if (index < 0 || index >= wahooKeyCapacity || bindings[index]) return paramErr;
     EventHotKeyID ident = {'Waho', (UInt32)index};
     return RegisterEventHotKey(key, mods, ident, GetApplicationEventTarget(), 0, &bindings[index]);
 }
 void unbindKey(int index) {
-    if (index < 0 || index >= keyCapacity || !bindings[index]) return;
+    if (index < 0 || index >= wahooKeyCapacity || !bindings[index]) return;
     UnregisterEventHotKey(bindings[index]);
     bindings[index] = NULL;
 }
@@ -51,7 +50,7 @@ static void (*action)(int);
 static OSStatus pressed(EventHandlerCallRef handler, EventRef event, void *context) {
     EventHotKeyID key;
     if (GetEventParameter(event,kEventParamDirectObject,typeEventHotKeyID,NULL,sizeof(key),NULL,&key)) return eventNotHandledErr;
-    if (key.signature != 'Waho') return eventNotHandledErr;
+    if (key.signature != 'Waho' || key.id >= wahooKeyCapacity) return eventNotHandledErr;
     action(key.id);
     return noErr;
 }

@@ -1,118 +1,107 @@
 # Action reference
 
-Use the ID in `shortcuts` or `disabledKeys`. Wahoo and Raycast can both invoke the same action. The two focus groups share four Raycast commands.
+Use either ID in `shortcuts` or `disabledKeys`. Both slots run the same action. Focus keeps the existing `arrow.*` IDs for its second shortcuts. For the command line or Raycast, use the primary ID or the command name.
 
 [Edit a shortcut](shortcuts.md) · [Configure Wahoo](configuration.md) · [Connect Raycast](raycast.md)
 
 ## Switch desktops
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `desktop.1` | ⌘1 | `cmd+1` | Switch to Desktop 1 |
-| `desktop.2` | ⌘2 | `cmd+2` | Switch to Desktop 2 |
-| `desktop.3` | ⌘3 | `cmd+3` | Switch to Desktop 3 |
-| `desktop.4` | ⌘4 | `cmd+4` | Switch to Desktop 4 |
-| `desktop.5` | ⌘5 | `cmd+5` | Switch to Desktop 5 |
-| `desktop.6` | ⌘6 | `cmd+6` | Switch to Desktop 6 |
-| `desktop.7` | ⌘7 | `cmd+7` | Switch to Desktop 7 |
-| `desktop.8` | ⌘8 | `cmd+8` | Switch to Desktop 8 |
-| `desktop.9` | ⌘9 | `cmd+9` | Switch to Desktop 9 |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Switch to Desktop 1 | `desktop.1` | ⌘1 (`cmd+1`) | `second.desktop.1` | Unassigned |
+| Switch to Desktop 2 | `desktop.2` | ⌘2 (`cmd+2`) | `second.desktop.2` | Unassigned |
+| Switch to Desktop 3 | `desktop.3` | ⌘3 (`cmd+3`) | `second.desktop.3` | Unassigned |
+| Switch to Desktop 4 | `desktop.4` | ⌘4 (`cmd+4`) | `second.desktop.4` | Unassigned |
+| Switch to Desktop 5 | `desktop.5` | ⌘5 (`cmd+5`) | `second.desktop.5` | Unassigned |
+| Switch to Desktop 6 | `desktop.6` | ⌘6 (`cmd+6`) | `second.desktop.6` | Unassigned |
+| Switch to Desktop 7 | `desktop.7` | ⌘7 (`cmd+7`) | `second.desktop.7` | Unassigned |
+| Switch to Desktop 8 | `desktop.8` | ⌘8 (`cmd+8`) | `second.desktop.8` | Unassigned |
+| Switch to Desktop 9 | `desktop.9` | ⌘9 (`cmd+9`) | `second.desktop.9` | Unassigned |
 
 ## Move window and follow
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `move.1` | ⇧⌘1 | `shift+cmd+1` | Move Window to Desktop 1 |
-| `move.2` | ⇧⌘2 | `shift+cmd+2` | Move Window to Desktop 2 |
-| `move.3` | ⇧⌘3 | `shift+cmd+3` | Move Window to Desktop 3 |
-| `move.4` | ⇧⌘4 | `shift+cmd+4` | Move Window to Desktop 4 |
-| `move.5` | ⇧⌘5 | `shift+cmd+5` | Move Window to Desktop 5 |
-| `move.6` | ⇧⌘6 | `shift+cmd+6` | Move Window to Desktop 6 |
-| `move.7` | ⇧⌘7 | `shift+cmd+7` | Move Window to Desktop 7 |
-| `move.8` | ⇧⌘8 | `shift+cmd+8` | Move Window to Desktop 8 |
-| `move.9` | ⇧⌘9 | `shift+cmd+9` | Move Window to Desktop 9 |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Move Window to Desktop 1 | `move.1` | ⇧⌘1 (`shift+cmd+1`) | `second.move.1` | Unassigned |
+| Move Window to Desktop 2 | `move.2` | ⇧⌘2 (`shift+cmd+2`) | `second.move.2` | Unassigned |
+| Move Window to Desktop 3 | `move.3` | ⇧⌘3 (`shift+cmd+3`) | `second.move.3` | Unassigned |
+| Move Window to Desktop 4 | `move.4` | ⇧⌘4 (`shift+cmd+4`) | `second.move.4` | Unassigned |
+| Move Window to Desktop 5 | `move.5` | ⇧⌘5 (`shift+cmd+5`) | `second.move.5` | Unassigned |
+| Move Window to Desktop 6 | `move.6` | ⇧⌘6 (`shift+cmd+6`) | `second.move.6` | Unassigned |
+| Move Window to Desktop 7 | `move.7` | ⇧⌘7 (`shift+cmd+7`) | `second.move.7` | Unassigned |
+| Move Window to Desktop 8 | `move.8` | ⇧⌘8 (`shift+cmd+8`) | `second.move.8` | Unassigned |
+| Move Window to Desktop 9 | `move.9` | ⇧⌘9 (`shift+cmd+9`) | `second.move.9` | Unassigned |
 
 ## Focus a window
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `focus.left` | ⌥H | `option+h` | Focus Window Left |
-| `focus.down` | ⌥J | `option+j` | Focus Window Down |
-| `focus.up` | ⌥K | `option+k` | Focus Window Up |
-| `focus.right` | ⌥L | `option+l` | Focus Window Right |
-
-## Focus with arrow keys
-
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `arrow.left` | ⌥← | `option+left` | Focus Window Left |
-| `arrow.down` | ⌥↓ | `option+down` | Focus Window Down |
-| `arrow.up` | ⌥↑ | `option+up` | Focus Window Up |
-| `arrow.right` | ⌥→ | `option+right` | Focus Window Right |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Focus Window Left | `focus.left` | ⌥H (`option+h`) | `arrow.left` | ⌥← (`option+left`) |
+| Focus Window Down | `focus.down` | ⌥J (`option+j`) | `arrow.down` | ⌥↓ (`option+down`) |
+| Focus Window Up | `focus.up` | ⌥K (`option+k`) | `arrow.up` | ⌥↑ (`option+up`) |
+| Focus Window Right | `focus.right` | ⌥L (`option+l`) | `arrow.right` | ⌥→ (`option+right`) |
 
 ## Swap tiles
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `swap.left` | ⌥⇧H | `option+shift+h` | Swap Tile Left |
-| `swap.down` | ⌥⇧J | `option+shift+j` | Swap Tile Down |
-| `swap.up` | ⌥⇧K | `option+shift+k` | Swap Tile Up |
-| `swap.right` | ⌥⇧L | `option+shift+l` | Swap Tile Right |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Swap Tile Left | `swap.left` | ⌥⇧H (`option+shift+h`) | `second.swap.left` | Unassigned |
+| Swap Tile Down | `swap.down` | ⌥⇧J (`option+shift+j`) | `second.swap.down` | Unassigned |
+| Swap Tile Up | `swap.up` | ⌥⇧K (`option+shift+k`) | `second.swap.up` | Unassigned |
+| Swap Tile Right | `swap.right` | ⌥⇧L (`option+shift+l`) | `second.swap.right` | Unassigned |
 
 ## Stack in a lower corner
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `stack.left` | ⌃⌥⇧H | `ctrl+option+shift+h` | Stack Window at Bottom Left |
-| `stack.right` | ⌃⌥⇧L | `ctrl+option+shift+l` | Stack Window at Bottom Right |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Stack Window at Bottom Left | `stack.left` | ⌃⌥⇧H (`ctrl+option+shift+h`) | `second.stack.left` | Unassigned |
+| Stack Window at Bottom Right | `stack.right` | ⌃⌥⇧L (`ctrl+option+shift+l`) | `second.stack.right` | Unassigned |
 
 ## Toggle floating
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `toggleFloat` | ⌥⇧Space | `option+shift+space` | Toggle Floating Window |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Toggle Floating Window | `toggleFloat` | ⌥⇧Space (`option+shift+space`) | `second.toggleFloat` | Unassigned |
 
 ## Resize a tile
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `resize.wider` | Unassigned | — | Make Tile Wider |
-| `resize.narrower` | Unassigned | — | Make Tile Narrower |
-| `resize.taller` | Unassigned | — | Make Tile Taller |
-| `resize.shorter` | Unassigned | — | Make Tile Shorter |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Make Tile Wider | `resize.wider` | Unassigned | `second.resize.wider` | Unassigned |
+| Make Tile Narrower | `resize.narrower` | Unassigned | `second.resize.narrower` | Unassigned |
+| Make Tile Taller | `resize.taller` | Unassigned | `second.resize.taller` | Unassigned |
+| Make Tile Shorter | `resize.shorter` | Unassigned | `second.resize.shorter` | Unassigned |
 
 ## Arrange window
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `toggleMaximize` | Unassigned | — | Maximize or Restore Tile |
-| `undoLayout` | Unassigned | — | Undo Layout Change |
-| `makePrimary` | Unassigned | — | Make Window Primary |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Maximize or Restore Tile | `toggleMaximize` | Unassigned | `second.toggleMaximize` | Unassigned |
+| Undo Layout Change | `undoLayout` | Unassigned | `second.undoLayout` | Unassigned |
+| Make Window Primary | `makePrimary` | Unassigned | `second.makePrimary` | Unassigned |
 
 ## Move between displays
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `display.previous` | Unassigned | — | Move Window to Previous Display |
-| `display.next` | Unassigned | — | Move Window to Next Display |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Move Window to Previous Display | `display.previous` | Unassigned | `second.display.previous` | Unassigned |
+| Move Window to Next Display | `display.next` | Unassigned | `second.display.next` | Unassigned |
 
 ## Choose default layout
 
-| ID | Default | Shortcut text | Raycast command |
-| --- | --- | --- | --- |
-| `layout.pinwheel` | Unassigned | — | Use Pinwheel Layout |
-| `layout.dwindle` | Unassigned | — | Use Dwindle Layout |
-| `layout.tall` | Unassigned | — | Use Tall Layout |
-| `layout.wide` | Unassigned | — | Use Wide Layout |
-| `layout.centered` | Unassigned | — | Use Centered Layout |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Use Pinwheel Layout | `layout.pinwheel` | Unassigned | `second.layout.pinwheel` | Unassigned |
+| Use Dwindle Layout | `layout.dwindle` | Unassigned | `second.layout.dwindle` | Unassigned |
+| Use Tall Layout | `layout.tall` | Unassigned | `second.layout.tall` | Unassigned |
+| Use Wide Layout | `layout.wide` | Unassigned | `second.layout.wide` | Unassigned |
+| Use Centered Layout | `layout.centered` | Unassigned | `second.layout.centered` | Unassigned |
 
-## More Raycast and command line actions
+## Wahoo Settings
 
-These actions have no built-in Wahoo key. You can give them hotkeys in Raycast.
-
-| Action ID | Raycast command |
-| --- | --- |
-| `settings` | Open Wahoo Settings |
+| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
+| --- | --- | --- | --- | --- |
+| Open Wahoo Settings | `settings` | Unassigned | `second.settings` | Unassigned |
 
 ## Supported keys
 

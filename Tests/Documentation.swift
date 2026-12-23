@@ -10,7 +10,7 @@ func checkReference(write: Bool = false) throws {
   let example = docs.appendingPathComponent("config.example.json")
   var lines = [
     "# Action reference", "",
-    "Use the ID in `shortcuts` or `disabledKeys`. Wahoo and Raycast can both invoke the same action. The two focus groups share four Raycast commands.",
+    "Use either ID in `shortcuts` or `disabledKeys`. Both slots run the same action. Focus keeps the existing `arrow.*` IDs for its second shortcuts. For the command line or Raycast, use the primary ID or the command name.",
     "",
     "[Edit a shortcut](shortcuts.md) · [Configure Wahoo](configuration.md) · [Connect Raycast](raycast.md)",
     "",
@@ -19,31 +19,29 @@ func checkReference(write: Bool = false) throws {
   for group in ShortcutGroup.allCases {
     lines += [
       "## " + group.rawValue, "",
-      "| ID | Default | Shortcut text | Raycast command |",
-      "| --- | --- | --- | --- |",
+      "| Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |",
+      "| --- | --- | --- | --- | --- |",
     ]
-    for key in group.keys {
-      let id = group == .arrows ? key.id.replacingOccurrences(of: "arrow.", with: "focus.") : key.id
-      guard let action = RaycastAction.named(id), action.operation == .command(key.command) else {
+    for key in group.actions {
+      let second = key.secondary
+      guard let action = RaycastAction.named(key.id), action.operation == key.command,
+        second.command == key.command
+      else {
         preconditionFailure("Missing action for \(key.id)")
       }
-      let label = key.chord?.label ?? "Unassigned"
-      let text = key.chord.map { "`\($0.text)`" } ?? "—"
-      lines.append("| `\(key.id)` | \(label) | \(text) | \(action.title) |")
+      func binding(_ slot: Hotkey) -> String {
+        guard let chord = slot.chord else { return "Unassigned" }
+        return "\(chord.label) (`\(chord.text)`)"
+      }
+      lines.append(
+        "| \(action.title) | `\(key.id)` | \(binding(key)) | `\(second.id)` | \(binding(second)) |")
       commands.append(action.id)
     }
     lines.append("")
   }
+  precondition(commands.sorted() == RaycastAction.all.map(\.id).sorted())
   lines += [
-    "## More Raycast and command line actions", "",
-    "These actions have no built-in Wahoo key. You can give them hotkeys in Raycast.",
-    "", "| Action ID | Raycast command |", "| --- | --- |",
-  ]
-  for action in RaycastAction.all where !commands.contains(action.id) {
-    lines.append("| `\(action.id)` | \(action.title) |")
-  }
-  lines += [
-    "", "## Supported keys", "",
+    "## Supported keys", "",
     "Use `ctrl`, `option`, `shift` and `cmd` as modifiers. The key names below use physical Mac key positions.",
     "", KeyChord.keys.values.sorted().map { "`\($0)`" }.joined(separator: " "), "",
     "<!-- Generated with make reference. -->", "",

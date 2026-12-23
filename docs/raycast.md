@@ -38,7 +38,7 @@ In Wahoo 0.5.0 or later, open **Settings → Raycast → Available actions** to 
 | **Make Window Primary** | Swap the focused tile with the [primary pane](configuration.md#primary-panes) in Tall, Wide or Centered |
 | **Open Wahoo Settings** | Open the Settings window |
 
-Wahoo’s letter and arrow keys both invoke directional focus. Each direction needs only one command in Raycast. See the [full list of command names and IDs](reference.md).
+Each action has one Raycast command, even if you assign [two Wahoo shortcuts](shortcuts.md#use-two-shortcuts-for-one-action). For example, both ⌥H and ⌥← correspond to **Focus Window Left**. See the [full list of command names and IDs](reference.md).
 
 **Use Pinwheel Layout** keeps the original script filename so existing shortcuts can find it. The command ID is now `layout.pinwheel`. Scripts that send `layout.fib` still work. In 0.4.0 and later, the same command uses your saved [Pinwheel direction](configuration.md#pinwheel-direction).
 
@@ -46,7 +46,7 @@ Wahoo’s letter and arrow keys both invoke directional focus. Each direction ne
 
 For Raycast to handle all your hotkeys, choose **Shortcuts → Presets → Raycast** and review the changes before applying them. The preset releases Wahoo’s shortcuts without changing the local command permission. Follow the setup steps above to enable commands.
 
-For Raycast to handle ⇧⌘5, open **Wahoo → Settings → Shortcuts → Move window and follow** and turn off just **Desktop 5**. In Raycast, assign the freed hotkey to **Move Window to Desktop 5**. You can also turn off an entire shortcut group. Keep Wahoo running and leave Control–5 assigned to Mission Control.
+For Raycast to handle ⇧⌘5, open **Wahoo → Settings → Shortcuts → Move window and follow** and turn off the switch beside **⇧⌘5** on the **Desktop 5** row. A second Wahoo shortcut on that row can stay enabled. In Raycast, assign the freed hotkey to **Move Window to Desktop 5**. You can also turn off an entire shortcut group. Keep Wahoo running and leave Control–5 assigned to Mission Control.
 
 In a dotfile, the equivalent is
 

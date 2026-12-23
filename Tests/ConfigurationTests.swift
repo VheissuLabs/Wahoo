@@ -148,6 +148,8 @@ func checkConfiguration() throws {
   edited.raycastCommands = true
   let lowerLeft = Hotkey.all.first { $0.id == "stack.left" }!
   edited.bind(lowerLeft, to: KeyChord("cmd+ctrl+u")!)
+  edited.bind(lowerLeft.secondary, to: KeyChord("ctrl+option+shift+left")!)
+  edited.disabledKeys.insert(lowerLeft.secondary.id)
   edited.outlineColor = NSColor(srgbRed: 0.2, green: 0.4, blue: 0.8, alpha: 0.7)
   precondition(edited.outlineRGB == 0x3366CC && edited.outlineColor.alphaComponent == 1)
   try file.savePreferences(changing: runtime, to: edited)
@@ -155,6 +157,8 @@ func checkConfiguration() throws {
   let preserved = try file.read()
   precondition(preserved.preferences == edited && preserved.rules == savedRules)
   precondition(preserved.preferences.shortcuts["stack.left"]?.text == "ctrl+cmd+u")
+  precondition(
+    preserved.preferences.shortcuts["second.stack.left"]?.text == "ctrl+option+shift+left")
   let attributes = try manager.attributesOfItem(atPath: real.path)
   precondition(attributes[.posixPermissions] as? Int == 0o600)
   precondition(preserved.preferences.showDropOutline && !preserved.preferences.showFocusOutline)
@@ -211,6 +215,13 @@ func checkConfiguration() throws {
     #"{"gap":41}"#, #"{"outlineOpacity":-1}"#, #"{"outlineOpacity":101}"#,
     ##"{"outlineColor":"#xyzxyz"}"##, #"{"disabledKeys":["Nope"]}"#,
     #"{"shortcuts":{"stack.left":"option+h"}}"#, #"{"shortcuts":{"typo":"ctrl+h"}}"#,
+    #"{"shortcuts":{"second.stack.left":"ctrl+option+shift+h"}}"#,
+    #"{"shortcuts":{"second.swap.right":"option+h"}}"#,
+    #"{"shortcuts":{"second.move.1":"ctrl+1"}}"#,
+    #"{"shortcuts":{"second.move.1":"ctrl+b","second.move.2":"ctrl+b"}}"#,
+    #"{"shortcuts":{"second.arrow.left":"cmd+option+f6"}}"#,
+    #"{"shortcuts":{"second.toggleFloat":"option+left"},"disabledKeys":["arrow.left"]}"#,
+    #"{"shortcuts":{"second.makePrimary":"shift+left"}}"#,
     #"{"shortcuts":{"stack.left":"shift+h"}}"#, #"{"shortcuts":{"stack.right":"ctrl+3"}}"#,
     #"{"rules":[{"app":"E","key":"ed","placement":"tile","typo":1}]}"#,
     #"{"rules":[{"app":"E","key":"ed","placement":"tile"},{"app":"E","key":"ed","placement":"float"}]}"#,
@@ -240,7 +251,8 @@ func checkConfiguration() throws {
   precondition(stowed.saved == imported)
   let valid = Data(
     """
-    {"layout":"Pinwheel","pinwheelDirection":"mirrored","gap":17,"shortcuts":{"stack.left":"ctrl+option+u"},
+    {"layout":"Pinwheel","pinwheelDirection":"mirrored","gap":17,
+     "shortcuts":{"stack.left":"ctrl+option+u","second.stack.left":"ctrl+option+shift+left"},
      "desktopLayouts":{"4":"Wide"},"primaryPanes":{"Wide":{"position":"bottom","percent":64}},
      "edgePadding":{"top":18,"right":12,"bottom":26,"left":6,"unit":"px"}}
     """.utf8)
@@ -260,6 +272,7 @@ func checkConfiguration() throws {
   precondition(stowed.saved.preferences.edgePadding?.top == 18 && events == 1)
   precondition(stowed.saved.preferences.pinwheelDirection == .mirrored)
   precondition(stowed.saved.preferences.binding(for: lowerLeft)?.code == 32)
+  precondition(stowed.saved.preferences.binding(for: lowerLeft.secondary)?.code == 123)
   let handle = try FileHandle(forWritingTo: real)
   try handle.truncate(atOffset: 0)
   try handle.write(contentsOf: bytes)
@@ -283,7 +296,7 @@ func checkConfiguration() throws {
 private func checkInstallation(in folder: URL) throws {
   let files = FileManager.default
   let room = folder.appendingPathComponent("test prefix/Caskroom")
-  let cask = room.appendingPathComponent("wahoo/0.5.0")
+  let cask = room.appendingPathComponent("wahoo/0.6.0")
   let bundle = folder.appendingPathComponent("Applications/Wahoo.app")
   let other = folder.appendingPathComponent("Downloads/Wahoo.app")
   for dir in [cask, bundle, other] {

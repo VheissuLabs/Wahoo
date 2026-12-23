@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.5.0/Wahoo-0.5.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.5.0/Wahoo-0.5.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.6.0/Wahoo-0.6.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.6.0/Wahoo-0.6.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.5.0](docs/changes.md#050)** · Press **⌘F** in [Settings](#find-a-setting) to find controls, shortcuts and Raycast commands. Preview your focus border as you adjust it.
+**[New in 0.6.0](docs/changes.md#060)** · Give any action [two shortcuts](docs/shortcuts.md#use-two-shortcuts-for-one-action) and drag the [Settings sidebar](#find-a-setting) to the width you like.
 
 [New in 0.3.0](docs/changes.md#030) · Tall, Wide and Centered keep your main window in a [primary pane](docs/configuration.md#primary-panes). Fib is now called Pinwheel. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
 
@@ -44,7 +44,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.5.0/Wahoo-0.5.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.5.0/Wahoo-0.5.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.6.0/Wahoo-0.6.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.6.0/Wahoo-0.6.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -63,6 +63,8 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 ## Find a setting
 
 Open **Settings** from Wahoo’s four-tile menu. Click **Search settings** or press **⌘F**. Type a few words, use **↑** and **↓** to choose a match, then press **Return**. Wahoo opens the right pane and briefly outlines the result. **Escape** in the search field returns you to the same place without changing your settings.
+
+**Resize the sidebar** by dragging the divider beside it. Wahoo remembers the width on this Mac. If you shrink the window, the sidebar makes room for the controls and returns to your preferred width when it fits. Double-click the divider to reset it.
 
 | Try searching for | Where you land |
 | --- | --- |
@@ -97,7 +99,7 @@ To find an app or a saved window title, use **Filter apps or titles** in **Windo
 | ⌃⌥⇧H / L | Put the focused tile at the bottom left / right with three Pinwheel tiles |
 | ⇧⌥Space | Toggle floating for the focused window |
 
-**Every binding is editable.** In **Settings → Shortcuts**, expand a group, click a combination and press the new keys. **Save** applies the change immediately. To change just the new corner bindings, expand **Stack in a lower corner**. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
+**Each action has two independent shortcuts.** Under **Settings → Shortcuts → Focus a window**, try **⌥H** or **⌥←** to focus left. To add a second shortcut to another action, click **Add** in its **Secondary** column, press the keys and choose **Save**. Each switch controls just the combination beside it. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
 
 **Pause Wahoo** suspends tiling, outlines and monitor recovery, and releases the shortcuts. **Resume Wahoo** registers your enabled shortcuts and retiles.
 

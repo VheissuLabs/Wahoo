@@ -133,9 +133,9 @@ enum CommandGroup: String, CaseIterable {
 
   init(_ action: RaycastAction) {
     switch action.operation {
-    case .command(.desktop), .command(.layout(.display)): self = .move
-    case .command(.layout): self = .arrange
-    case .command(.select), .settings: self = .layouts
+    case .desktop, .layout(.display): self = .move
+    case .layout: self = .arrange
+    case .select, .settings: self = .layouts
     }
   }
   var actions: [RaycastAction] { RaycastAction.all.filter { CommandGroup($0) == self } }

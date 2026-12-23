@@ -1,5 +1,15 @@
 # What changed in Wahoo
 
+## 0.6.0
+
+[Download Wahoo 0.6.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.6.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Use two shortcuts for the same action.** Open [Shortcuts → Focus a window](shortcuts.md#use-two-shortcuts-for-one-action) to see the letter and arrow keys side by side. Set, search or disable each shortcut independently. All 44 actions support two combinations, including **Open Settings**. Raycast keeps one command per action.
+
+**Choose the width of the Settings sidebar.** Drag the divider to resize it and double-click to restore the default. Wahoo remembers the width on this Mac and makes room for controls in smaller windows.
+
+Your current shortcuts, disabled keys and permissions carry over from 0.5.0. The new slots start empty. If you share a dotfile with an older Mac, [check which IDs it accepts](configuration.md#sharing-settings-between-versions) before adding new bindings.
+
 ## 0.5.0
 
 [Download Wahoo 0.5.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.5.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

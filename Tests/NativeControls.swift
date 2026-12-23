@@ -34,6 +34,7 @@ func trace(_ message: String) { print(message) }
     testDesktopNumbers()
     testRebinding()
     try testOptionalKeys()
+    try testPairedKeys()
     testWindowCoverage()
     testWindowDiscovery()
     testWebHandlers()
@@ -252,13 +253,15 @@ func trace(_ message: String) { print(message) }
   static func testOptionalKeys() throws {
     var prefs = Preferences()
     let slots = Hotkey.all.enumerated().filter { $0.element.chord == nil }
-    precondition(!slots.isEmpty && Hotkey.all.count < 64)
+    precondition(!slots.isEmpty && Hotkey.all.count < Int(wahooKeyCapacity))
     precondition(Set(Hotkey.all.map(\.id)).count == Hotkey.all.count)
     var fired = [Hotkey.Command]()
     var released = [Int32]()
     let keyboard = Keyboard { released.append($0) }
     keyboard.handle = { fired.append(.layout($0)) }
     keyboard.select = { fired.append(.select($0)) }
+    keyboard.desktop = { fired.append(.desktop($0, move: $1)) }
+    keyboard.openSettings = { fired.append(.settings) }
     func refresh() {
       let conflicts = keyboard.register(disabled: prefs.disabledKeys, shortcuts: prefs.shortcuts) {
         _, _, _ in 0
@@ -287,6 +290,98 @@ func trace(_ message: String) { print(message) }
       precondition(keyboard.count == 33)
     }
     print("\(slots.count) optional action bindings, dispatch, disable, clear and round trip passed")
+  }
+
+  static func testPairedKeys() throws {
+    let keys = Hotkey.all
+    precondition(keys.count == 88 && keys.count < Int(wahooKeyCapacity))
+    var prefs = Preferences()
+    precondition(prefs.assignedKeys.count == 33)
+    var active = [Int: KeyChord]()
+    var attempts = [Int]()
+    var unavailable: Int?
+    var fired = [Hotkey.Command]()
+    let keyboard = Keyboard { index in
+      precondition(active.removeValue(forKey: Int(index)) != nil)
+    }
+    keyboard.desktop = { fired.append(.desktop($0, move: $1)) }
+    keyboard.handle = { fired.append(.layout($0)) }
+    keyboard.select = { fired.append(.select($0)) }
+    keyboard.openSettings = { fired.append(.settings) }
+    func refresh() -> [String] {
+      attempts.removeAll()
+      return keyboard.register(disabled: prefs.disabledKeys, shortcuts: prefs.shortcuts) {
+        code, flags, index in
+        let slot = Int(index)
+        attempts.append(slot)
+        if slot == unavailable { return -9878 }
+        let chord = KeyChord(code: Int(code), flags: Int(flags))
+        precondition(!active.values.contains(chord) && active[slot] == nil)
+        active[slot] = chord
+        return 0
+      }
+    }
+    func press(_ combination: String) {
+      let index = active.first { $0.value == KeyChord(combination) }!.key
+      keyboard.press(index)
+    }
+    precondition(refresh().isEmpty)
+    for (direction, letter, arrow) in [
+      (Direction.left, "h", "left"), (.down, "j", "down"), (.up, "k", "up"), (.right, "l", "right"),
+    ] {
+      fired.removeAll()
+      press("option+" + letter)
+      press("option+" + arrow)
+      precondition(fired == [.layout(.focus(direction)), .layout(.focus(direction))])
+      let key = Hotkey.actions.first { $0.command == .layout(.swap(direction)) }!
+      precondition(prefs.binding(for: key.secondary) == nil)
+      prefs.bind(key.secondary, to: KeyChord("option+shift+" + arrow))
+      precondition(refresh().isEmpty && attempts.count == 1)
+      fired.removeAll()
+      press("option+shift+" + letter)
+      press("option+shift+" + arrow)
+      precondition(fired == [.layout(.swap(direction)), .layout(.swap(direction))])
+    }
+    let secondary = keys.firstIndex { $0.id == "second.swap.left" }!
+    let primary = keys.firstIndex { $0.id == "swap.left" }!
+    prefs.disabledKeys.insert(keys[secondary].id)
+    precondition(refresh().isEmpty && attempts.isEmpty && active[secondary] == nil)
+    fired.removeAll()
+    keyboard.press(secondary)
+    keyboard.press(primary)
+    precondition(fired == [keys[primary].command])
+    prefs.disabledKeys = []
+    unavailable = secondary
+    precondition(refresh() == ["⌥⇧←"] && active[primary] != nil)
+    unavailable = nil
+    precondition(refresh().isEmpty && attempts == [secondary])
+    let a = active[primary]!
+    let b = active[secondary]!
+    prefs.bind(keys[primary], to: b)
+    prefs.bind(keys[secondary], to: a)
+    precondition(refresh().isEmpty && attempts.sorted() == [primary, secondary].sorted())
+    precondition(active[primary] == b && active[secondary] == a)
+
+    // The registry is injected. No real global combinations are reserved.
+    var codes = KeyChord.keys.keys.sorted().makeIterator()
+    for key in keys where prefs.binding(for: key) == nil {
+      prefs.bind(
+        key, to: KeyChord(code: codes.next()!, flags: cmdKey | controlKey | optionKey | shiftKey))
+    }
+    let copy = try Configuration.decode(Configuration(preferences: prefs).encoded())
+    precondition(copy.preferences == prefs)
+    precondition(refresh().isEmpty && keyboard.count == 88 && keyboard.moveCount == 18)
+    precondition(refresh().isEmpty && attempts.isEmpty)
+    fired.removeAll()
+    for index in keys.indices { keyboard.press(index) }
+    precondition(fired == keys.map(\.command))
+    for action in Hotkey.actions {
+      precondition(fired.filter { $0 == action.command }.count == 2)
+    }
+    keyboard.close()
+    precondition(active.isEmpty)
+    print(
+      "44 paired shortcuts, all 88 slots, layer arrows, isolated conflicts and key exchange passed")
   }
 
   static func testWebHandlers() {

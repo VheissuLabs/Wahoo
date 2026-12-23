@@ -18,6 +18,7 @@ Start on a clear desktop with the default Pinwheel layout. Use new, resizable wi
 | Try this | Look for |
 | --- | --- |
 | Open the two windows, then open Finder. | The first two sit side by side. Finder floats above them. |
+| With the right tile focused, press ⌥H. Press ⌥→ to return, then ⌥←. | With Wahoo’s default shortcuts, both ⌥H and ⌥← focus the left tile. [View the pair in Settings](shortcuts.md#use-two-shortcuts-for-one-action). |
 | Drag one tile by its title bar into the middle of the other. | An outline marks the destination. The windows swap when you release. |
 | Hold Option while dragging a tile away from its slot. Then Option-drag it to the left or right edge. | The window floats, then returns to the layout at the previewed edge. |
 | Close one test window and reopen it. If that app has no other work open, try quitting and relaunching it too. | The remaining tile fills the desktop. The split returns without a click or a desktop switch. |

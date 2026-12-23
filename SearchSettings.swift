@@ -105,15 +105,17 @@ struct SettingsResult: Identifiable, Equatable {
         if let combination { return chord == combination }
         let name = preferences.shortcuts[key.id] == nil ? key.name : ""
         let words = [
-          group.rawValue, "Shortcuts", key.id, key.actionLabel, name, chord?.label ?? "",
+          group.rawValue, "Shortcuts", key.id, key.slotLabel, key.actionLabel, name,
+          chord?.label ?? "",
           chord?.text ?? "",
         ]
         return matches(words.joined(separator: " "))
       }
       guard let first = keys.first else { continue }
       var entry = Self(.shortcut(group), .keys, group.rawValue, "")
-      if keys.count == 1 {
-        let label = preferences.binding(for: first)?.label ?? "Unassigned"
+      if keys.allSatisfy({ $0.command == first.command }) {
+        let labels = keys.compactMap { preferences.binding(for: $0)?.label }
+        let label = labels.isEmpty ? "Unassigned" : labels.joined(separator: " or ")
         entry.detail = group == .toggle ? label : "\(first.actionLabel)  \(label)"
       }
       if matches(group.rawValue) { titles.append(entry) } else { related.append(entry) }

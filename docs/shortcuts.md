@@ -6,17 +6,33 @@ In Wahoo 0.5.0 or later, press **⌘F** inside Settings and search for an action
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="shortcuts-dark.png">
-  <img src="shortcuts-light.png" alt="Wahoo Shortcuts showing groups of editable keys and the Presets menu" width="824">
+  <img src="shortcuts-light.png" alt="Focus a window expanded with H, J, K and L beside the arrow shortcuts in a wider Wahoo sidebar layout" width="940">
 </picture>
+
+## Use two shortcuts for one action
+
+Starting in 0.6.0, every action has a **Primary** and a **Secondary** shortcut. Either one works by itself, even when the other is empty or switched off.
+
+**Try it with a keyboard layer.** Expand **Focus a window**. With Wahoo’s defaults, **⌥H** and **⌥←** both focus the window on the left. If your layer turns H into ←, hold Option and use H on either layer. The other three directions work the same way. Wahoo receives the combination your keyboard sends.
+
+**Add an alternate for a corner move.**
+
+1. Expand **Stack in a lower corner**. Find **Bottom left**.
+2. Under **Secondary**, click **Add**. Press **⌃⌥⇧←**, then choose **Save**.
+3. With three Pinwheel tiles, use either **⌃⌥⇧H** or **⌃⌥⇧←** to place the focused tile at bottom left.
+
+Use the switch beside a combination to release just that key. To remove the alternate, click it, choose **Clear Shortcut**, then **Save**. For a slot with a built-in binding, use **Restore Default** or switch it off. The group switch controls every assigned combination in that group.
+
+Search finds both shortcuts. To give Settings itself a shortcut, expand **Wahoo Settings → Open Settings**. [See both IDs for all 44 actions](reference.md).
 
 ## Change a single shortcut
 
 1. Expand **Stack in a lower corner**.
-2. Click the key combination beside **Bottom left**.
+2. Click the **Primary** key combination beside **Bottom left**.
 3. Press your preferred shortcut. Try Control–Option–Shift–J.
 4. Choose **Save**. Try it on a desktop with three tiled windows in Pinwheel.
 
-Wahoo listens for the new combination only inside its recorder. **Escape** or **Cancel** leaves the previous binding alone. If you switch away while recording, the recorder closes. **Restore Default** previews the original combination for that action. Choose **Save** to keep it.
+Wahoo listens for the new combination only inside its recorder. **Escape** or **Cancel** leaves the previous binding alone. If you switch away while recording, the recorder closes. **Restore Default** previews the original combination for that slot. Choose **Save** to keep it.
 
 ## Start from a preset
 
@@ -123,7 +139,7 @@ The number follows the desktop label in Mission Control. If a fullscreen app sit
 | ⌃⌥⇧H / L | Put the focused tile at bottom left / right in three-window Pinwheel |
 | ⌥⇧Space | Toggle floating for this window |
 
-The arrows and the letters are separate bindings. You can disable the arrows while keeping H/J/K/L. Option–Shift–arrows remain available for text selection by default.
+The arrows and letters share one **Focus a window** group. Each has its own switch. You can disable the arrows while keeping H/J/K/L. Option–Shift–arrows remain available for text selection by default.
 
 ## Resolve a conflict
 
@@ -135,7 +151,7 @@ The arrows and the letters are separate bindings. You can disable the arrows whi
 
 ## Edit keys in JSON
 
-Use the [action reference](reference.md) for exact IDs and supported key names. Combine any of `ctrl`, `option`, `shift` and `cmd` with a key using `+`. Include Control, Option or Command for ordinary keys. Function keys F1–F20 can stand alone if macOS delivers them to the app. Key names use physical positions on a US Mac keyboard. Other input sources may print different characters.
+Use the [action reference](reference.md) for both IDs and supported key names. See [two shortcuts in a dotfile](configuration.md#two-shortcuts-in-a-dotfile) for an example. Combine any of `ctrl`, `option`, `shift` and `cmd` with a key using `+`. Include Control, Option or Command for ordinary keys. Function keys F1–F20 can stand alone if macOS delivers them to the app. Key names use physical positions on a US Mac keyboard. Other input sources may print different characters.
 
 ```json
 {

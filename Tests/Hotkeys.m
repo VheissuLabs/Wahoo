@@ -20,17 +20,18 @@ int main(void) {
         [NSApplication sharedApplication];
         assert(listenKeys(recordKey) == noErr);
         assert(bindKey(0,0,-1) == paramErr);
-        assert(bindKey(0,0,64) == paramErr);
+        assert(bindKey(0,0,wahooKeyCapacity) == paramErr);
         unbindKey(-1);
-        unbindKey(64);
+        unbindKey(wahooKeyCapacity);
         sendKey('else', 4, kEventHotKeyPressed);
+        sendKey('Waho', wahooKeyCapacity, kEventHotKeyPressed);
         assert(received == -1);
-        for (int i = 0; i < 31; ++i) {
+        for (int i = 0; i < wahooKeyCapacity; ++i) {
             sendKey('Waho', i, kEventHotKeyPressed);
             assert(received == i);
         }
         sendKey('Waho', 42, kEventHotKeyReleased);
-        assert(received == 30);
+        assert(received == wahooKeyCapacity - 1);
         puts("Carbon hotkey handler checks passed");
     }
 }

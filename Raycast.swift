@@ -3,19 +3,16 @@ import Cocoa
 // The command IDs are independent of key assignments and shortcut ownership.
 // Arrow bindings share the four focus actions with the letter bindings.
 struct RaycastAction: Equatable {
-  enum Operation: Equatable {
-    case command(Hotkey.Command)
-    case settings
-  }
   let id: String
   let title: String
-  let operation: Operation
+  let operation: Hotkey.Command
 
   static let all: [Self] = {
     var actions = [Self]()
-    for key in Hotkey.all where !key.id.hasPrefix("arrow.") {
+    for key in Hotkey.actions {
       let title: String
       switch key.command {
+      case .settings: title = "Open Wahoo Settings"
       case .select(let layout): title = "Use \(layout.rawValue) Layout"
       case .desktop(let number, let move):
         title = (move ? "Move Window to Desktop " : "Switch to Desktop ") + String(number)
@@ -32,9 +29,8 @@ struct RaycastAction: Equatable {
       case .layout(.display(let step)):
         title = "Move Window to " + step.rawValue.capitalized + " Display"
       }
-      actions.append(Self(id: key.id, title: title, operation: .command(key.command)))
+      actions.append(Self(id: key.id, title: title, operation: key.command))
     }
-    actions.append(Self(id: "settings", title: "Open Wahoo Settings", operation: .settings))
     return actions
   }()
 

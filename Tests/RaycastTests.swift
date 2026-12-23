@@ -46,10 +46,10 @@ import Cocoa
   func scriptName(_ action: RaycastAction) -> String {
     action.id == "layout.pinwheel" ? "wahoo-layout.fib.sh" : "wahoo-\(action.id).sh"
   }
-  let keys = Hotkey.all.filter { !$0.isArrow }
-  precondition(Set(actions.map(\.id)).count == actions.count && actions.count == keys.count + 1)
+  let keys = Hotkey.actions
+  precondition(Set(actions.map(\.id)).count == actions.count && actions.count == keys.count)
   precondition(
-    actions.contains { $0.id == "makePrimary" && $0.operation == .command(.layout(.makePrimary)) })
+    actions.contains { $0.id == "makePrimary" && $0.operation == .layout(.makePrimary) })
   precondition(
     Set(contentsOfScripts.filter { $0.hasSuffix(".sh") })
       == Set(actions.map(scriptName)))
@@ -68,7 +68,7 @@ import Cocoa
   }
   precondition(server != nil)
   let legacy = try execute(executable, ["--action", "layout.fib"])
-  precondition(legacy.isEmpty && received.map(\.operation) == [.command(.select(.pinwheel))])
+  precondition(legacy.isEmpty && received.map(\.operation) == [.select(.pinwheel)])
   received.removeAll()
   for action in actions {
     let url = scripts.appendingPathComponent(scriptName(action))

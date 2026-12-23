@@ -92,6 +92,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     state.requestAccess = { [weak self] in self?.requestAccess() }
     SettingsWindow.installMainMenu(target: self, action: #selector(showSettings(_:)))
+    keyboard.openSettings = { [weak self] in self?.showSettings(nil) }
     keyboard.desktop = { [weak self] n, move in self?.desktop(n, move: move) }
     keyboard.handle = { [weak self] action in self?.perform(action) }
     keyboard.select = { [weak self] layout in
@@ -244,8 +245,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     state.conflicts = keyboard.register(
       disabled: preferences.disabledKeys, shortcuts: preferences.shortcuts)
     state.activeKeys = keyboard.count
+    let moves = preferences.assignedKeys.filter(\.movesWindowToDesktop).count
     trace(
-      "\(status) · \(keyboard.count)/\(preferences.assignedKeys.count) native shortcuts · \(keyboard.moveCount)/9 move shortcuts"
+      "\(status) · \(keyboard.count)/\(preferences.assignedKeys.count) native shortcuts · \(keyboard.moveCount)/\(moves) move shortcuts"
     )
   }
 
@@ -475,19 +477,20 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return reply("Raycast commands are off.")
     }
     guard desktopSessionAvailable() else { return reply("Desktop unavailable.") }
-    if action.operation == .settings {
-      showSettings(nil)
-      return reply(nil)
+    let command = action.operation
+    if command != .settings {
+      guard !paused else { return reply("Resume Wahoo first.") }
+      guard !needsAccess, tiler != nil else {
+        return reply("Check Wahoo’s Accessibility permission.")
+      }
+      guard !busy, !recovering, !topology.settling, !recordingShortcut,
+        NSEvent.pressedMouseButtons == 0
+      else { return reply("Wahoo is busy. Try again.") }
     }
-    guard !paused else { return reply("Resume Wahoo first.") }
-    guard !needsAccess, tiler != nil else {
-      return reply("Check Wahoo’s Accessibility permission.")
-    }
-    guard !busy, !recovering, !topology.settling, !recordingShortcut,
-      NSEvent.pressedMouseButtons == 0
-    else { return reply("Wahoo is busy. Try again.") }
-    guard case .command(let command) = action.operation else { return }
     switch command {
+    case .settings:
+      showSettings(nil)
+      reply(nil)
     case .select(let layout):
       state.preferences.layout = layout
       reply(state.configError)

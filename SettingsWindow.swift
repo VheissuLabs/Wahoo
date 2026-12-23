@@ -8,7 +8,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
   private let model: SettingsModel
   let navigation: SettingsNavigation
 
-  init(model: SettingsModel, page: SettingsPage = .layout, rememberFrame: Bool = true) {
+  init(model: SettingsModel, page: SettingsPage = .layout, defaults: UserDefaults? = .standard) {
     self.model = model
     navigation = SettingsNavigation(model: model, page: page)
     let size = NSSize(width: 824, height: 664)
@@ -26,18 +26,11 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
     window.delegate = self
     window.minSize = NSSize(width: 760, height: 540)
-    // A hosting view installed directly as contentView can reset minSize
-    // to zero on every layout pass, even with empty sizingOptions. Leave
-    // sizing to AppKit and let the hosted pane fill its container.
-    let container = NSView(frame: NSRect(origin: .zero, size: size))
-    let view = NSHostingView(rootView: SettingsRoot(model: model, navigation: navigation))
-    view.sizingOptions = []
-    view.frame = container.bounds
-    view.autoresizingMask = [.width, .height]
-    container.addSubview(view)
-    window.contentView = container
+    window.contentView = SettingsSplitView(
+      frame: NSRect(origin: .zero, size: size), model: model, navigation: navigation,
+      defaults: defaults)
     window.center()
-    if rememberFrame { window.setFrameAutosaveName("Wahoo Settings") }
+    if defaults === UserDefaults.standard { window.setFrameAutosaveName("Wahoo Settings") }
   }
 
   func show() {
@@ -124,45 +117,123 @@ private struct SidebarMaterial: NSViewRepresentable {
   func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
-struct SettingsRoot: View {
+// Keep both hosting views alive during a drag. AppKit handles tracking,
+// cursor feedback and the accessible splitter without a global event monitor.
+final class SettingsSplitView: NSSplitView, NSSplitViewDelegate {
+  static let defaultWidth: CGFloat = 196
+  static let widthKey = "SettingsSidebarWidth"
+  private static let widths: ClosedRange<CGFloat> = 176...360
+  private static let minimumDetail: CGFloat = 528
+  private let defaults: UserDefaults?
+  private var preferredWidth: CGFloat
+
+  init(frame: NSRect, model: SettingsModel, navigation: SettingsNavigation, defaults: UserDefaults?)
+  {
+    self.defaults = defaults
+    let saved = CGFloat(defaults?.double(forKey: Self.widthKey) ?? 0)
+    preferredWidth = Self.widths.contains(saved) ? saved : Self.defaultWidth
+    super.init(frame: frame)
+    isVertical = true
+    dividerStyle = .thin
+    // Hosting views installed directly as window content can reset its
+    // minimum size. AppKit owns both pane frames and the window minimum.
+    let sidebar = NSHostingView(rootView: SettingsSidebar(model: model, navigation: navigation))
+    let detail = NSHostingView(rootView: SettingsDetail(model: model, navigation: navigation))
+    sidebar.sizingOptions = []
+    detail.sizingOptions = []
+    addArrangedSubview(sidebar)
+    addArrangedSubview(detail)
+    delegate = self
+    layoutPanes()
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  private var maximumWidth: CGFloat {
+    max(
+      Self.widths.lowerBound,
+      min(Self.widths.upperBound, bounds.width - dividerThickness - Self.minimumDetail))
+  }
+
+  private func layoutPanes() {
+    let width = min(preferredWidth, maximumWidth)
+    let left = width + dividerThickness
+    arrangedSubviews[0].frame = CGRect(x: 0, y: 0, width: width, height: bounds.height)
+    arrangedSubviews[1].frame = CGRect(
+      x: left, y: 0, width: max(0, bounds.width - left), height: bounds.height)
+  }
+
+  func splitView(_ splitView: NSSplitView, resizeSubviewsWithOldSize oldSize: NSSize) {
+    layoutPanes()
+  }
+
+  func splitView(
+    _ splitView: NSSplitView, constrainMinCoordinate proposed: CGFloat, ofSubviewAt index: Int
+  ) -> CGFloat {
+    max(proposed, Self.widths.lowerBound)
+  }
+
+  func splitView(
+    _ splitView: NSSplitView, constrainMaxCoordinate proposed: CGFloat, ofSubviewAt index: Int
+  ) -> CGFloat {
+    min(proposed, maximumWidth)
+  }
+
+  func splitView(
+    _ splitView: NSSplitView, effectiveRect proposed: NSRect, forDrawnRect drawn: NSRect,
+    ofDividerAt index: Int
+  ) -> NSRect {
+    proposed.union(drawn.insetBy(dx: -5, dy: 0))
+  }
+
+  func splitViewDidResizeSubviews(_ notification: Notification) {
+    // A narrower window can temporarily limit the sidebar. Keep the
+    // user's chosen width so it returns when there is room again.
+    guard let width = arrangedSubviews.first?.frame.width, Self.widths.contains(width),
+      width != min(preferredWidth, maximumWidth)
+    else { return }
+    preferredWidth = width
+    defaults?.set(width, forKey: Self.widthKey)
+  }
+
+  override func mouseDown(with event: NSEvent) {
+    guard event.clickCount == 2 else { return super.mouseDown(with: event) }
+    setPosition(Self.defaultWidth, ofDividerAt: 0)
+    defaults?.removeObject(forKey: Self.widthKey)
+  }
+}
+
+private struct SettingsDetail: View {
   @ObservedObject var model: SettingsModel
   @ObservedObject var navigation: SettingsNavigation
-  @State private var hover: SettingsPage?
 
   var body: some View {
-    HStack(spacing: 0) {
-      sidebar
-      Divider()
-      ZStack(alignment: .top) {
-        // Keep the current pane alive while searching. Escape restores the
-        // same scroll position, preview count and expanded shortcut groups.
-        ScrollViewReader { reader in
-          detail
-            .environment(\.settingsTarget, navigation.jump?.target)
-            .task(id: navigation.jump) {
-              guard let jump = navigation.jump else { return }
-              await Task.yield()
-              guard !Task.isCancelled else { return }
-              reader.scrollTo(jump.target, anchor: .center)
-              do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
-              if navigation.jump == jump { navigation.jump = nil }
-            }
-        }
-        .opacity(navigation.searching ? 0 : 1)
-        .allowsHitTesting(!navigation.searching)
-        .disabled(navigation.searching)
-        .accessibilityHidden(navigation.searching)
-        if navigation.searching {
-          SettingsResults(navigation: navigation, results: navigation.results)
-        }
+    ZStack(alignment: .top) {
+      // Keep the current pane alive while searching. Escape restores the
+      // same scroll position, preview count and expanded shortcut groups.
+      ScrollViewReader { reader in
+        detail
+          .environment(\.settingsTarget, navigation.jump?.target)
+          .task(id: navigation.jump) {
+            guard let jump = navigation.jump else { return }
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            reader.scrollTo(jump.target, anchor: .center)
+            do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
+            if navigation.jump == jump { navigation.jump = nil }
+          }
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .background(SettingsSurface.canvas)
+      .opacity(navigation.searching ? 0 : 1)
+      .allowsHitTesting(!navigation.searching)
+      .disabled(navigation.searching)
+      .accessibilityHidden(navigation.searching)
+      if navigation.searching {
+        SettingsResults(navigation: navigation, results: navigation.results)
+      }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .background(SettingsSurface.canvas)
     .ignoresSafeArea()
-    .onChange(of: model.issue) {
-      if model.issue == nil { model.showingIssue = false }
-    }
   }
 
   private var detail: some View {
@@ -179,7 +250,14 @@ struct SettingsRoot: View {
     }
   }
 
-  private var sidebar: some View {
+}
+
+private struct SettingsSidebar: View {
+  @ObservedObject var model: SettingsModel
+  @ObservedObject var navigation: SettingsNavigation
+  @State private var hover: SettingsPage?
+
+  var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 10) {
         Image(systemName: "square.grid.2x2.fill")
@@ -239,8 +317,12 @@ struct SettingsRoot: View {
       }
     }
     .padding(.horizontal, 12).padding(.top, 46).padding(.bottom, 13)
-    .frame(width: 196)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(SidebarMaterial())
+    .ignoresSafeArea()
+    .onChange(of: model.issue) {
+      if model.issue == nil { model.showingIssue = false }
+    }
   }
 
   private func navigationGroup(_ name: String, _ pages: [SettingsPage]) -> some View {
