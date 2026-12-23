@@ -37,6 +37,7 @@ struct PlacementRequest {
 // because AXWindows normally only returns the currently active Space.
 final class WindowAccess {
   private var handles = [WindowRef: AXUIElement]()
+  var coverage = WindowCoverage()
 
   func inspect(_ refs: [WindowRef], complete: Bool = false) -> Inspection? {
     guard AXIsProcessTrusted() else { return nil }
@@ -96,5 +97,6 @@ final class WindowAccess {
   }
   func release() {
     handles.removeAll()
+    coverage = WindowCoverage()
   }
 }

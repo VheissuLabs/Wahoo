@@ -48,6 +48,38 @@ struct WindowRow: Equatable {
   let visible: Bool
 }
 
+// WindowServer can retain an invisible surface (such as a closed panel) on
+// the active desktop after its owner has removed it from Accessibility. A
+// readable sibling on that desktop distinguishes it from a missing AX app.
+struct WindowCoverage {
+  private var hidden = [WindowRef: BoardKey]()
+
+  mutating func incomplete(
+    rows: [WindowRow], active: Set<BoardKey>, inspected: Set<ID>
+  ) -> Set<BoardKey> {
+    var missing = Set<BoardKey>()
+    var next = [WindowRef: BoardKey]()
+    for row in rows where !inspected.contains(row.ref.id) {
+      // Remember only while the exact same owner, ID and Space are hidden.
+      // An unknown window first seen on an inactive Space may be a real tile.
+      if !row.visible
+        && (hidden[row.ref] == row.board
+          || (active.contains(row.board)
+            && rows.contains(where: {
+              $0.visible && $0.board == row.board && $0.ref.pid == row.ref.pid
+                && inspected.contains($0.ref.id)
+            })))
+      {
+        next[row.ref] = row.board
+      } else if row.visible || !floats(row.app, title: "") {
+        missing.insert(row.board)
+      }
+    }
+    hidden = next
+    return missing
+  }
+}
+
 // CG supplies actual frame and membership even when AXWindows is empty.
 // Skip the transition if there is no stable mapping between displays and Spaces.
 struct Inventory: Equatable {
@@ -140,15 +172,10 @@ struct Inventory: Equatable {
     }
     let details = Dictionary(
       (inspection.windows ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    var incomplete = Set<BoardKey>()
+    let incomplete = access.coverage.incomplete(
+      rows: rows, active: active, inspected: Set(details.keys))
     let list = rows.compactMap { row -> TileWindow? in
-      guard let detail = details[row.ref.id] else {
-        // An unknown offscreen window might be an existing tile. Keep this
-        // desktop untouched until it can be accounted for.
-        if row.visible || !floats(row.app, title: "") { incomplete.insert(row.board) }
-        return nil
-      }
-      guard detail.eligible else { return nil }
+      guard let detail = details[row.ref.id], detail.eligible else { return nil }
       let name = WindowName(app: row.app, bundle: row.bundle, title: detail.title ?? "")
       return TileWindow(
         id: row.ref.id, pid: row.ref.pid, name: name, board: row.board, frame: row.frame,

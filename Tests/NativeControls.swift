@@ -13,6 +13,7 @@ func trace(_ message: String) { print(message) }
     }
     testHotkeys()
     testRebinding()
+    testWindowCoverage()
     testMenu()
   }
 
@@ -153,6 +154,42 @@ func trace(_ message: String) { print(message) }
     keyboard.close()
     precondition(registered.isEmpty)
     print("Shortcut recording, selective rebinding, exchanging keys, dispatch and defaults passed")
+  }
+
+  static func testWindowCoverage() {
+    let first = BoardKey(display: "main", space: 8)
+    let second = BoardKey(display: "main", space: 12)
+    func row(_ id: ID, _ visible: Bool, _ pid: Int32 = 17, _ board: BoardKey? = nil) -> WindowRow {
+      WindowRow(
+        ref: WindowRef(id: id, pid: pid), app: "Editor", bundle: "org.example.editor",
+        board: board ?? first, frame: .zero, visible: visible)
+    }
+    var coverage = WindowCoverage()
+    let visible = row(1, true)
+    let hidden = row(2, false)
+    func check(
+      _ rows: [WindowRow], _ active: Set<BoardKey>, _ expected: Set<BoardKey>,
+      _ inspected: Set<ID> = [1]
+    ) {
+      precondition(
+        coverage.incomplete(rows: rows, active: active, inspected: inspected) == expected)
+    }
+    check([hidden], [second], [first])
+    check([visible, hidden], [first], [first], [])
+    check([visible, hidden], [first], [])
+    check([row(1, false), hidden], [second], [])
+    check([hidden], [second], [])
+    check([row(2, true)], [first], [first])
+    check([hidden], [second], [first])
+    check([visible, hidden], [first], [])
+    check([row(2, false, 19)], [second], [first])
+    check([visible, hidden], [first], [])
+    check([row(2, false, 17, second)], [first], [second])
+    check([visible, hidden], [first], [])
+    check([], [first], [])
+    check([hidden], [second], [first])
+    check([visible, row(2, false, 18)], [first], [first])
+    print("Hidden panels, inactive tiles, missing owners, ID reuse and Space changes passed")
   }
 
   static func testMenu() {
