@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.5/Wahoo-0.3.5.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.5/Wahoo-0.3.5.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.0/Wahoo-0.4.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.0/Wahoo-0.4.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.3.5](docs/changes.md#035)** · Menu bar popups and floating windows no longer erase long stretches of the focus outline. Wahoo also [keeps oversized windows in the layout](docs/changes.md#034) and [picks up reopened windows sooner](docs/changes.md#033).
+**[New in 0.4.0](docs/changes.md#040)** · [Mirror Pinwheel](#reverse-pinwheel) to keep your first window on the right. Wahoo also recognizes larger Pinwheel grids on relaunch, including swapped tiles and resized dividers.
 
 [New in 0.3.0](docs/changes.md#030) · Tall, Wide and Centered keep your main window in a [primary pane](docs/configuration.md#primary-panes). Fib is now called Pinwheel. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
 
@@ -44,7 +44,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.5/Wahoo-0.3.5.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.5/Wahoo-0.3.5.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.0/Wahoo-0.4.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.0/Wahoo-0.4.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -79,7 +79,7 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 
 ## Layout and mouse
 
-**Pinwheel** is the default. It fills the corners clockwise, then repeats the pattern inside each corner. Window 3 goes below window 2, then window 4 goes below window 1.
+**Pinwheel** is the default. It fills the corners clockwise, then repeats the pattern inside each corner. With the default direction, window 3 goes below window 2, then window 4 goes below window 1.
 
     ┌───────────┐   ┌─────┬─────┐   ┌─────┬─────┐   ┌─────┬─────┐
     │           │   │     │     │   │     │  2  │   │  1  │  2  │
@@ -88,6 +88,21 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
     └───────────┘   └─────┴─────┘   └─────┴─────┘   └─────┴─────┘
 
 Window 5 appears beside 1 in the top left. Windows 6, 7 and 8 do the same in the other corners. Window 9 goes below 5, just as 3 went below 2.
+
+### Reverse Pinwheel
+
+Choose **Settings → Layout → Pinwheel direction → Mirrored**. Window 1 starts on the right. Window 2 takes the left column, and 3 goes below it. Window 4 fills the bottom right. The same left-right reflection repeats inside every corner.
+
+    Clockwise (default)          Mirrored
+    ┌─────┬─────┐               ┌─────┬─────┐
+    │  1  │  2  │               │  2  │  1  │
+    ├─────┼─────┤               ├─────┼─────┤
+    │  4  │  3  │               │  3  │  4  │
+    └─────┴─────┘               └─────┴─────┘
+
+Changing direction flips existing Pinwheel tiles left to right on every desktop that uses it. Floating windows stay put. [Set it in your dotfiles](docs/configuration.md#pinwheel-direction) or switch back to **Clockwise** at any time.
+
+### Dwindle
 
 **Dwindle** splits the focused tile along its longer edge when possible. Each desktop keeps its own order and splits. Wahoo picks up compatible arrangements on launch.
 
@@ -113,7 +128,7 @@ Under **Spacing**, **Between windows** controls the gap between tiles. **Screen 
 
 ### Change the three-window split
 
-Focus window 3 and press **Control–Option–Shift–H** to give window 2 the entire right column. **Control–Option–Shift–L** puts window 3 back on the right.
+With the default clockwise order, focus window 3 and press **Control–Option–Shift–H** to give window 2 the entire right column. **Control–Option–Shift–L** puts window 3 back on the right.
 
     ┌─────┬─────┐        ┌─────┬─────┐
     │     │  2  │        │  1  │     │

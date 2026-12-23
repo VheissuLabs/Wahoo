@@ -500,6 +500,140 @@ print(
   "Clockwise Pinwheel 1–2 / 4–3, fifth split, focus, float, resize, swap, mode change and move checks passed"
 )
 
+func checkMirrored() {
+  let order: [ID] = [40, 30, 20, 10]
+  let list = order.map { window($0, "Editor", desktop3, area) }
+  var engine = TileEngine(
+    layout: .dwindle, desktopLayouts: [3: .pinwheel],
+    pinwheelDirection: .mirrored)
+  func feed(_ count: Int) -> TileSnapshot {
+    var state = snapshot(Array(list.prefix(count).reversed()) + [slack, mail])
+    state.numbers[desktop3.space] = 3
+    state.areas[desktop3] = area
+    _ = engine.arrange(state)
+    precondition(engine.targets[slack.id] == nil && engine.targets[mail.id] == area)
+    return state
+  }
+  let tl = CGRect(x: 8, y: 8, width: 600, height: 400)
+  let tr = CGRect(x: 616, y: 8, width: 600, height: 400)
+  let bl = CGRect(x: 8, y: 416, width: 600, height: 400)
+  let br = CGRect(x: 616, y: 416, width: 600, height: 400)
+  _ = feed(1)
+  precondition(engine.targets[40] == area)
+  _ = feed(2)
+  precondition(engine.targets[40] == tr.union(br) && engine.targets[30] == tl.union(bl))
+  _ = feed(3)
+  precondition(
+    engine.targets[40] == tr.union(br) && engine.targets[30] == tl && engine.targets[20] == bl)
+  var state = feed(4)
+  let grid: [ID: CGRect] = [40: tr, 30: tl, 20: bl, 10: br, mail.id: area]
+  precondition(engine.targets == grid)
+  for index in state.windows.indices {
+    if let frame = grid[state.windows[index].id] { state.windows[index].frame = frame }
+  }
+  var restarted = TileEngine(layout: .pinwheel, pinwheelDirection: .mirrored)
+  precondition(restarted.arrange(state).isEmpty && restarted.targets == grid)
+  engine.toggle(list[2])
+  _ = feed(4)
+  precondition(
+    engine.targets[20] == nil && engine.targets[10] == bl && engine.targets[40] == tr.union(br))
+  engine.toggle(list[2])
+  _ = feed(4)
+  precondition(engine.targets == grid)
+  engine.select(.dwindle, pinwheelDirection: .clockwise)
+  _ = feed(4)
+  precondition(engine.targets[30] == tr && engine.targets[10] == bl)
+  engine.select(.dwindle, pinwheelDirection: .mirrored)
+  _ = feed(4)
+  precondition(engine.targets == grid)
+  // A mirrored grid reflects every level, including the two-tile splits
+  // within each quadrant. This width divides evenly down to eight columns.
+  for count in 1...24 {
+    let ids = Array(ID(1)...ID(count))
+    let standard = Tree.pinwheel(ids)!.frames(macArea)
+    let reflected = Tree.pinwheel(ids, direction: .mirrored)!.frames(macArea)
+    precondition(reflected.count == count && standard.count == count)
+    for (id, box) in reflected {
+      let original = standard[id]!
+      let x = macArea.minX + macArea.maxX - original.maxX
+      precondition(box == original.offsetBy(dx: x - original.minX, dy: 0))
+      precondition(!reflected.contains { $0.key != id && $0.value.intersects(box) })
+    }
+  }
+}
+checkMirrored()
+print(
+  "Mirrored Pinwheel 2–1 / 3–4, desktop overrides, switch, restart and 1–24 tiles passed")
+
+// Window IDs and focus order say nothing about a manually rearranged grid.
+// Preserve its occupants and dividers on relaunch, including nested corners.
+func checkPinwheelRecovery() {
+  let screen = CGRect(x: -2540.5, y: 40.5, width: 2518.5, height: 1590)
+  let order = (1...16).map { ID(500 - $0) }
+  for direction in PinwheelDirection.allCases {
+    for gap: CGFloat in [0, 8, 31] {
+      for stackOnLeft in [true, false] {
+        for count in 2...order.count {
+          let ids = Array(order.prefix(count))
+          let plan = Tree.pinwheel(ids, stackOnLeft: stackOnLeft, direction: direction)!
+          guard case .split(.x, _, let first, let second) = plan else { preconditionFailure() }
+          let swapped = Tree.split(.x, 0.59, first, second).swapped(ids[0], ids[count - 1])
+          let grid = swapped.frames(screen, gap: gap)
+          let list = ids.reversed().map { window($0, "Editor", desktop3, grid[$0]!) }
+          var scene = snapshot(list, ids[1])
+          scene.areas[desktop3] = screen
+          var restart = TileEngine(layout: .pinwheel, gap: gap, pinwheelDirection: direction)
+          precondition(restart.arrange(scene).isEmpty && restart.targets == grid)
+          // A broken grid with two windows in one slot must be repaired.
+          scene.windows[0].frame = scene.windows[1].frame
+          var repair = TileEngine(layout: .pinwheel, gap: gap, pinwheelDirection: direction)
+          precondition(!repair.arrange(scene).isEmpty)
+          precondition(
+            repair.targets
+              == Tree.pinwheel(ids.sorted(), direction: direction)!.frames(screen, gap: gap))
+        }
+      }
+    }
+  }
+}
+checkPinwheelRecovery()
+print("Pinwheel relaunch preserved nested swaps and resized dividers and repaired overlaps")
+
+func checkMirroredDividers() {
+  // Use unequal columns and different row heights on each side. Flipping
+  // twice must restore every point, including the manually moved stack.
+  let screen = CGRect(x: -2150, y: 31, width: 2130, height: 1197)
+  let gap: CGFloat = 11
+  func adjusted(_ node: Tree, _ leading: Bool = true) -> Tree {
+    guard case .split(let axis, _, let a, let b) = node else { return node }
+    let ratio: CGFloat = leading ? 0.59 : 0.43
+    return .split(axis, ratio, adjusted(a), adjusted(b, false))
+  }
+  for count in [2, 3, 4, 5, 9, 10, 16] {
+    let ids = (1...count).map { ID(500 - $0) }
+    for side in [false, true] {
+      let grid = adjusted(Tree.pinwheel(ids, stackOnLeft: side)!).frames(screen, gap: gap)
+      let windows = ids.map { window($0, "Editor", desktop3, grid[$0]!) }
+      var scene = snapshot(windows)
+      scene.areas[desktop3] = screen
+      var engine = TileEngine(layout: .pinwheel, gap: gap)
+      precondition(engine.arrange(scene).isEmpty)
+      for _ in 0..<8 {
+        engine.select(.pinwheel, pinwheelDirection: .mirrored)
+        _ = engine.arrange(scene)
+        for (id, box) in grid {
+          let x = screen.minX + screen.maxX - box.maxX
+          precondition(engine.targets[id] == box.offsetBy(dx: x - box.minX, dy: 0))
+        }
+        engine.select(.pinwheel, pinwheelDirection: .clockwise)
+        precondition(engine.arrange(scene).isEmpty && engine.targets == grid)
+      }
+    }
+  }
+}
+checkMirroredDividers()
+print("Repeated Pinwheel mirroring preserved custom dividers, nested sizes and hand-placed stacks")
+
 func checkDisplayChanges() {
   var watch = DisplayChanges()
   let main: Set<String> = ["internal"]
@@ -732,10 +866,12 @@ do {
 }
 
 func checkEdgeDrops() {
-  for kind in TileLayout.allCases {
+  for (kind, direction) in TileLayout.allCases.map({ ($0, PinwheelDirection.clockwise) })
+    + [(.pinwheel, .mirrored)]
+  {
     func checkDrop(_ count: Int, in usable: CGRect) {
       // A floating app returns to a live desktop containing zero or more tiles.
-      var engine = TileEngine(layout: kind)
+      var engine = TileEngine(layout: kind, pinwheelDirection: direction)
       let others = (1..<count).map { window(ID($0), "App\($0)", desktop3, usable) }
       var before = snapshot(others + [slack], slack.id)
       before.areas[desktop3] = usable
@@ -796,7 +932,7 @@ func checkEdgeDrops() {
     let a = window(10, "A", desktop3, first)
     let b = window(20, "B", desktop3, second)
     let two = snapshot([a, b, slack], a.id)
-    var trial = TileEngine(layout: kind)
+    var trial = TileEngine(layout: kind, pinwheelDirection: direction)
     precondition(trial.arrange(two).isEmpty)
     var out = a
     out.frame.origin = CGPoint(x: 645, y: 150)
@@ -833,7 +969,7 @@ print(
 
 // With three tiles the outer thirds of the tall column accept the moving tile.
 // Previewing a corner, passing through the middle and cancelling are read-only.
-func checkThreeTileDrops() {
+func checkThreeTileDrops(_ direction: PinwheelDirection) {
   for gap: CGFloat in [0, 8, 23] {
     for startLeft in [false, true] {
       for movedTop in [false, true] {
@@ -847,7 +983,7 @@ func checkThreeTileDrops() {
         let frames = original.frames(macArea, gap: gap)
         let list = [ID(1), 2, 3].map { window($0, "Editor", desktop3, frames[$0]!) }
         let before = snapshot(list + [slack, mail], moving)
-        var engine = TileEngine(layout: .pinwheel, gap: gap)
+        var engine = TileEngine(layout: .pinwheel, gap: gap, pinwheelDirection: direction)
         precondition(engine.arrange(before).isEmpty)
         let source = frames[moving]!
         let target = frames[tall]!
@@ -906,14 +1042,15 @@ func checkThreeTileDrops() {
           let placed = list.map { window($0.id, "Editor", desktop3, applied.targets[$0.id]!) }
           let settled = snapshot(placed.reversed() + [slack, mail], remaining)
           precondition(applied.arrange(settled).isEmpty && applied.arrange(settled).isEmpty)
-          var restart = TileEngine(layout: .pinwheel, gap: gap)
+          var restart = TileEngine(layout: .pinwheel, gap: gap, pinwheelDirection: direction)
           precondition(restart.arrange(settled).isEmpty && restart.targets == applied.targets)
           // Window 4 fills the unused corner. Closing it must restore this choice.
           let fourth = window(4, "Editor", desktop3, macArea)
           _ = applied.arrange(snapshot(placed + [fourth, slack, mail]))
           precondition(!applied.stack(fourth, left: true))
-          precondition(
-            applied.targets[4]!.maxY == macArea.maxY && applied.targets[4]!.minX == opposite.minX)
+          let last = applied.targets[4]!
+          precondition(last.minX == opposite.minX)
+          precondition(last.maxY == macArea.maxY)
           precondition(applied.targets[moving] == preview.frame && applied.targets[tall] == other)
           _ = applied.arrange(settled)
           precondition(applied.targets == restart.targets)
@@ -932,7 +1069,7 @@ func checkThreeTileDrops() {
     }
   }
 }
-checkThreeTileDrops()
+for direction in PinwheelDirection.allCases { checkThreeTileDrops(direction) }
 print(
   "Three-tile Pinwheel stacking on both sides, center swaps, custom ratios, relaunch and fourth window passed"
 )

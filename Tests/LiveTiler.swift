@@ -800,7 +800,7 @@ private final class FixtureWindow: NSWindow {
             return
           }
         }
-        throw Failure.test("Expected clockwise \(expected), got \(actual)")
+        throw Failure.test("Expected Pinwheel \(expected), got \(actual)")
       }
       try checkPinwheelFrames([area])
       try b.move(to: first.id)
@@ -820,6 +820,20 @@ private final class FixtureWindow: NSWindow {
       print(
         "Live clockwise Pinwheel passed at 1 → 2 → 3 → 4 → 3 → 4 windows and after switching layouts"
       )
+      pinwheel.select(.pinwheel, pinwheelDirection: .mirrored)
+      try checkPinwheelFrames([tr, tl, bl, br])
+      try d.move(to: second.id)
+      try checkPinwheelFrames([right, tl, bl])
+      try c.move(to: second.id)
+      try checkPinwheelFrames([right, left])
+      try c.move(to: first.id)
+      try checkPinwheelFrames([right, tl, bl])
+      try d.move(to: first.id)
+      try checkPinwheelFrames([tr, tl, bl, br])
+      pinwheel.select(.pinwheel, pinwheelDirection: .clockwise)
+      try checkPinwheelFrames([tl, tr, br, bl])
+      print(
+        "Live mirrored Pinwheel, two columns, left stack and return to clockwise passed")
       // Subscribe through the same native observer used by the menu app.
       // Trigger only the fixture's own close handler on its inactive desktop.
       let events = WindowEvents()

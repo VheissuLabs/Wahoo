@@ -64,7 +64,7 @@ func trace(_ message: String) { print(message) }
         let owner = SettingsWindow(model: model, page: page, rememberFrame: false)
         let window = owner.window
         if output != nil && !interactive {
-          if page == .layout { window.setContentSize(NSSize(width: 824, height: 860)) }
+          if page == .layout { window.setContentSize(NSSize(width: 824, height: 900)) }
           if page == .keys { window.setContentSize(NSSize(width: 824, height: 700)) }
         }
         window.appearance = NSAppearance(named: appearance)
@@ -86,9 +86,19 @@ func trace(_ message: String) { print(message) }
         }
         try capture(page.rawValue.replacingOccurrences(of: " ", with: ""))
         if page == .layout && output != nil {
-          model.preferences.edgePadding = EdgePadding(
-            top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
-          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.25))
+          // An offscreen window can draw halfway through the direction change
+          // even after its normal animation duration. Capture the final layout.
+          var snapshot = Transaction(animation: nil)
+          snapshot.disablesAnimations = true
+          withTransaction(snapshot) { model.preferences.pinwheelDirection = .mirrored }
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Layout-mirrored")
+          withTransaction(snapshot) {
+            model.preferences.pinwheelDirection = .clockwise
+            model.preferences.edgePadding = EdgePadding(
+              top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
+          }
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           try capture("Layout-edges")
           window.setContentSize(NSSize(width: 760, height: 540))
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
@@ -100,6 +110,12 @@ func trace(_ message: String) { print(message) }
         if interactive {
           if page == .layout {
             let original = model.preferences
+            try runProbe("Mirrored")
+            precondition(model.preferences.pinwheelDirection == .mirrored)
+            precondition(model.preferences.layout == original.layout)
+            try runProbe("Clockwise")
+            precondition(model.preferences == original)
+            print("Both Pinwheel direction controls changed only the corner order")
             try runProbe("Preview")
             precondition(model.preferences == original)
             model.preferences.gap = 19
@@ -154,7 +170,10 @@ func trace(_ message: String) { print(message) }
   @MainActor static func checkPreviews() {
     var prefs = Preferences()
     let asymmetric = EdgePadding(top: 0, right: 7, bottom: 80, left: 26, unit: .pixels)
-    for layout in TileLayout.allCases {
+    for (layout, direction) in TileLayout.allCases.map({ ($0, PinwheelDirection.clockwise) })
+      + [(.pinwheel, .mirrored)]
+    {
+      prefs.pinwheelDirection = direction
       for edges in [nil, .uniform(0), .uniform(80), asymmetric] {
         prefs.edgePadding = edges
         for gap in [0, 8, 40] {
@@ -167,6 +186,11 @@ func trace(_ message: String) { print(message) }
               let frames = LayoutPreview.frames(
                 layout, count: count, prefs: prefs, size: size, displayScale: scale)
               precondition(frames.count == count, "Missing preview tile in \(layout) at \(count)")
+              if layout == .pinwheel && count == 4 {
+                precondition(frames[1]!.minX == frames[4]!.minX)
+                precondition(frames[1]!.minY == frames[2]!.minY)
+                precondition((frames[1]!.minX < frames[2]!.minX) == (direction == .clockwise))
+              }
               for id in 1...count {
                 let rect = frames[ID(id)]!
                 let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01)
@@ -339,7 +363,7 @@ func trace(_ message: String) { print(message) }
     model.configError = "Invalid file at /Users/private/config.json"
     func sample() -> SupportSummary {
       SupportSummary(
-        model: model, installation: .homebrew, version: "0.3.5",
+        model: model, installation: .homebrew, version: "0.4.0",
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
@@ -348,7 +372,10 @@ func trace(_ message: String) { print(message) }
     precondition(!failed.text.lowercased().contains("private") && !failed.text.contains("/"))
     model.configError = nil
     let summary = sample()
-    precondition(summary.text.contains("0.3.5 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("Pinwheel direction clockwise"))
+    model.preferences.pinwheelDirection = .mirrored
+    precondition(sample().text.contains("Pinwheel direction mirrored"))
+    precondition(summary.text.contains("0.4.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
     precondition(summary.text.contains("31 of 32 active · conflicts 1"))
     precondition(
       summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))
@@ -555,6 +582,7 @@ func trace(_ message: String) { print(message) }
     _ = try config.load(create: true) { Configuration() }
     var next = Configuration()
     next.preferences.layout = .dwindle
+    next.preferences.pinwheelDirection = .mirrored
     next.preferences.edgePadding = EdgePadding(
       top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
     next.preferences.raycastCommands = true

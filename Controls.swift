@@ -220,6 +220,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         access: WindowAccess(), rules: rules, layout: preferences.layout,
         gap: CGFloat(preferences.gap), desktopLayouts: preferences.desktopLayouts,
         primaryPanes: preferences.primaryPanes,
+        pinwheelDirection: preferences.pinwheelDirection,
         recoverPaneSizes: Preferences.layoutOverride() == nil)
       startWatching()
     } else {
@@ -267,12 +268,13 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard let service = tiler,
       old.layout != next.layout || old.gap != next.gap || old.screenPadding != next.screenPadding
         || old.desktopLayouts != next.desktopLayouts || old.primaryPanes != next.primaryPanes
+        || old.pinwheelDirection != next.pinwheelDirection
     else { return }
     cancelDrag()
     queue.async {
       service.select(
         next.layout, gap: CGFloat(next.gap), desktopLayouts: next.desktopLayouts,
-        primaryPanes: next.primaryPanes)
+        primaryPanes: next.primaryPanes, pinwheelDirection: next.pinwheelDirection)
     }
     if old.layout != next.layout { report("Wahoo · \(next.layout.rawValue)") }
     schedule()
@@ -1001,7 +1003,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let option = add(layout.rawValue, #selector(switchMode(_:)), in: list, enabled: ready)
       option.representedObject = layout
       option.state = layout == preferences.layout ? .on : .off
-      option.toolTip = layout.hint(in: preferences.primaryPanes)
+      option.toolTip = layout.hint(
+        in: preferences.primaryPanes, direction: preferences.pinwheelDirection)
     }
     add(
       paused ? "Resume Wahoo" : "Pause Wahoo", #selector(pause(_:)), in: list,

@@ -32,7 +32,7 @@ In the same menu, **Reset Keys** restores the default combinations while keeping
 
 ## Make the left column a stack
 
-Start with three tiled windows in **Pinwheel** and focus 3. Press **⌃⌥⇧H** to put it below 1. Window 2 gets the full right column. Use **⌃⌥⇧L** to put 3 back below 2.
+Start with three tiled windows in **Pinwheel** using its default clockwise order and focus 3. Press **⌃⌥⇧H** to put it below 1. Window 2 gets the full right column. Use **⌃⌥⇧L** to put 3 back below 2.
 
 ```text
       Default                  ⌃⌥⇧H                   ⌃⌥⇧L
@@ -43,7 +43,7 @@ Start with three tiled windows in **Pinwheel** and focus 3. Press **⌃⌥⇧H**
 └────────┴────────┘     └────────┴────────┘     └────────┴────────┘
 ```
 
-The command always targets the focused tile. If the chosen column is already split, it exchanges the focused tile with the bottom slot. Pressing the same shortcut again keeps that tile in place. A fourth window fills the unused corner. Floating chat windows can stay open while you do this.
+The command always targets the focused tile. Both shortcuts work in either [Pinwheel direction](configuration.md#pinwheel-direction). If the chosen column is already split, it exchanges the focused tile with the bottom slot. Pressing the same shortcut again keeps that tile in place. A fourth window fills the unused corner. Floating chat windows can stay open while you do this.
 
 The mouse equivalent is to drag a stacked tile by its title bar onto the lower third of the tall tile. Dropping on the middle third swaps them. The upper third gives you a top slot.
 

@@ -89,6 +89,7 @@ struct ConfigurationReview: View {
             "Layout",
             "\(settings.layout.rawValue) · gap \(settings.gap) · padding \(settings.padding)")
         }
+        row("Pinwheel direction", settings.pinwheelDirection.label)
         Divider()
         row(
           "Shortcuts",

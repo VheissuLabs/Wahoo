@@ -80,6 +80,8 @@ case "Edges":
     let field = control("AXTextField", "padding.\(side)")
     precondition(read(field, "AXValue") as? String == String(9 + index))
   }
+case "Mirrored": press("AXRadioButton", "Mirrored")
+case "Clockwise": press("AXRadioButton", "Clockwise")
 case "Shared": press("AXRadioButton", "All")
 case "PerEdge": press("AXRadioButton", "Per edge")
 case "ResetSpacing": press("AXLink", "spacing.reset")

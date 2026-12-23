@@ -37,6 +37,19 @@ struct LayoutSettings: View {
       VStack(alignment: .leading, spacing: 11) {
         choices(primary: false)
         HStack {
+          Text("Pinwheel direction").font(.callout.weight(.medium))
+          Spacer()
+          Picker("Pinwheel direction", selection: $model.preferences.pinwheelDirection) {
+            ForEach(PinwheelDirection.allCases, id: \.self) { direction in
+              Text(direction.label).tag(direction)
+            }
+          }
+          .labelsHidden().pickerStyle(.segmented).fixedSize()
+          .help(
+            "Mirror left and right on every desktop using Pinwheel."
+          )
+        }
+        HStack {
           SectionLabel("Primary layouts")
           Spacer()
           Button("Adjust panes…") { showPanes = true }.buttonStyle(.link)
@@ -340,7 +353,8 @@ enum LayoutPreview {
     }
     let tree =
       layout == .pinwheel
-      ? Tree.pinwheel(ids) : Tree.update(nil, windows: ids, focus: nil, in: rect, gap: gap)
+      ? Tree.pinwheel(ids, direction: prefs.pinwheelDirection)
+      : Tree.update(nil, windows: ids, focus: nil, in: rect, gap: gap)
     guard let tree else { return [:] }
     // Keep small Dwindle tiles legible at the smallest window size.
     let labelSize = CGSize(width: minimumTile.width, height: ceil(16 * screen.height / size.height))
@@ -368,9 +382,18 @@ private struct LayoutChoice: View {
       return "\(pane.position.rawValue.capitalized) · \(pane.percent)% \(dimension)"
     }
     if layout == .dwindle { return "Split the focused tile." }
-    if count == 3 { return "Drop high or low on the tall tile to stack." }
-    if count > 4 { return "Repeat clockwise in each corner." }
-    return "Fill the corners clockwise."
+    if count == 1 { return "Use the whole desktop." }
+    if count == 2 {
+      return prefs.pinwheelDirection == .clockwise
+        ? "Start on the left." : "Start on the right."
+    }
+    if count == 3 {
+      return prefs.pinwheelDirection == .clockwise
+        ? "Stack on the right." : "Stack on the left."
+    }
+    if count > 4 { return "Repeat inside each corner." }
+    return prefs.pinwheelDirection == .clockwise
+      ? "Start at top left and go right." : "Start at top right and go left."
   }
 
   var body: some View {
@@ -404,9 +427,9 @@ private struct LayoutChoice: View {
     .buttonStyle(.plain)
     .onHover { hovering = $0 }
     .accessibilityLabel(layout.rawValue)
-    .help(layout.hint(in: prefs.primaryPanes))
+    .help(layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection))
     .accessibilityValue(description)
-    .accessibilityHint(layout.hint(in: prefs.primaryPanes))
+    .accessibilityHint(layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection))
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 
@@ -443,6 +466,7 @@ struct LayoutThumbnail: View {
         }
       }
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: count)
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: prefs.pinwheelDirection)
     }
   }
 

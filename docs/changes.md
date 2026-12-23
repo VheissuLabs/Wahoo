@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.4.0
+
+[Download Wahoo 0.4.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.4.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Choose the direction of Pinwheel.** In **Settings → Layout → Pinwheel direction**, select **Mirrored** to start on the right. Window 2 opens on the left and 3 goes below it. Four windows form `2 1 / 3 4`. The [direction setting](configuration.md#pinwheel-direction) applies to every desktop using Pinwheel. Clockwise remains the default. If other Macs share your settings file, [check their versions](configuration.md#sharing-settings-between-versions) before choosing Mirrored.
+
+**Keep larger Pinwheel layouts in place after an update.** Wahoo can now recognize a matching grid with five or more windows on relaunch, including windows you swapped and dividers you resized. It uses the current window positions without saving window titles or a history of your desktops.
+
 ## 0.3.5
 
 [Download Wahoo 0.3.5](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.5) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

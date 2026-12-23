@@ -31,11 +31,12 @@ final class Tiler {
   init(
     access: WindowAccess, rules: Rules, layout: TileLayout = .pinwheel, gap: CGFloat = defaultGap,
     desktopLayouts: [Int: TileLayout] = [:], primaryPanes: [TileLayout: PrimaryPane] = [:],
+    pinwheelDirection: PinwheelDirection = .clockwise,
     recoverPaneSizes: Bool = true, onlyPIDs: Set<Int32>? = nil
   ) {
     engine = TileEngine(
       layout: layout, gap: gap, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes,
-      recoverPaneSizes: recoverPaneSizes)
+      pinwheelDirection: pinwheelDirection, recoverPaneSizes: recoverPaneSizes)
     self.access = access
     self.onlyPIDs = onlyPIDs
     engine.rules = rules
@@ -69,9 +70,11 @@ final class Tiler {
 
   func select(
     _ layout: TileLayout, gap: CGFloat? = nil, desktopLayouts: [Int: TileLayout]? = nil,
-    primaryPanes: [TileLayout: PrimaryPane]? = nil
+    primaryPanes: [TileLayout: PrimaryPane]? = nil, pinwheelDirection: PinwheelDirection? = nil
   ) {
-    engine.select(layout, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes)
+    engine.select(
+      layout, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes,
+      pinwheelDirection: pinwheelDirection)
     if let gap { engine.gap = gap }
     lastInventory = nil
     misses.removeAll()

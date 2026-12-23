@@ -18,10 +18,13 @@ extension TileLayout {
 
   var actionID: String { "layout." + rawValue.lowercased() }
 
-  func hint(in choices: [Self: PrimaryPane]) -> String {
+  func hint(in choices: [Self: PrimaryPane], direction: PinwheelDirection = .clockwise) -> String {
     let side = pane(in: choices)?.position.rawValue ?? ""
     switch self {
-    case .pinwheel: return "Fill the corners clockwise, then repeat inside each corner."
+    case .pinwheel:
+      return direction == .clockwise
+        ? "Start at the top left and fill corners clockwise."
+        : "Start at the top right and fill corners in mirrored order."
     case .dwindle: return "Split the focused tile along its long edge."
     case .tall: return "Keep the first window on the \(side) and stack the others beside it."
     case .wide: return "Keep the first window at the \(side) and line up the others in a row."
@@ -95,49 +98,6 @@ struct PrimaryPane: Codable, Equatable {
     return .split(
       axis, (split + 0.001) / available,
       reversed ? others : main, reversed ? main : others)
-  }
-
-  // Recover arrival order from a clean desktop after a relaunch. The BSP
-  // cut found by Tree.recover can group adjacent rows in a different order.
-  func recover(_ frames: [ID: CGRect], in area: CGRect, gap: CGFloat) -> (order: [ID], tree: Tree)?
-  {
-    let sorted = frames.keys.sorted {
-      let a = frames[$0]!
-      let b = frames[$1]!
-      if axis.low(a) == axis.low(b) { return axis.opposite.low(a) < axis.opposite.low(b) }
-      return axis.low(a) < axis.low(b)
-    }
-    guard sorted.count >= 2 else { return nil }
-    var order = sorted
-    if position == .center, sorted.count >= 3 {
-      let mid = sorted.count / 2
-      order = [sorted[mid]]
-      for i in 0..<mid {
-        order.append(sorted[i])
-        if mid + 1 + i < sorted.count { order.append(sorted[mid + 1 + i]) }
-      }
-    } else if reversed {
-      order.insert(order.removeLast(), at: 0)
-    }
-    guard let plan = tree(order, in: area, gap: gap) else { return nil }
-    // Keep a manually resized divider only when all its children still
-    // occupy the expected slots. A different layout starts with fresh ratios.
-    func measure(_ node: Tree) -> (Tree, CGRect) {
-      switch node {
-      case .tile(let id): return (node, frames[id]!)
-      case .split(let axis, _, let first, let second):
-        let (a, left) = measure(first)
-        let (b, right) = measure(second)
-        let bounds = left.union(right)
-        let ratio = (axis.length(left.size) + 0.001) / max(1, axis.length(bounds.size) - gap)
-        return (.split(axis, ratio, a, b), bounds)
-      }
-    }
-    let result = measure(plan).0
-    let placed = result.frames(area, gap: gap)
-    guard frames.allSatisfy({ placed[$0.key]?.near($0.value, tolerance: 2) == true })
-    else { return nil }
-    return (order, result)
   }
 }
 

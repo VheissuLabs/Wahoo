@@ -510,6 +510,13 @@ func trace(_ message: String) { print(message) }
     }
     let first = timings.first!
     let median = timings.sorted()[timings.count / 2]
+    controls.state.preferences.pinwheelDirection = .mirrored
+    controls.menuNeedsUpdate(menu)
+    precondition(menu.item(withTitle: "Pinwheel")?.toolTip?.contains("mirrored") == true)
+    precondition(
+      menu.items.compactMap { $0.representedObject as? TileLayout } == TileLayout.allCases)
+    controls.menuDidClose(menu)
+    controls.state.preferences.pinwheelDirection = .clockwise
     print(String(format: "Local menu construction · first %.2f ms · median %.2f ms", first, median))
     precondition(median < 15)
     let frozen = menu.items.map(\.title)

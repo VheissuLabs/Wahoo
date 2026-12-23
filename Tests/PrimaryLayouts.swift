@@ -168,6 +168,14 @@ func checkPrimaryLayouts() {
     desktops.focused = nil
     _ = engine.arrange(desktops)
     precondition(engine.maximized.count == 2)
+    var reversed = engine
+    reversed.select(.pinwheel, pinwheelDirection: .mirrored)
+    _ = reversed.arrange(desktops)
+    precondition(reversed.maximized[other] == nil && !reversed.canUndo(other))
+    precondition(reversed.targets[15]?.minX == reversed.targets[14]?.minX)
+    precondition(reversed.targets[13]?.height == screen.height)
+    precondition(reversed.canUndo(space) && reversed.maximized[space] == a.ref)
+    for id: ID in [10, 11, 12] { precondition(reversed.targets[id] == engine.targets[id]) }
     let right = PrimaryPane(position: .right, percent: 65)
     engine.select(.pinwheel, primaryPanes: [.tall: right])
     _ = engine.arrange(desktops)

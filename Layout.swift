@@ -324,28 +324,58 @@ enum TileLayout: String, CaseIterable {
   }
 }
 
+enum PinwheelDirection: String, CaseIterable {
+  case clockwise, mirrored
+
+  var label: String { rawValue.capitalized }
+
+  // A hand-placed stack changes which side gets the third tile. The first
+  // two slots stay in the top row, in the chosen left-to-right order.
+  func order(for trio: Tree.Trio) -> [ID] {
+    var slots = trio.order
+    if self == .mirrored { slots.swapAt(0, 1) }
+    return slots
+  }
+}
+
 extension Tree {
-  // Pinwheel visits the four corners clockwise from top left. The first window
-  // takes the whole screen, the second creates columns, the third splits
-  // the right column and the fourth splits the left. Repeat within each
-  // quadrant on larger desktops. Focus does not choose the next split.
-  static func pinwheel(_ order: [ID], preserving previous: Tree? = nil, thirdOnLeft: Bool = false)
-    -> Tree?
-  {
+  // A pair always uses both columns. Mirrored Pinwheel starts on the right
+  // and reflects the same pattern inside every corner. Only the outer grid
+  // inherits a hand-placed stack. Each smaller grid starts a new turn.
+  static func pinwheel(
+    _ order: [ID], preserving previous: Tree? = nil, stackOnLeft: Bool? = nil,
+    direction: PinwheelDirection = .clockwise
+  ) -> Tree? {
     guard let first = order.first else { return nil }
     guard order.count > 1 else { return .tile(first) }
     var corners = [[ID]](repeating: [], count: 4)
     for (slot, id) in order.enumerated() { corners[slot % 4].append(id) }
-    // A manual third tile on the left leaves the fourth slot on the right.
-    if thirdOnLeft { corners.swapAt(2, 3) }
-    func column(_ top: Int, _ bottom: Int) -> Tree {
-      // Slots 1 and 2 always exist when making columns.
-      let upper = pinwheel(corners[top]) ?? .tile(order[top])
-      guard let lower = pinwheel(corners[bottom]) else { return upper }
+    // Map to physical corners in clockwise order (TL, TR, BR, BL).
+    let left = stackOnLeft ?? (direction == .mirrored)
+    if direction == .mirrored { corners.swapAt(0, 1) }
+    if left { corners.swapAt(2, 3) }
+    func column(_ top: Int, _ bottom: Int) -> Tree? {
+      guard let upper = pinwheel(corners[top], direction: direction) else { return nil }
+      guard let lower = pinwheel(corners[bottom], direction: direction) else { return upper }
       return .split(.y, 0.5, upper, lower)
     }
-    let grid = Tree.split(.x, 0.5, column(0, 3), column(1, 2))
+    guard let lhs = column(0, 3), let rhs = column(1, 2) else { return nil }
+    let grid = Tree.split(.x, 0.5, lhs, rhs)
     return grid.keepingDividers(from: previous)
+  }
+
+  // Move custom widths and row heights with their windows when flipping.
+  // Use the actual split instead of subtracting the ratio from one. Ratios
+  // include a small rounding allowance, which would cost a point per flip.
+  func mirroringColumns(in area: CGRect, limits: [ID: CGSize], gap: CGFloat) -> Tree {
+    guard case .split(let axis, let ratio, let a, let b) = self,
+      let (first, second) = partition(area, limits, gap: gap)
+    else { return self }
+    let left = a.mirroringColumns(in: first, limits: limits, gap: gap)
+    let right = b.mirroringColumns(in: second, limits: limits, gap: gap)
+    if axis == .y { return .split(.y, ratio, left, right) }
+    let reversed = ratio == 0.5 ? ratio : (second.width + 0.001) / (area.width - gap)
+    return .split(.x, reversed, right, left)
   }
 
   // A three-window Pinwheel board has one full-height tile. Carry the divider

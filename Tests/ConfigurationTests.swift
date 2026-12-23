@@ -28,6 +28,23 @@ func checkConfiguration() throws {
   precondition(fields["desktopLayouts"] as? [String: String] == ["3": "Dwindle", "5": "Pinwheel"])
   let mixedCopy = try Configuration.decode(updated)
   precondition(mixedCopy == mixed)
+  precondition(
+    mixed.preferences.pinwheelDirection == .clockwise && fields["pinwheelDirection"] == nil)
+  let reverse = try Configuration.decode(Data(#"{"pinwheelDirection":"mirrored"}"#.utf8))
+  precondition(reverse.preferences.layout == .pinwheel)
+  precondition(reverse.preferences.pinwheelDirection == .mirrored)
+  let reverseCopy = try Configuration.decode(reverse.encoded())
+  precondition(reverseCopy == reverse)
+  let directionFile = ConfigurationFile(url: folder.appendingPathComponent("direction.json"))
+  _ = try directionFile.load(create: true) { mixed }
+  var editedDirection = mixed.preferences
+  editedDirection.pinwheelDirection = .mirrored
+  try directionFile.savePreferences(changing: mixed.preferences, to: editedDirection)
+  let reloaded = try directionFile.read()
+  precondition(reloaded.preferences == editedDirection)
+  try directionFile.savePreferences(changing: editedDirection, to: mixed.preferences)
+  precondition((try? Data(contentsOf: directionFile.url)) == updated)
+  print("Pinwheel direction, partial settings, persistence and default-file compatibility passed")
   store.set("Fib", forKey: "layout")
   precondition(Preferences.load(from: store, arguments: []).layout == .pinwheel)
   var other = mixed.preferences
@@ -166,6 +183,8 @@ func checkConfiguration() throws {
   } catch is Configuration.Problem {}
   precondition((try? Data(contentsOf: real)) == bytes)
   let invalid = [
+    #"{"pinwheelDirection":null}"#, #"{"pinwheelDirection":"reverse"}"#,
+    #"{"pinwheelDirection":true}"#, #"{"pinwheelDirection":["clockwise"]}"#,
     #"{"primaryPanes":null}"#, #"{"primaryPanes":[]}"#, #"{"primaryPanes":{"Tall":false}}"#,
     #"{"primaryPanes":{"Tall":{"position":"top"}}}"#,
     #"{"primaryPanes":{"Wide":{"position":"right"}}}"#,
@@ -221,13 +240,14 @@ func checkConfiguration() throws {
   precondition(stowed.saved == imported)
   let valid = Data(
     """
-    {"layout":"Pinwheel","gap":17,"shortcuts":{"stack.left":"ctrl+option+u"},
+    {"layout":"Pinwheel","pinwheelDirection":"mirrored","gap":17,"shortcuts":{"stack.left":"ctrl+option+u"},
      "desktopLayouts":{"4":"Wide"},"primaryPanes":{"Wide":{"position":"bottom","percent":64}},
      "edgePadding":{"top":18,"right":12,"bottom":26,"left":6,"unit":"px"}}
     """.utf8)
   try valid.write(to: real, options: .atomic)
   wait { events == 1 }
   precondition(stowed.saved.preferences.gap == 17 && stowed.saved.preferences.layout == .pinwheel)
+  precondition(stowed.saved.preferences.pinwheelDirection == .mirrored)
   precondition(stowed.saved.preferences.desktopLayouts == [4: .wide])
   precondition(
     stowed.saved.preferences.primaryPanes == [.wide: PrimaryPane(position: .bottom, percent: 64)])
@@ -238,6 +258,7 @@ func checkConfiguration() throws {
   try Data(#"{"edgePadding":{"left":4}}"#.utf8).write(to: real, options: .atomic)
   wait { rejected > errors }
   precondition(stowed.saved.preferences.edgePadding?.top == 18 && events == 1)
+  precondition(stowed.saved.preferences.pinwheelDirection == .mirrored)
   precondition(stowed.saved.preferences.binding(for: lowerLeft)?.code == 32)
   let handle = try FileHandle(forWritingTo: real)
   try handle.truncate(atOffset: 0)
@@ -262,7 +283,7 @@ func checkConfiguration() throws {
 private func checkInstallation(in folder: URL) throws {
   let files = FileManager.default
   let room = folder.appendingPathComponent("test prefix/Caskroom")
-  let cask = room.appendingPathComponent("wahoo/0.3.5")
+  let cask = room.appendingPathComponent("wahoo/0.4.0")
   let bundle = folder.appendingPathComponent("Applications/Wahoo.app")
   let other = folder.appendingPathComponent("Downloads/Wahoo.app")
   for dir in [cask, bundle, other] {

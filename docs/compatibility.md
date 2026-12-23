@@ -76,15 +76,25 @@ In an offscreen rendering test at 2× scale, a simulated menu with a 457-point w
 
 Tests also covered a large floating panel across a corner, a hidden panel, a strip on another desktop and a strip shared across desktops. On Apple silicon running macOS 27.4, a disposable app showed and dismissed a translucent child panel while its window stayed in place. These checks used test windows and window measurements. Individual apps may draw popups differently.
 
+## Evidence for 0.4.0
+
+On Apple silicon running macOS 27.4, disposable windows switched from Clockwise to Mirrored and back. The checks covered two columns, a three-window stack and a four-window grid. Settings tests exercised the direction picker and the preview slider. Preview geometry checks covered both directions at 1× and 2×.
+
+Simulated relaunches preserved all 742 grids that fit the available space, split evenly between directions. These checks used one to 24 tiles, four display areas and four gap sizes. Another 26 combinations had too little room for the requested grid. A separate simulation exercised 24,000 layouts across two desktop areas with direction changes, swaps, floating windows and manual stacks.
+
+The universal build targets macOS 14 and later. The Intel slice was checked statically. Runtime tests used Apple silicon.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.
 
 1. Note the Wahoo version in General, macOS version, Mac chip, display arrangement and install method. Leave System Integrity Protection enabled. Use two ordinary desktops on the same display.
-2. In Pinwheel (Fib through 0.2.0), open two disposable, resizable windows. Check both fit side by side. Open a third and check it lands below the second. Finder or Messages should stay floating with the default rules.
+2. In Pinwheel (Fib through 0.2.0), open two disposable, resizable windows. Check both fit side by side. With the default clockwise order, the third window should land below the second. Finder or Messages should stay floating with the default rules.
 3. Move one tile to the other desktop from the Wahoo menu. Return by swiping. Check the original desktop reflows. Move another tile away and check the remaining tile fills the usable screen.
 4. Move the windows back. Try one shortcut, a title-bar swap and an Option drag to float. Option-drag the floating window to a side edge to tile it again.
 5. Pause Wahoo. Verify the outline disappears and the shortcuts are released. Resume and confirm the tiles return. Check any custom rules and bindings you depend on.
+
+In Wahoo 0.4.0 or later, try [**Mirrored**](configuration.md#pinwheel-direction) with four test windows in opening order. Check for `2 1 / 3 4`. Open a fifth window, swap two tiles and relaunch Wahoo. The windows should stay in place. Restore your preferred direction afterward.
 
 If Tall, Wide or Centered is available, try it on one desktop with three windows. Focus a secondary tile, choose **Arrange window → Make primary**, then **Undo layout change**. Check that the original arrangement returns.
 

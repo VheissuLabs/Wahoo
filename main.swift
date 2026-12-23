@@ -114,6 +114,7 @@ if CommandLine.arguments.contains("--preview") {
   var engine = TileEngine(
     layout: preferences.layout, gap: CGFloat(preferences.gap),
     desktopLayouts: preferences.desktopLayouts, primaryPanes: preferences.primaryPanes,
+    pinwheelDirection: preferences.pinwheelDirection,
     recoverPaneSizes: Preferences.layoutOverride() == nil)
   engine.rules = configuration.rules
   let changes = engine.arrange(snapshot)
@@ -140,6 +141,7 @@ if CommandLine.arguments.contains("--doctor") {
   print("Accessibility:", AXIsProcessTrusted(), "Displays via SkyLight:", displays()?.count ?? 0)
   print("Enabled Mission Control number keys:", (1...9).filter { desktopKey($0) != nil })
   let prefs = diagnosticConfiguration().preferences
+  print("Pinwheel direction:", prefs.pinwheelDirection.rawValue)
   print(
     "Layout", prefs.layout.rawValue, "· gap", prefs.gap, "· padding",
     prefs.edgePadding?.summary ?? "\(prefs.padding) pt")

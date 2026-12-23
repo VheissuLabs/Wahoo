@@ -38,7 +38,7 @@ Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside
 
 Wahoo’s letter and arrow keys both invoke directional focus. Each direction needs only one command in Raycast. See the [full list of command names and IDs](reference.md).
 
-**Use Pinwheel Layout** keeps the original script filename so existing shortcuts can find it. The command ID is now `layout.pinwheel`. Scripts that send `layout.fib` still work.
+**Use Pinwheel Layout** keeps the original script filename so existing shortcuts can find it. The command ID is now `layout.pinwheel`. Scripts that send `layout.fib` still work. In 0.4.0 and later, the same command uses your saved [Pinwheel direction](configuration.md#pinwheel-direction).
 
 ## Choose who owns each key
 

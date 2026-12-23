@@ -41,6 +41,7 @@ struct SupportSummary: Identifiable {
       "Tiling \(tiling) · Accessibility \(model.needsAccess ? "required" : "allowed")",
       "Configuration \(config)",
       "Default layout \(settings.layout.rawValue) · desktop overrides \(settings.desktopLayouts.count)",
+      "Pinwheel direction \(settings.pinwheelDirection.rawValue)",
       "Shortcuts \(model.activeKeys) of \(enabled) active · conflicts \(model.conflicts.count)",
       "Desktops waiting for window details \(model.waitingDesktops.count)",
     ].joined(separator: "\n")

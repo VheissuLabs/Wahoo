@@ -4,6 +4,12 @@ struct SetupSettings: View {
   @ObservedObject var model: SettingsModel
   let go: (SettingsPage) -> Void
 
+  private var layoutMessage: String {
+    let side = model.preferences.pinwheelDirection == .clockwise ? "right" : "left"
+    return
+      "Open two resizable windows on the same desktop. They should sit side by side. With three windows, Pinwheel stacks two on the \(side). Chat apps and Finder float by default."
+  }
+
   private var desktopMessage: String {
     if model.desktopNumbers.isEmpty {
       return "Switch to an ordinary desktop and check again."
@@ -91,10 +97,8 @@ struct SetupSettings: View {
         }
         VStack(alignment: .leading, spacing: 8) {
           SectionLabel("Try your first layout")
-          Text(
-            "Open two resizable windows on the same desktop. They should sit side by side. Open a third to split the right column in Pinwheel. Chat apps and Finder float by default."
-          )
-          .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
+          Text(layoutMessage)
+            .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
           Button("Choose a Layout") { go(.layout) }
             .accessibilityIdentifier("setup.layout")
         }

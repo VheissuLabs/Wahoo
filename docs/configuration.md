@@ -18,7 +18,9 @@ Open **General → Configuration**. To try someone else's dotfile, export yours 
 
 ## Sharing settings between versions
 
-**Pinwheel was called Fib through 0.2.0.** Wahoo 0.3.x accepts `"Fib"` and `"Pinwheel"` in both `layout` and `desktopLayouts`. Opening a file leaves it untouched. Saving a change or exporting a copy writes `"Pinwheel"`. If you share a file with an older Mac, use `"Fib"` in both places before syncing to that Mac.
+**Using Wahoo 0.3.5 or earlier on another Mac?** Leave out [`pinwheelDirection`](#pinwheel-direction) until every Mac sharing the file runs 0.4.0 or later. Selecting **Clockwise** in Settings removes the field on save.
+
+**Pinwheel was called Fib through 0.2.0.** Wahoo 0.3.0 and later accept `"Fib"` and `"Pinwheel"` in both `layout` and `desktopLayouts`. Opening a file leaves it untouched. Saving a change or exporting a copy writes `"Pinwheel"`. If you share a file with an older Mac, use `"Fib"` in both places before syncing to that Mac.
 
 While any Mac still runs **0.2.0**, stick to `"Fib"` and `"Dwindle"`. Omit `primaryPanes` and leave `makePrimary` and the `layout.*` action IDs out of `shortcuts` and `disabledKeys`. The older app rejects those additions. [Validate the file](#check-an-edit) with the oldest Wahoo you use.
 
@@ -95,6 +97,33 @@ To leave extra room below the menu bar, try this example in 0.2.0 or later.
 All four sides are required. Use `"pt"` for points (the default if `unit` is missing) or `"px"` for display backing pixels. Changing units keeps the numbers. On a 2× display, 36 pixels occupy 18 points. Some apps round their frames to whole points. Wahoo measures from the usable desktop, taking the menu bar and Dock into account.
 
 Saving the file updates Settings and retiles windows across desktops. To return to the saved shared margin, remove `edgePadding` or choose **All**. **Reset** in Spacing restores both the shared margin and the window gap to 8 points. The **Preview** slider only changes how many windows the gallery shows. It starts at four, accepts 1–10 and stays out of the file.
+
+## Pinwheel direction
+
+Choose **Settings → Layout → Pinwheel direction** in Wahoo 0.4.0 or later. **Clockwise** starts on the left. **Mirrored** starts on the right, then places the second window to its left. Compare the orders with the [four-window diagrams](../README.md#reverse-pinwheel).
+
+<details>
+<summary>See Mirrored in Layout settings</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="layout-mirrored-dark.png">
+  <img src="layout-mirrored-light.png" alt="Mirrored selected under Pinwheel direction, with windows 2 and 1 across the top and 3 and 4 below" width="824">
+</picture>
+
+</details>
+
+To start new Pinwheel layouts on the right, add the direction to your existing file.
+
+```json
+{
+  "layout": "Pinwheel",
+  "pinwheelDirection": "mirrored"
+}
+```
+
+This choice applies to all desktops that use Pinwheel, including overrides. With three tiles, the mirrored order puts windows 2 and 3 on the left and gives 1 the right column. The [corner shortcuts](shortcuts.md#make-the-left-column-a-stack) and title-bar drops still work. Choosing a different layout leaves the direction saved for later.
+
+Change direction while Wahoo is running to flip existing tiles. On launch, Wahoo keeps a compatible grid in place, including manual swaps and resized dividers. [Sharing settings with older versions](#sharing-settings-between-versions)
 
 ## A different layout on one desktop
 
@@ -206,6 +235,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | --- | --- | --- |
 | `version` | `1` | File format version |
 | `layout` | `"Pinwheel"` | `"Pinwheel"`, `"Dwindle"`, `"Tall"`, `"Wide"` or `"Centered"` |
+| `pinwheelDirection` | `"clockwise"` (omitted) | [Pinwheel direction](#pinwheel-direction), either `"clockwise"` or `"mirrored"` |
 | `desktopLayouts` | Omitted | [Map of desktop numbers to layout names](#a-different-layout-on-one-desktop) |
 | `primaryPanes` | Omitted | [Position and size](#primary-panes) for Tall, Wide and Centered |
 | `gap` | `8` | Space between tiles, 0–40 points |
