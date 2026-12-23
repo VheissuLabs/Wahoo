@@ -11,7 +11,7 @@ Bridge.o: Bridge.m Bridge.h
 	mkdir -p .cache
 	swift $(flags) Tools/Icon.swift .cache/Wahoo.iconset
 	iconutil -c icns -o $@ .cache/Wahoo.iconset
-$(bin): *.swift .cache/Wahoo.icns Bridge.o Bridge.h Info.plist Makefile $(wildcard .signing-identity .local-bundle-id)
+$(bin): *.swift .cache/Wahoo.icns Bridge.o Bridge.h Info.plist Makefile Tools/raycast.sh docs/wahoo.png $(wildcard .signing-identity .local-bundle-id)
 	mkdir -p $(@D)
 	cp Info.plist $(app)/Contents/
 ifneq ($(strip $(local_bundle_id)),)
@@ -20,6 +20,7 @@ endif
 	mkdir -p $(app)/Contents/Resources
 	cp .cache/Wahoo.icns $(app)/Contents/Resources/
 	swiftc $(flags) -import-objc-header Bridge.h *.swift Bridge.o -o $@
+	Tools/raycast.sh "$(app)"
 	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
 test: Bridge.o test-controls test-settings
 	mkdir -p .cache
@@ -35,7 +36,7 @@ test-live: Bridge.o
 	.cache/live-spaces
 
 core=$(filter-out main.swift Controls.swift,$(wildcard *.swift))
-engine=$(filter-out %Settings.swift SettingsWindow.swift Preferences.swift,$(core))
+engine=$(filter-out %Settings.swift SettingsWindow.swift Preferences.swift Configuration.swift,$(core))
 liveapp=.cache/LiveTiler.app/Contents
 livebin=$(liveapp)/MacOS/LiveTiler
 $(livebin): $(engine) Bridge.o Bridge.h Info.plist Tests/LiveTiler.swift Makefile
@@ -50,16 +51,24 @@ test-tiler: $(livebin)
 .PHONY: test-controls
 test-controls: .cache/native-controls
 	.cache/native-controls
-.cache/native-controls: $(core) Controls.swift Bridge.h Bridge.o Tests/NativeControls.swift Makefile
+.cache/native-controls: $(core) Controls.swift Bridge.h Bridge.o Tests/NativeControls.swift Tests/RaycastTests.swift Makefile
 	mkdir -p .cache
-	swiftc $(flags) -import-objc-header Bridge.h $(core) Controls.swift Tests/NativeControls.swift Bridge.o -o $@
+	swiftc $(flags) -import-objc-header Bridge.h $(core) Controls.swift Tests/NativeControls.swift Tests/RaycastTests.swift Bridge.o -o $@
+
+.PHONY: test-actions
+test-actions: $(bin) .cache/native-controls
+	.cache/native-controls --test-scripts "$(app)"
 
 .PHONY: test-settings
 test-settings: .cache/settings-tests
 	.cache/settings-tests
-.cache/settings-tests: $(core) Bridge.h Bridge.o Tests/Settings.swift Makefile
+.cache/settings-tests: $(core) Bridge.h Bridge.o Tests/Settings.swift Tests/ConfigurationTests.swift Tests/Documentation.swift Makefile
 	mkdir -p .cache
-	swiftc $(flags) -import-objc-header Bridge.h $(core) Tests/Settings.swift Bridge.o -o $@
+	swiftc $(flags) -import-objc-header Bridge.h $(core) Tests/Settings.swift Tests/ConfigurationTests.swift Tests/Documentation.swift Bridge.o -o $@
+
+.PHONY: reference
+reference: .cache/settings-tests
+	.cache/settings-tests --write-reference
 
 .PHONY: test-settings-live
 .cache/settings-probe: Tests/SettingsProbe.swift Makefile

@@ -1,0 +1,77 @@
+# Keyboard shortcuts
+
+Open the four-tile menu and choose **Settings → Shortcuts**. Click the name of a group to reveal the individual actions. Use the switch on the right to enable or disable the entire group.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="shortcuts-dark.png">
+  <img src="shortcuts-light.png" alt="Wahoo Shortcuts showing all seven groups, including Stack in a lower corner, and the Mission Control status" width="824">
+</picture>
+
+## Change a single shortcut
+
+1. Expand **Stack in a lower corner**.
+2. Click the key combination beside **Bottom left**.
+3. Press your preferred shortcut. Try Control–Option–Shift–J.
+4. Choose **Save**. Try it on a desktop with three tiled windows in Fib.
+
+Wahoo listens for the new combination only inside its recorder. **Escape** or **Cancel** leaves the previous binding alone. If you switch away while recording, the recorder closes. **Restore Default** previews the original combination for that action. Choose **Save** to keep it.
+
+**Reset Keys** restores the defaults for all 33 actions. It keeps disabled shortcuts turned off. **Enable All** turns them back on and preserves your custom keys.
+
+## Make the left column a stack
+
+Start with three tiled windows in **Fib** and focus 3. Press **⌃⌥⇧H** to put it below 1. Window 2 gets the full right column. Use **⌃⌥⇧L** to put 3 back below 2.
+
+```text
+      Default                  ⌃⌥⇧H                   ⌃⌥⇧L
+┌────────┬────────┐     ┌────────┬────────┐     ┌────────┬────────┐
+│        │   2    │     │   1    │        │     │        │   2    │
+│   1    ├────────┤  →  ├────────┤   2    │  →  │   1    ├────────┤
+│        │   3    │     │   3    │        │     │        │   3    │
+└────────┴────────┘     └────────┴────────┘     └────────┴────────┘
+```
+
+The command always targets the focused tile. If the chosen column is already split, it exchanges the focused tile with the bottom slot. Pressing the same shortcut again keeps that tile in place. A fourth window fills the unused corner. Floating chat windows can stay open while you do this.
+
+The mouse equivalent is to drag a stacked tile by its title bar onto the lower third of the tall tile. Dropping on the middle third swaps them. The upper third gives you a top slot.
+
+## Defaults
+
+| Keys | What happens |
+| --- | --- |
+| ⌘1 through ⌘9 | Switch to an existing ordinary desktop |
+| ⇧⌘1 through ⇧⌘9 | Move the focused window there and follow it |
+| ⌥H / J / K / L | Focus left / down / up / right |
+| ⌥← / ↓ / ↑ / → | Focus in the arrow’s direction |
+| ⌥⇧H / J / K / L | Swap with a tile in that direction |
+| ⌃⌥⇧H / L | Put the focused tile at bottom left / right in three-window Fib |
+| ⌥⇧Space | Toggle floating for this window |
+
+The arrows and the letters are separate bindings. You can disable the arrows while keeping H/J/K/L. Option–Shift–arrows remain available for text selection by default.
+
+## Resolve a conflict
+
+- **A shortcut works in Wahoo but you need it in another app.** Disable just that binding or choose a different one. Common examples are ⌘1–9 for browser tabs, ⇧⌘3–5 for screenshots and Option–arrows for text navigation.
+- **Wahoo reports a shortcut in use.** Release it in the other app or System Settings, then choose **Retry**. Other available bindings continue working. You can also change the Wahoo combination.
+- **The recorder names another Wahoo action.** Remap that action first. To exchange two keys together, edit both entries in [config.json](configuration.md) and save the file once.
+- **The shortcut registers but the desktop doesn't change.** The native Control–number keys must remain available to Mission Control. Wahoo shows any missing assignments at the bottom of the pane. Enable **Switch to Desktop** for each destination in macOS. The user-facing Wahoo shortcuts can still be changed independently.
+- **You prefer Raycast hotkeys.** Turn off the matching Wahoo bindings and [connect the Script Commands](raycast.md). Keep Wahoo running. Pausing it suspends window actions, too.
+
+## Edit keys in JSON
+
+Use the [action reference](reference.md) for exact IDs and supported key names. Combine any of `ctrl`, `option`, `shift` and `cmd` with a key using `+`. Include Control, Option or Command for ordinary keys. Function keys F1–F20 can stand alone if macOS delivers them to the app. Key names use physical positions on a US Mac keyboard. Other input sources may print different characters.
+
+```json
+{
+  "shortcuts": {
+    "move.5": "ctrl+cmd+5",
+    "stack.left": "ctrl+option+shift+j",
+    "stack.right": "ctrl+option+shift+k"
+  },
+  "disabledKeys": ["arrow.left", "arrow.right", "arrow.up", "arrow.down"]
+}
+```
+
+Removing an entry from `shortcuts` restores the built-in binding. Leave Control–1 through Control–9 for the desktop switches Wahoo sends to macOS.
+
+[Back to Wahoo](../README.md)

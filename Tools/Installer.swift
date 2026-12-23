@@ -21,8 +21,8 @@ func label(_ text: String, top: CGFloat, size: CGFloat, weight: NSFont.Weight, c
 for scale in [1, 2] {
   let bitmap = NSBitmapImageRep(
     bitmapDataPlanes: nil, pixelsWide: 640 * scale, pixelsHigh: 370 * scale,
-    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-    bytesPerRow: 0, bitsPerPixel: 0)!
+    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
   let context = NSGraphicsContext(bitmapImageRep: bitmap)!
   NSGraphicsContext.saveGraphicsState()
   NSGraphicsContext.current = context

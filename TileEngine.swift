@@ -218,6 +218,28 @@ struct TileEngine {
     boards[w.board]?.swap(w.id, id, limits: limits)
   }
 
+  // Put the focused tile in the requested lower corner. If that column is
+  // tall, reuse the same split as a mouse drop. Otherwise exchange its slots.
+  @discardableResult
+  mutating func stack(_ w: TileWindow, left: Bool) -> Bool {
+    guard layout == .fib, w.visible, placement(w) == .tile, targets[w.id] != nil,
+      var board = boards[w.board], let trio = board.tree?.trio, trio.order.contains(w.id)
+    else { return false }
+    if trio.stackOnLeft == left {
+      if w.id == trio.bottom { return true }
+      board.swap(w.id, trio.bottom, limits: limits)
+    } else {
+      let tall = w.id == trio.tall
+      guard board.moveToStack(tall ? trio.bottom : w.id, below: !tall, limits: limits) != nil
+      else { return false }
+    }
+    guard let next = board.tree?.trio, next.bottom == w.id, next.stackOnLeft == left else {
+      return false
+    }
+    boards[w.board] = board
+    return true
+  }
+
   // Compute every known desktop in one pass, including the source of a
   // just-completed move. Never guess at a layout for a partial AX snapshot.
   mutating func arrange(_ snapshot: TileSnapshot) -> [ID: CGRect] {

@@ -1,0 +1,267 @@
+import Darwin
+import Foundation
+
+// A single versioned document for the settings that can travel between Macs.
+// Runtime state such as window IDs, hotkey conflicts and AX consent stays local.
+struct Configuration: Equatable {
+  var preferences = Preferences()
+  var rules = Rules()
+
+  struct Problem: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+  }
+
+  private struct Document: Codable {
+    let version: Int
+    let layout: String
+    let gap, padding: Int
+    let drag: String
+    let dragToResize, showFocusOutline, showDropOutline, hideFocusWhenAlone: Bool
+    let outlineColor: String
+    let outlineOpacity: Int
+    let refreshDock, showNumber, openAtLogin, raycastCommands: Bool
+    let disabledKeys: [String]
+    let shortcuts: [String: String]
+    let rules: [PlacementRule]
+  }
+
+  func encoded() throws -> Data {
+    let p = preferences
+    let doc = Document(
+      version: 1, layout: p.layout.rawValue, gap: p.gap, padding: p.padding,
+      drag: p.drag.rawValue, dragToResize: p.dragToResize, showFocusOutline: p.showFocusOutline,
+      showDropOutline: p.showDropOutline, hideFocusWhenAlone: p.hideFocusWhenAlone,
+      outlineColor: p.outlineRGB.map { String(format: "#%06X", $0) } ?? "accent",
+      outlineOpacity: p.outlineOpacity, refreshDock: p.refreshDock, showNumber: p.showNumber,
+      openAtLogin: p.openAtLogin, raycastCommands: p.raycastCommands,
+      disabledKeys: p.disabledKeys.sorted(),
+      shortcuts: p.shortcuts.mapValues(\.text), rules: rules.entries)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    return try encoder.encode(doc) + Data([10])
+  }
+
+  static func decode(_ data: Data) throws -> Self {
+    // Allow partial files. Reject unknown fields so an older build can never
+    // silently strip settings written by a newer one, or swallow a typo.
+    guard let input = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+      var fields = try JSONSerialization.jsonObject(with: Self().encoded()) as? [String: Any]
+    else { throw Problem("Expected a JSON object in config.json.") }
+    for (key, value) in input {
+      guard fields[key] != nil else { throw Problem("Unknown setting “\(key)”.") }
+      fields[key] = value
+    }
+    let doc: Document
+    do {
+      doc = try JSONDecoder().decode(
+        Document.self, from: JSONSerialization.data(withJSONObject: fields))
+    } catch let DecodingError.typeMismatch(_, details) {
+      let path = details.codingPath.map(\.stringValue).joined(separator: ".")
+      throw Problem("Check the value of “\(path)” in config.json.")
+    }
+    guard doc.version == 1 else { throw Problem("Unsupported config version \(doc.version).") }
+    guard let layout = TileLayout(rawValue: doc.layout) else {
+      throw Problem("Choose Fib or Dwindle for layout.")
+    }
+    guard let drag = DragBehavior(rawValue: doc.drag) else {
+      throw Problem("Invalid drag behavior in config.json.")
+    }
+    guard Preferences.spacing.contains(doc.gap), Preferences.spacing.contains(doc.padding) else {
+      throw Problem("Use 0–40 points for gap and padding.")
+    }
+    guard (0...100).contains(doc.outlineOpacity) else {
+      throw Problem("Use 0–100 for outlineOpacity.")
+    }
+    guard Set(doc.disabledKeys).isSubset(of: Set(Hotkey.all.map(\.id))) else {
+      throw Problem("Unknown shortcut in disabledKeys.")
+    }
+    var p = Preferences()
+    p.layout = layout
+    p.drag = drag
+    p.gap = doc.gap
+    p.padding = doc.padding
+    p.dragToResize = doc.dragToResize
+    p.showFocusOutline = doc.showFocusOutline
+    p.showDropOutline = doc.showDropOutline
+    p.hideFocusWhenAlone = doc.hideFocusWhenAlone
+    if doc.outlineColor != "accent" {
+      let digits = doc.outlineColor.dropFirst()
+      guard doc.outlineColor.hasPrefix("#"), digits.count == 6, digits.allSatisfy(\.isHexDigit),
+        let rgb = Int(digits, radix: 16)
+      else { throw Problem("Use #RRGGBB or accent for outlineColor.") }
+      p.outlineRGB = rgb
+    }
+    p.outlineOpacity = doc.outlineOpacity
+    p.refreshDock = doc.refreshDock
+    p.showNumber = doc.showNumber
+    p.openAtLogin = doc.openAtLogin
+    p.raycastCommands = doc.raycastCommands
+    p.disabledKeys = Set(doc.disabledKeys)
+    for (id, value) in doc.shortcuts {
+      guard let key = Hotkey.all.first(where: { $0.id == id }), let chord = KeyChord(value)
+      else { throw Problem("Invalid binding for “\(id)”.") }
+      guard !chord.usedByMissionControl else {
+        throw Problem("Leave \(chord.label) available for Mission Control.")
+      }
+      p.bind(key, to: chord)
+    }
+    for key in Hotkey.all {
+      if let other = p.conflict(for: key, with: p.binding(for: key)) {
+        throw Problem("“\(key.id)” and “\(other.id)” use the same shortcut.")
+      }
+    }
+    var rules = Rules()
+    let raw = input["rules"] as? [[String: Any]] ?? []
+    for (index, rule) in doc.rules.enumerated() {
+      let name = WindowName(app: rule.app, bundle: rule.key, title: rule.title ?? "")
+      guard !rule.app.isEmpty, !rule.key.isEmpty, rule.title?.isEmpty != true,
+        raw.indices.contains(index),
+        Set(raw[index].keys).isSubset(of: ["app", "key", "title", "placement"]),
+        rules.rule(for: name, byTitle: rule.title != nil) == nil
+      else { throw Problem("Invalid or duplicate window rule \(index + 1).") }
+      rules.set(rule.placement, for: name, byTitle: rule.title != nil)
+    }
+    return Self(preferences: p, rules: rules)
+  }
+
+  static func legacy(
+    from store: UserDefaults = .standard, rulesURL: URL = Rules.file, login: Bool = false
+  ) throws -> Self {
+    var preferences = Preferences.load(from: store, arguments: [])
+    preferences.openAtLogin = login
+    return try Self(preferences: preferences, rules: Rules.load(from: rulesURL))
+  }
+}
+
+// Accessed on the main thread. Follow both a stowed directory and a linked
+// config.json before atomically replacing its contents. Never replace a link.
+final class ConfigurationFile {
+  static var location: URL {
+    let env = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? ""
+    let base =
+      env.hasPrefix("/")
+      ? URL(fileURLWithPath: env, isDirectory: true)
+      : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config")
+    return base.appendingPathComponent("wahoo/config.json")
+  }
+
+  let url: URL
+  private var lastRead: Data?
+  private(set) var saved = Configuration()
+
+  init(url: URL = ConfigurationFile.location) { self.url = url }
+
+  var changedOnDisk: Bool {
+    guard let lastRead, let bytes = try? Data(contentsOf: url) else { return true }
+    return bytes != lastRead
+  }
+
+  @discardableResult
+  func read() throws -> Configuration {
+    let bytes = try Data(contentsOf: url)
+    saved = try Configuration.decode(bytes)
+    lastRead = bytes
+    return saved
+  }
+
+  // Diagnostics use the same precedence as the app but never create files.
+  func load(create: Bool, fallback: () throws -> Configuration) throws -> Configuration {
+    let manager = FileManager.default
+    if manager.fileExists(atPath: url.path) { return try read() }
+    if (try? manager.destinationOfSymbolicLink(atPath: url.path)) != nil {
+      throw Configuration.Problem("The config.json symlink has a missing target.")
+    }
+    let initial = try fallback()
+    if create {
+      let directory = url.deletingLastPathComponent()
+      try manager.createDirectory(
+        at: directory, withIntermediateDirectories: true,
+        attributes: [.posixPermissions: 0o700])
+      let data = try initial.encoded()
+      try data.write(to: url, options: .withoutOverwriting)
+      try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+      lastRead = data
+    }
+    saved = initial
+    return initial
+  }
+
+  func savePreferences(changing old: Preferences, to new: Preferences) throws {
+    var next = saved
+    next.preferences = new
+    // A command line override is only for this launch.
+    if old.layout == new.layout { next.preferences.layout = saved.preferences.layout }
+    try save(next)
+  }
+
+  func save(_ next: Configuration) throws {
+    let target = url.resolvingSymlinksInPath()
+    guard let lastRead, let current = try? Data(contentsOf: target), current == lastRead else {
+      throw Configuration.Problem("Settings changed on disk. Reload the file before saving.")
+    }
+    guard saved != next else { return }
+    let bytes = try next.encoded()
+    try bytes.write(to: target, options: .atomic)
+    self.lastRead = bytes
+    saved = next
+  }
+}
+
+// Editors and Git may replace a file, edit an inode in place, or switch a
+// symlink. Watch both ends and re-arm after each burst of filesystem events.
+final class ConfigurationWatcher {
+  private let url: URL
+  private let changed: () -> Void
+  private var sources = [DispatchSourceFileSystemObject]()
+  private var pending: DispatchWorkItem?
+
+  init(url: URL, changed: @escaping () -> Void) {
+    self.url = url
+    self.changed = changed
+    observe()
+  }
+
+  deinit { stop() }
+
+  func stop() {
+    pending?.cancel()
+    pending = nil
+    for source in sources { source.cancel() }
+    sources.removeAll()
+  }
+
+  private func observe() {
+    let directory = url.deletingLastPathComponent()
+    let real = url.resolvingSymlinksInPath()
+    let paths = Set(
+      [
+        real, real.deletingLastPathComponent(), directory,
+        directory.deletingLastPathComponent(),
+      ].map(\.path))
+    for path in paths {
+      let fd = open(path, O_EVTONLY | O_CLOEXEC)
+      guard fd >= 0 else { continue }
+      let source = DispatchSource.makeFileSystemObjectSource(
+        fileDescriptor: fd, eventMask: [.write, .extend, .delete, .rename, .revoke], queue: .main)
+      source.setCancelHandler { close(fd) }
+      source.setEventHandler { [weak self] in self?.schedule() }
+      source.resume()
+      sources.append(source)
+    }
+  }
+
+  private func schedule() {
+    pending?.cancel()
+    let task = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.pending = nil
+      self.stop()
+      self.observe()
+      self.changed()
+    }
+    pending = task
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: task)
+  }
+}

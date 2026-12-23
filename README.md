@@ -21,19 +21,34 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
   </picture>
 </p>
 
+[Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
+
 ## Install
 
 The universal download targets **macOS 14 or later** on Apple silicon and Intel. It is signed with Developer ID and notarized by Apple. The release includes SHA-256 checksums.
 
-1. Open the disk image and drag **Wahoo** to **Applications**. If you downloaded the ZIP, unzip it and move **Wahoo.app** to **Applications**.
-2. Quit any other tiling manager, then open Wahoo from Applications. Look for the four tiles in the menu bar.
-3. Allow Wahoo under **System Settings → Privacy & Security → Accessibility**. If it is missing, use **+** and select the copy in Applications. Wahoo picks up approval automatically.
-4. For desktop switching and moving, open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Enable **Switch to Desktop** for each desktop you use and keep the matching Control–number shortcut. Add desktops in Mission Control as needed.
+### Homebrew
+
+```sh
+brew install --cask vheissulabs/tap/wahoo
+```
+
+This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Use `brew upgrade --cask wahoo` for updates or `brew uninstall --cask wahoo` to remove the app. Your Wahoo configuration stays in place.
+
+### Direct download
+
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.0/Wahoo-0.1.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.0/Wahoo-0.1.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+
+### First launch
+
+1. Quit any other tiling manager, then open Wahoo from Applications. Look for the four tiles in the menu bar.
+2. Allow Wahoo under **System Settings → Privacy & Security → Accessibility**. If it is missing, use **+** and select the copy in Applications. Wahoo picks up approval automatically.
+3. For desktop switching and moving, open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Enable **Switch to Desktop** for each desktop you use and keep the matching Control–number shortcut. Add desktops in Mission Control as needed.
 
 Wahoo leaves your desktops in their existing order. Open the four-tile menu and choose **Settings…** to adjust layouts, mouse controls, shortcuts or app rules.
 
 > **Before you start**
-> Global shortcuts can take over combinations you use in other apps, including ⌘1–9 for browser tabs and ⇧⌘3–5 for screenshots. Release individual shortcuts or whole groups under **Settings → Shortcuts**. If a combination is already in use, Wahoo reports the conflict.
+> Global shortcuts can take over combinations you use in other apps, including ⌘1–9 for browser tabs and ⇧⌘3–5 for screenshots. Remap or disable individual shortcuts under **Settings → Shortcuts**. You can also turn off whole groups. If a combination is already in use, Wahoo reports the conflict.
 
 ## Shortcuts
 
@@ -43,7 +58,10 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 | ⇧⌘1–9 | Move the focused window there and follow it |
 | ⌥H / J / K / L or ⌥arrows | Focus left / down / up / right |
 | ⇧⌥H / J / K / L | Swap tiles in that direction |
+| ⌃⌥⇧H / L | Put the focused tile at the bottom left / right with three Fib tiles |
 | ⇧⌥Space | Toggle floating for the focused window |
+
+**Every binding is editable.** In **Settings → Shortcuts**, expand a group, click a combination and press the new keys. **Save** applies the change immediately. To change just the new corner bindings, expand **Stack in a lower corner**. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
 
 **Pause Wahoo** suspends tiling, outlines and monitor recovery, and releases the shortcuts. **Resume Wahoo** registers your enabled shortcuts and retiles.
 
@@ -58,6 +76,16 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
     └───────────┘   └─────┴─────┘   └─────┴─────┘   └─────┴─────┘
 
 A fifth window splits the upper-left tile. Further windows repeat the pattern inside the four corners. **Dwindle** splits the focused tile along its longer edge when possible. Each desktop keeps its own order and splits. Wahoo picks up compatible arrangements on launch.
+
+### Change the three-window split
+
+Focus window 3 and press **Control–Option–Shift–H** to give window 2 the entire right column. **Control–Option–Shift–L** puts window 3 back on the right.
+
+    ┌─────┬─────┐        ┌─────┬─────┐
+    │     │  2  │        │  1  │     │
+    │  1  ├─────┤   →    ├─────┤  2  │
+    │     │  3  │        │  3  │     │
+    └─────┴─────┘        └─────┴─────┘
 
 ### Outlines
 
@@ -82,7 +110,24 @@ The menu acts on the focused window. **Float this window** and **Tile this windo
 
 Under **Window Rules**, change a built-in default or select **Add Rule** to choose a running app or browse for an application. Finder, Messages, Slack, Discord, Teams and several utilities float by default. Fixed-size windows, sheets and native fullscreen windows stay outside the tiled layout.
 
-Wahoo stores preferences in the local macOS defaults domain for the app. Saved rules live in `~/Library/Application Support/Wahoo/rules.json`. A title rule stores the title you choose in this file.
+## Settings in your dotfiles
+
+Wahoo saves layouts, appearance, shortcuts, app rules and other preferences in **`~/.config/wahoo/config.json`**. Click **General → Show File** to reveal it. Save a valid edit and Wahoo reloads it automatically. Settings changes write back through symlinks, including GNU Stow links. If a live edit is invalid, Wahoo keeps the last working settings and shows the problem in General.
+
+```json
+{
+  "layout": "Fib",
+  "hideFocusWhenAlone": true,
+  "outlineOpacity": 70,
+  "shortcuts": { "stack.left": "ctrl+option+shift+j" }
+}
+```
+
+Review saved window titles before sharing a dotfile. [Configuration guide and Stow setup](docs/configuration.md) · [Complete default file](docs/config.example.json)
+
+## Raycast
+
+Turn on **Settings → Raycast → Enable Raycast commands**, copy the folder path and add that script directory to Raycast. Search for **Move Window to Desktop 3**, **Stack Window at Bottom Left**, or any of the other 30 actions. To use Raycast hotkeys, switch off the matching Wahoo shortcuts. [Connect Raycast](docs/raycast.md)
 
 ## General and native Spaces
 
@@ -97,15 +142,19 @@ Native fullscreen, windows on multiple Spaces, Dock-assigned apps and moves betw
 Build from this directory with Xcode and its command-line tools. The optional local `.signing-identity` file selects a signing certificate by fingerprint and stays out of Git. Without it, `make` signs ad hoc. To use a different bundle identifier for local development, put it in the ignored file `.local-bundle-id`. Changing the identifier or signing identity can require fresh Accessibility approval. Quit and reopen Wahoo to load a new build.
 
     make
-    make test
+    make test test-actions
     make test-settings-live
     make test-live
     make test-tiler
+
+`make test` also validates the guide’s JSON examples and the generated references. After changing action names, key bindings or settings defaults, run `make reference` and update the matching guide in the same change.
 
 The tests cover layout geometry, focus changes, drop previews, mouse drops, shortcut ownership, placement rules, preference persistence, menu timing, display changes and rendering Settings. The interactive Settings test uses a hidden window and an in-memory model. The live Space tests use disposable windows and leave the active desktop in place. They need at least two ordinary desktops on the main display. The live tiler and interactive Settings tests also require the test host's Accessibility access.
 
 For read-only diagnostics, run
 
+    Wahoo.app/Contents/MacOS/Wahoo --check-config docs/config.example.json
+    Wahoo.app/Contents/MacOS/Wahoo --list-actions
     Wahoo.app/Contents/MacOS/Wahoo --doctor
     Wahoo.app/Contents/MacOS/Wahoo --preview
     Wahoo.app/Contents/MacOS/Wahoo --preview --dwindle
@@ -116,6 +165,6 @@ The preview compares proposed and actual frames without moving windows. The last
 
 ## Feedback
 
-[Report an issue](https://github.com/VheissuLabs/Wahoo/issues/new) with your macOS version, display arrangement, Wahoo layout and the steps that reproduce the problem. Remove private window titles and paths from any diagnostics you choose to share.
+[Troubleshoot a move, shortcut or layout](docs/troubleshooting.md) or [report an issue](https://github.com/VheissuLabs/Wahoo/issues/new) with your macOS version, display arrangement, Wahoo layout and the steps that reproduce the problem. Remove private window titles and paths from any diagnostics you choose to share.
 
 Maintainers can follow the [release guide](docs/releasing.md) to sign, package and verify a universal build.

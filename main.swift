@@ -11,6 +11,48 @@ func trace(_ message: String) {
   try? (old.suffix(6000) + "\(Date()) \(message)\n").write(
     to: diagnostic, atomically: true, encoding: .utf8)
 }
+func diagnosticConfiguration() -> Configuration {
+  let file = ConfigurationFile()
+  do {
+    var loaded = try file.load(create: false) { try Configuration.legacy() }
+    loaded.preferences = loaded.preferences.overridingLayout()
+    return loaded
+  } catch {
+    print("Could not load config.json. \(error.localizedDescription)")
+    exit(1)
+  }
+}
+
+if CommandLine.arguments.dropFirst().first == "--list-actions" {
+  for action in RaycastAction.all { print(action.id + "\t" + action.title) }
+  exit(0)
+}
+if CommandLine.arguments.dropFirst().first == "--action" {
+  guard CommandLine.arguments.count == 3, let action = RaycastAction.named(CommandLine.arguments[2])
+  else {
+    print("Choose one action from Wahoo --list-actions.")
+    exit(2)
+  }
+  if let error = ActionPort.send(action) {
+    print(error)
+    exit(1)
+  }
+  exit(0)
+}
+if CommandLine.arguments.dropFirst().first == "--check-config" {
+  let supplied = CommandLine.arguments.dropFirst(2).first
+  let url = supplied.map { URL(fileURLWithPath: $0) } ?? ConfigurationFile.location
+  do {
+    let config = try ConfigurationFile(url: url).read()
+    print(
+      "Valid Wahoo config · \(config.preferences.layout.rawValue) · \(config.rules.entries.count) rules"
+    )
+    exit(0)
+  } catch {
+    print("Invalid Wahoo config. \(error.localizedDescription)")
+    exit(1)
+  }
+}
 if CommandLine.arguments.contains("--request-accessibility") {
   let host = NSApplication.shared
   host.setActivationPolicy(.accessory)
@@ -44,7 +86,7 @@ if CommandLine.arguments.contains("--verify-native") {
     trace("Native check · Accessibility approval required")
     exit(2)
   }
-  let screens = Preferences.load().screens
+  let screens = diagnosticConfiguration().preferences.screens
   let access = WindowAccess()
   guard let rooms = Inventory(screens: screens), let snapshot = rooms.snapshot(access) else {
     trace("Native check · window inventory unavailable")
@@ -61,15 +103,16 @@ if CommandLine.arguments.contains("--verify-native") {
 
 if CommandLine.arguments.contains("--preview") {
   let access = WindowAccess()
-  let screens = Preferences.load().screens
+  let configuration = diagnosticConfiguration()
+  let screens = configuration.preferences.screens
   guard let inventory = Inventory(screens: screens), let snapshot = inventory.snapshot(access)
   else {
     print("Window inventory unavailable")
     exit(1)
   }
-  let preferences = Preferences.load()
+  let preferences = configuration.preferences
   var engine = TileEngine(layout: preferences.layout, gap: CGFloat(preferences.gap))
-  engine.rules = (try? Rules.load()) ?? Rules()
+  engine.rules = configuration.rules
   let changes = engine.arrange(snapshot)
   print(
     "Read-only \(engine.layout.rawValue) preview ·", "Accessibility"
@@ -88,7 +131,7 @@ if CommandLine.arguments.contains("--preview") {
 if CommandLine.arguments.contains("--doctor") {
   print("Accessibility:", AXIsProcessTrusted(), "Displays via SkyLight:", displays()?.count ?? 0)
   print("Enabled Mission Control number keys:", (1...9).filter { desktopKey($0) != nil })
-  let prefs = Preferences.load()
+  let prefs = diagnosticConfiguration().preferences
   print("Layout", prefs.layout.rawValue, "· gap", prefs.gap, "· padding", prefs.padding)
   print("Event posting allowed", CGPreflightPostEventAccess())
   print("Desktop indices:", nativeDesktops().map { "\($0.number):\($0.id)\($0.active ? "*" : "")" })
@@ -122,6 +165,9 @@ if CommandLine.arguments.dropFirst().first == "--move-focused" {
 let app = NSApplication.shared
 let controls = Controls()
 if CommandLine.arguments.contains("--check-menu") {
+  let configuration = diagnosticConfiguration()
+  controls.state.preferences = configuration.preferences
+  controls.state.rules = configuration.rules
   let menu = NSMenu()
   let begin = ProcessInfo.processInfo.systemUptime
   controls.menuNeedsUpdate(menu)

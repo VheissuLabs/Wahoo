@@ -1,7 +1,6 @@
 import Cocoa
 import Combine
 
-// Store preferences individually so new options can keep their own defaults.
 // A command-line layout override lasts for this launch only.
 struct Preferences: Equatable {
   static let spacing = 0...40
@@ -16,7 +15,7 @@ struct Preferences: Equatable {
   var showDropOutline = true
   // A missing custom color follows the system accent, including changes
   // made after launch. Save custom colors as opaque, portable sRGB values.
-  private(set) var outlineRGB: Int?
+  var outlineRGB: Int?
   var outlineColor: NSColor {
     get {
       guard let rgb = outlineRGB else { return .controlAccentColor }
@@ -35,19 +34,38 @@ struct Preferences: Equatable {
   mutating func resetOutlineColor() { outlineRGB = nil }
   var refreshDock = true
   var showNumber = false
+  var openAtLogin = false
+  var raycastCommands = false
   var disabledKeys: Set<String> = []
+  var shortcuts: [String: KeyChord] = [:]
 
+  func binding(for key: Hotkey) -> KeyChord { shortcuts[key.id] ?? key.chord }
+
+  func conflict(for key: Hotkey, with chord: KeyChord) -> Hotkey? {
+    Hotkey.all.first { $0.id != key.id && binding(for: $0) == chord }
+  }
+
+  mutating func bind(_ key: Hotkey, to chord: KeyChord) {
+    shortcuts[key.id] = chord == key.chord ? nil : chord
+  }
+
+  func overridingLayout(arguments: [String] = CommandLine.arguments) -> Self {
+    var result = self
+    if arguments.contains("--fib") {
+      result.layout = .fib
+    } else if arguments.contains("--tile") || arguments.contains("--dwindle") {
+      result.layout = .dwindle
+    }
+    return result
+  }
+
+  // Import older builds once, when there is no config.json yet.
   static func load(
     from store: UserDefaults = .standard, arguments: [String] = CommandLine.arguments
   ) -> Self {
     var prefs = Self()
     if let name = store.string(forKey: "layout"), let layout = TileLayout(rawValue: name) {
       prefs.layout = layout
-    }
-    if arguments.contains("--fib") {
-      prefs.layout = .fib
-    } else if arguments.contains("--tile") || arguments.contains("--dwindle") {
-      prefs.layout = .dwindle
     }
     func points(_ key: String) -> Int {
       guard let value = store.object(forKey: key) as? Int, spacing.contains(value) else {
@@ -70,31 +88,9 @@ struct Preferences: Equatable {
     prefs.dragToResize = store.object(forKey: "dragToResize") as? Bool ?? true
     prefs.refreshDock = store.object(forKey: "refreshDock") as? Bool ?? true
     prefs.showNumber = store.bool(forKey: "showNumber")
-    prefs.disabledKeys = Set(store.stringArray(forKey: "disabledKeys") ?? [])
-      .intersection(Hotkey.all.map(\.name))
-    return prefs
-  }
-
-  func save(changesFrom old: Self, to store: UserDefaults = .standard) {
-    if layout != old.layout { store.set(layout.rawValue, forKey: "layout") }
-    if gap != old.gap { store.set(gap, forKey: "gap") }
-    if padding != old.padding { store.set(padding, forKey: "padding") }
-    if showFocusOutline != old.showFocusOutline {
-      store.set(showFocusOutline, forKey: "showFocusOutline")
-    }
-    if hideFocusWhenAlone != old.hideFocusWhenAlone {
-      store.set(hideFocusWhenAlone, forKey: "hideFocusWhenAlone")
-    }
-    if outlineOpacity != old.outlineOpacity { store.set(outlineOpacity, forKey: "outlineOpacity") }
-    if showDropOutline != old.showDropOutline {
-      store.set(showDropOutline, forKey: "showDropOutline")
-    }
-    if outlineRGB != old.outlineRGB { store.set(outlineRGB, forKey: "outlineRGB") }
-    if drag != old.drag { store.set(drag.rawValue, forKey: "drag") }
-    if dragToResize != old.dragToResize { store.set(dragToResize, forKey: "dragToResize") }
-    if refreshDock != old.refreshDock { store.set(refreshDock, forKey: "refreshDock") }
-    if showNumber != old.showNumber { store.set(showNumber, forKey: "showNumber") }
-    if disabledKeys != old.disabledKeys { store.set(disabledKeys.sorted(), forKey: "disabledKeys") }
+    let disabled = Set(store.stringArray(forKey: "disabledKeys") ?? [])
+    prefs.disabledKeys = Set(Hotkey.all.filter { disabled.contains($0.name) }.map(\.id))
+    return prefs.overridingLayout(arguments: arguments)
   }
 
   var screens: [Region] { Region.screens(padding: CGFloat(padding)) }
@@ -109,8 +105,12 @@ final class SettingsModel: ObservableObject {
   }
   @Published var rules = Rules()
   @Published var ruleError: String?
+  @Published var configError: String?
+  @Published var loginError: String?
+  @Published var raycastError: String?
+  var reloadConfig: (() -> Void)?
+  var recordingChanged: ((Bool) -> Void)?
   @Published var rulesReadable = true
-  @Published var savingRule = false
   @Published var paused = false
   @Published var needsAccess = false
   @Published var activeKeys = 0
@@ -122,7 +122,7 @@ final class SettingsModel: ObservableObject {
   var retry: (() -> Void)?
   var requestAccess: (() -> Void)?
 
-  init(_ preferences: Preferences = .load()) { self.preferences = preferences }
+  init(_ preferences: Preferences = Preferences()) { self.preferences = preferences }
 
   func checkDesktopKeys() {
     desktopKeys = Set((1...9).filter { desktopKey($0) != nil })

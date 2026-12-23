@@ -41,6 +41,7 @@ build() {
       -import-objc-header Bridge.h ./*.swift "$stage/$arch.o" -o "$stage/$arch"
   done
   xcrun lipo -create "$stage/arm64" "$stage/x86_64" -output "$stage/Wahoo.app/Contents/MacOS/Wahoo"
+  Tools/raycast.sh "$stage/Wahoo.app"
   codesign --force --timestamp --options runtime --sign "$identity" "$stage/Wahoo.app"
   verify_app "$stage/Wahoo.app"
   if [[ -e "$app" ]]; then mv "$app" "$stage/previous.app"; fi

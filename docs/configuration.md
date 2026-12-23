@@ -1,0 +1,122 @@
+# Take Wahoo with you
+
+Wahoo reads and writes one file, **`~/.config/wahoo/config.json`**. Open **Settings → General → Show File** to find the exact file this copy uses. If the running app has an absolute `XDG_CONFIG_HOME`, Wahoo uses `$XDG_CONFIG_HOME/wahoo/config.json`. A shell setting may only apply to apps started from that shell.
+
+**Try a live edit.** Keep Settings open, change `outlineOpacity` to `65` in your editor and save. The slider in **Layout → Outlines** should move within a moment. Move it again in Wahoo and check the file. Both directions work without restarting.
+
+[All defaults](config.example.json) · [Shortcut editor](shortcuts.md) · [Action IDs](reference.md) · [Raycast](raycast.md)
+
+## Start small
+
+A file can contain just the settings you want to change. Missing fields use the defaults. Merge these examples into your file if you want to keep your existing choices. The next change made in Wahoo writes the complete configuration, sorted by key.
+
+```json
+{
+  "version": 1,
+  "layout": "Fib",
+  "gap": 8,
+  "padding": 12,
+  "outlineColor": "#2563EB",
+  "outlineOpacity": 65,
+  "hideFocusWhenAlone": true
+}
+```
+
+To leave ⌘1 to your browser, keep the screenshot shortcut ⇧⌘5, and move the two corner actions to a different pair of keys, use their stable IDs.
+
+```json
+{
+  "disabledKeys": ["desktop.1", "move.5"],
+  "shortcuts": {
+    "stack.left": "ctrl+option+shift+j",
+    "stack.right": "ctrl+option+shift+k"
+  }
+}
+```
+
+Turning off a Wahoo shortcut frees it for other apps. A disabled action keeps its chosen binding, so it comes back with the same key when enabled again. You can exchange two bindings in one save. Every action needs a unique combination, including disabled actions.
+
+## Put it in dotfiles
+
+The config directory or just the file can be a symbolic link. Wahoo follows the link to save the target and watches for changes, including replacements made by an editor or Git.
+
+If you use [GNU Stow](https://www.gnu.org/software/stow/), the package can look like this.
+
+```text
+~/dotfiles/
+└── wahoo/
+    └── .config/
+        └── wahoo/
+            └── config.json
+```
+
+For an existing regular file and a new, empty package, quit Wahoo first. The following commands keep a copy in the package and move the original aside. Check the proposed link before applying it. Skip this step if the file is already linked.
+
+```sh
+mkdir -p ~/dotfiles/wahoo/.config/wahoo
+cp -ip ~/.config/wahoo/config.json ~/dotfiles/wahoo/.config/wahoo/
+mv -i ~/.config/wahoo/config.json ~/.config/wahoo/config.json.before-stow
+stow --simulate --verbose --dir="$HOME/dotfiles" --target="$HOME" wahoo
+stow --dir="$HOME/dotfiles" --target="$HOME" wahoo
+```
+
+Reopen Wahoo and check the file. On another Mac, stow the package before starting Wahoo. You still need to allow Accessibility and set up Mission Control on each Mac.
+
+**Review exact-title rules before committing.** Titles can include document names, chat names and other personal information. Wahoo writes only the exact titles you choose to save as rules. App rules avoid storing window titles. A shared config can also enable opening Wahoo at login, restarting the Dock on display changes and accepting local commands. Review those preferences when importing a file.
+
+## Window rules
+
+Use **Settings → Window Rules → Add Rule** for an app, or focus a window and open the Wahoo menu to save a rule for its current title. Let Wahoo fill in the app identifier. A title match wins over an app rule, which wins over the built-in defaults.
+
+This example floats TextEdit except for a window titled exactly `Notes.txt`.
+
+```json
+{
+  "rules": [
+    { "app": "TextEdit", "key": "com.apple.TextEdit", "placement": "float" },
+    { "app": "TextEdit", "key": "com.apple.TextEdit", "title": "Notes.txt", "placement": "tile" }
+  ]
+}
+```
+
+`app` is the display name. `key` is the bundle identifier, with `name:App Name` as a fallback for apps without one. `title` is optional and case-sensitive. `placement` accepts `tile` or `float`. Each app can have one app rule and one rule per distinct title. Apps can change their window titles as you work. A fixed-size window cannot be forced to tile.
+
+## All settings
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `version` | `1` | File format version |
+| `layout` | `"Fib"` | `"Fib"` or `"Dwindle"` |
+| `gap` | `8` | Space between tiles, 0–40 points |
+| `padding` | `8` | Space around the desktop, 0–40 points |
+| `drag` | `"Swap tiles"` | `"Swap tiles"`, `"Float window"` or `"Snap back"` |
+| `dragToResize` | `true` | Drag an inside edge to resize neighboring tiles |
+| `showFocusOutline` | `true` | Outline the focused window |
+| `showDropOutline` | `true` | Preview a drop before letting go |
+| `hideFocusWhenAlone` | `false` | Hide the focus outline with one visible window, including floaters in the count |
+| `outlineColor` | `"accent"` | macOS accent or a six-digit sRGB color such as `"#2563EB"` |
+| `outlineOpacity` | `100` | Shared opacity for both outlines, 0–100 percent |
+| `refreshDock` | `true` | Restart the Dock once after an added display settles |
+| `showNumber` | `false` | Show the desktop number in the menu bar for two seconds after a switch |
+| `openAtLogin` | `false` | Request startup at login. macOS may require approval in Login Items |
+| `raycastCommands` | `false` | Allow local action requests while Wahoo runs |
+| `shortcuts` | `{}` | Overrides keyed by [action ID](reference.md) |
+| `disabledKeys` | `[]` | IDs of shortcuts Wahoo should release |
+| `rules` | `[]` | Saved app and exact-title overrides |
+
+Use integers for point sizes and percentages. Window positions, temporary floating decisions, the current pause state, Settings window size, shortcut conflicts and macOS permissions stay local. On first launch with no config file, Wahoo imports its earlier macOS preferences, login status and `~/Library/Application Support/Wahoo/rules.json` if present.
+
+## Check an edit
+
+Validate the installed config or a file you are preparing to commit. Both commands are read-only.
+
+```sh
+/Applications/Wahoo.app/Contents/MacOS/Wahoo --check-config
+/Applications/Wahoo.app/Contents/MacOS/Wahoo --check-config ~/dotfiles/wahoo/.config/wahoo/config.json
+```
+
+Use strict JSON without comments or trailing commas. Wahoo checks the version, field names, types, ranges, rules and duplicate shortcuts. System-wide shortcut conflicts are checked when Wahoo registers the keys.
+
+If a live edit fails, the last working settings remain in effect. At startup, an invalid file keeps window management idle. Read the error under **General → Configuration**, correct the file and save. **Reload** retries immediately. Wahoo also refuses to overwrite an edit it has not loaded. If a linked file disappears, restore its target before reloading.
+
+[Back to Wahoo](../README.md)

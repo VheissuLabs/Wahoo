@@ -63,7 +63,7 @@ struct RuleSettings: View {
         }
       } label: {
         Label("Add Rule", systemImage: "plus")
-      }.fixedSize().disabled(!model.rulesReadable || model.savingRule)
+      }.fixedSize().disabled(!model.rulesReadable)
         .help("Choose a running app or browse for another application")
     }
     ScrollView {
@@ -114,7 +114,7 @@ struct RuleSettings: View {
             rule: rule, builtIn: builtIn, saved: model.rules.entries.contains(rule),
             edit: { rule, remove in model.setRule?(rule, remove) })
         }
-      }.disabled(!model.rulesReadable || model.savingRule)
+      }.disabled(!model.rulesReadable)
     }
   }
 

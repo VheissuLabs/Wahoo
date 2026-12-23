@@ -592,6 +592,22 @@ func checkThreeTileDrops() {
         let target = frames[tall]!
         let origin = CGPoint(x: source.midX, y: source.minY + 16)
         let originalTargets = engine.targets
+        for subject in list {
+          for left in [false, true] {
+            var keyed = engine
+            precondition(keyed.stack(subject, left: left))
+            _ = keyed.arrange(before)
+            let bottom = keyed.targets[subject.id]!
+            precondition(bottom.maxY == macArea.maxY && bottom.minY > macArea.minY)
+            precondition((bottom.minX == macArea.minX) == left)
+            precondition(keyed.targets[mail.id] == area && keyed.targets[slack.id] == nil)
+            let once = keyed.targets
+            precondition(keyed.stack(subject, left: left))
+            _ = keyed.arrange(before)
+            precondition(keyed.targets == once)
+          }
+        }
+        precondition(!engine.stack(slack, left: true) && !engine.stack(mail, left: false))
         for row: CGFloat in [0.15, 0.5, 0.85] {
           let point = CGPoint(x: target.midX, y: target.minY + target.height * row)
           let drag = WindowDrag(start: origin, end: point, behavior: .swap, resize: true)
@@ -609,6 +625,12 @@ func checkThreeTileDrops() {
           _ = applied.arrange(after)
           precondition(applied.targets[moving] == preview.frame)
           precondition(applied.targets[mail.id] == area && applied.targets[slack.id] == nil)
+          if row > 0.5 {
+            var keyed = engine
+            precondition(keyed.stack(list.first { $0.id == moving }!, left: !startLeft))
+            _ = keyed.arrange(before)
+            precondition(keyed.targets == applied.targets)
+          }
           if row == 0.5 {
             precondition(preview.frame == target && applied.targets[tall] == source)
             continue
@@ -628,6 +650,7 @@ func checkThreeTileDrops() {
           // Window 4 fills the unused corner. Closing it must restore this choice.
           let fourth = window(4, "Editor", desktop3, macArea)
           _ = applied.arrange(snapshot(placed + [fourth, slack, mail]))
+          precondition(!applied.stack(fourth, left: true))
           precondition(
             applied.targets[4]!.maxY == macArea.maxY && applied.targets[4]!.minX == opposite.minX)
           precondition(applied.targets[moving] == preview.frame && applied.targets[tall] == other)
@@ -641,6 +664,7 @@ func checkThreeTileDrops() {
           precondition(engine.dropTarget(option, from: before, to: after) == nil)
           var dwindle = TileEngine(layout: .dwindle, gap: gap)
           precondition(dwindle.arrange(before).isEmpty)
+          precondition(!dwindle.stack(list[0], left: true))
           precondition(dwindle.dropTarget(drag, from: before, to: after)?.frame == target)
         }
       }

@@ -1,10 +1,28 @@
 import ServiceManagement
 import SwiftUI
 
+enum LoginItem {
+  static var enabled: Bool {
+    let status = SMAppService.mainApp.status
+    return status == .enabled || status == .requiresApproval
+  }
+
+  static func sync(_ requested: Bool) -> String? {
+    guard enabled != requested else { return nil }
+    do {
+      if requested {
+        try SMAppService.mainApp.register()
+      } else {
+        try SMAppService.mainApp.unregister()
+      }
+      return nil
+    } catch { return error.localizedDescription }
+  }
+}
+
 struct GeneralSettings: View {
   @ObservedObject var model: SettingsModel
   @State private var loginStatus = SMAppService.mainApp.status
-  @State private var loginError: String?
 
   var body: some View {
     PaneHeader("General") {
@@ -19,14 +37,13 @@ struct GeneralSettings: View {
         VStack(alignment: .leading, spacing: 9) {
           SectionLabel("Startup and menu bar")
           PreferenceBox {
-            PreferenceRow("Open Wahoo at login", loginError) {
+            PreferenceRow("Open Wahoo at login", model.loginError) {
               if loginStatus == .requiresApproval {
                 Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
               } else {
                 Toggle(
                   "Open Wahoo at login",
-                  isOn: Binding(
-                    get: { loginStatus == .enabled }, set: setLogin)
+                  isOn: $model.preferences.openAtLogin
                 )
                 .labelsHidden().toggleStyle(.switch)
               }
@@ -50,6 +67,31 @@ struct GeneralSettings: View {
             ) {
               Toggle("Refresh the Dock", isOn: $model.preferences.refreshDock).labelsHidden()
                 .toggleStyle(.switch)
+            }
+          }
+        }
+        VStack(alignment: .leading, spacing: 9) {
+          SectionLabel("Configuration")
+          PreferenceBox {
+            PreferenceRow(
+              "Settings file",
+              (ConfigurationFile.location.path as NSString).abbreviatingWithTildeInPath
+            ) {
+              HStack {
+                Button("Show File") {
+                  NSWorkspace.shared.activateFileViewerSelecting([ConfigurationFile.location])
+                }.help("Reveal config.json in Finder")
+                Button("Reload") {
+                  model.reloadConfig?()
+                  refreshLogin()
+                }.help("Apply edits from config.json")
+              }
+            }
+            if let error = model.configError {
+              Divider()
+              Label(error, systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
             }
           }
         }
@@ -78,6 +120,7 @@ struct GeneralSettings: View {
         }
       }.padding(.horizontal, 28).padding(.bottom, 24)
     }.onAppear { refreshLogin() }
+      .onChange(of: model.preferences.openAtLogin) { refreshLogin() }
       .onReceive(
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
       ) { _ in refreshLogin() }
@@ -86,21 +129,9 @@ struct GeneralSettings: View {
   private func refreshLogin() {
     loginStatus = SMAppService.mainApp.status
     if loginStatus == .requiresApproval {
-      loginError = "Allow Wahoo in System Settings to finish setup."
-    } else if loginStatus == .enabled {
-      loginError = nil
+      model.loginError = "Allow Wahoo in System Settings to finish setup."
+    } else if LoginItem.enabled == model.preferences.openAtLogin {
+      model.loginError = nil
     }
-  }
-
-  private func setLogin(_ enabled: Bool) {
-    loginError = nil
-    do {
-      if enabled {
-        try SMAppService.mainApp.register()
-      } else {
-        try SMAppService.mainApp.unregister()
-      }
-    } catch { loginError = error.localizedDescription }
-    refreshLogin()
   }
 }

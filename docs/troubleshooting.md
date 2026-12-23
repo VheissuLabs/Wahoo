@@ -1,0 +1,68 @@
+# Troubleshooting Wahoo
+
+Open the four-tile menu first. In normal use, the first line shows the app and its current desktop. A warning above it points to a problem Wahoo encountered. **Pause Wahoo** releases the shortcuts and suspends window management until you choose **Resume Wahoo**.
+
+## I opened Wahoo and nothing happened
+
+Wahoo lives in the menu bar. Look for a four-tile icon or open Wahoo again to show Settings. A warning triangle can mean Wahoo needs Accessibility access or a configuration edit needs attention.
+
+1. Keep one copy of Wahoo running. Quit any other tiler that may be arranging the same windows.
+2. In **System Settings → Privacy & Security → Accessibility**, enable the copy of Wahoo you use. If necessary, use **+** to select it in Applications. Wahoo watches for approval.
+3. Under **Wahoo → Settings → General**, look for a problem in **Configuration**. A malformed file at startup leaves tiling idle until you repair it.
+4. Try a regular, resizable window. A dialog, a native fullscreen window or an app set to float will behave differently.
+
+Keep System Integrity Protection enabled. Wahoo runs independently of yabai and Hammerspoon.
+
+## The window stays on the original desktop
+
+Use a resizable window that is easy to identify, then try the following in order.
+
+| Check | What it tells you |
+| --- | --- |
+| Open Mission Control and find the destination | Wahoo uses existing ordinary desktops on the same display. Fullscreen Spaces and nonexistent destinations are unavailable. |
+| Press Control and the destination number directly | If macOS does not switch, enable **Switch to Desktop** under **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Set it to Control and that number. |
+| Open **Settings → Shortcuts** in Wahoo | Look for a disabled key, a conflict or a missing Mission Control assignment. Use **Retry** after freeing a key. |
+| Select your destination from **Move focused window to** in the menu | If this works, the move itself is available. Check the shortcut, including screenshot keys and any hotkeys owned by other apps. |
+| Check **Options → Assign To** on the app’s Dock icon | Wahoo skips pinned apps and windows on multiple Spaces. Set the assignment to **None** if you want to move them freely. |
+| Try one ordinary window of that app | A single-window move uses a temporary native assignment. Multiple windows require a usable title bar and a simulated drag. Covered controls and custom title bars can interfere. |
+
+Wahoo follows successful moves. If you are using Raycast, also check **Settings → Raycast → Enable Raycast commands** and use the folder from the current app. [Setup instructions](raycast.md).
+
+## A tile is the wrong size
+
+- After a move, Wahoo tries to retile the source desktop while it is inactive. A swipe can briefly show an older Mission Control preview. If the gap stays after the swipe, open **General → Show Log** and check the read-only preview below.
+- When a desktop has incomplete Accessibility information, Wahoo waits for a reliable window list before changing its arrangement. Some apps impose minimum sizes that prevent a requested split.
+- After plugging in a display, give macOS time to settle. Wahoo rechecks the display geometry and retiles. Turn off **General → Refresh the Dock when a display connects** if you prefer to avoid a Dock restart.
+- For a three-window corner move, select **Fib** and check that there are exactly three tiled windows on that desktop and display. Floating windows do not count toward this requirement.
+
+## A window keeps floating
+
+Check **Window Rules** for an app or exact-title rule. Finder and several chat apps float by default. To tile one window, choose **Tile this window** in the menu or Option-drag its title bar to a side edge. Change the app’s rule to **Tile** to make it stick for future windows. Fixed-size windows always float.
+
+## I can't see an outline
+
+In **Layout → Outlines**, verify that the relevant switch is on and opacity is above zero. **Hide when alone** applies only to focus. Visible floating windows count. During a drag the drop outline takes priority and only appears over a valid slot.
+
+## Inspect the running setup
+
+For a standard install, use the following read-only commands in Terminal.
+
+```sh
+app=/Applications/Wahoo.app
+bin="$app/Contents/MacOS/Wahoo"
+"$bin" --check-config
+"$bin" --doctor
+"$bin" --preview
+"$bin" --check-menu
+open -g -n -W "$app" --args --verify-native
+```
+
+- `--check-config` validates the JSON, names, ranges and bindings.
+- `--doctor` prints the layout, displays, Space IDs, enabled desktop keys and permissions seen by the calling process.
+- `--preview` compares actual frames with a fresh layout calculation. It does not move windows. A temporary float or split held in memory can differ from this fresh calculation.
+- `--check-menu` builds the menu and prints its entries without invoking an action.
+- `--verify-native` checks Wahoo’s own Accessibility and event-posting permissions when launched by macOS. This matters because shell diagnostics can inherit the terminal’s permissions. See the last entry in `~/Library/Logs/Wahoo.log`.
+
+Wahoo depends on private macOS interfaces for native Space membership and window identifiers. A macOS update can change their behavior. [Report an issue](https://github.com/VheissuLabs/Wahoo/issues/new) with the Wahoo version, macOS version, display setup, number of app windows, and the steps to reproduce it. Review logs, rules and menu output for private app names, paths and window titles before sharing.
+
+[Back to Wahoo](../README.md)

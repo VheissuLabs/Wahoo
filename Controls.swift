@@ -7,6 +7,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var menuGeneration = 0
   private var menuLookup: DispatchWorkItem?
   private(set) var loadingMenu = false
+  private let config = ConfigurationFile()
+  private var configWatcher: ConfigurationWatcher?
+  private var installingConfig = false
   let state = SettingsModel()
   private var preferences: Preferences { state.preferences }
   private var rules: Rules { state.rules }
@@ -21,6 +24,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var busy = false
   private var status = "Wahoo"
   private var statusError = false
+  private var pendingError: String?
   private var captured: TileWindow?
   private var moveID: ID?
   private var timer: Timer?
@@ -43,6 +47,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var settleScreens: DispatchWorkItem?
   private var permissionTimer: Timer?
   private var listening = false
+  private var recordingShortcut = false
+  private var actionPort: ActionPort?
   private var recovering = false
   private var bannerID = 0
   private var observers = [NSObjectProtocol]()
@@ -52,19 +58,25 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.delegate = self
     item.menu = menu
     item.button?.setAccessibilityLabel("Wahoo")
-    status = "Wahoo · \(preferences.layout.rawValue)"
+    loadConfiguration(initial: true)
+    configWatcher = ConfigurationWatcher(url: config.url) { [weak self] in
+      guard let self, self.config.changedOnDisk || self.state.configError != nil else { return }
+      self.loadConfiguration()
+    }
+    if state.rulesReadable { status = "Wahoo · \(preferences.layout.rawValue)" }
     refreshIcon()
-    state.preferencesChanged = { [weak self] old, next in self?.apply(old, next) }
+    state.preferencesChanged = { [weak self] old, next in self?.preferencesEdited(old, next) }
+    state.reloadConfig = { [weak self] in self?.loadConfiguration() }
+    state.recordingChanged = { [weak self] recording in
+      guard let self, recording != self.recordingShortcut else { return }
+      self.recordingShortcut = recording
+      if recording { self.keyboard.close() } else { self.registerKeys() }
+    }
     state.setRule = { [weak self] target, remove in self?.saveRule(target, remove: remove) }
     state.togglePause = { [weak self] in self?.togglePause() }
     state.retry = { [weak self] in self?.registerKeys() }
     state.requestAccess = { [weak self] in self?.requestAccess() }
     SettingsWindow.installMainMenu(target: self, action: #selector(showSettings(_:)))
-    do { state.rules = try Rules.load() } catch {
-      state.rulesReadable = false
-      state.ruleError = "Wahoo couldn’t read rules.json. Tiling is on hold to protect your rules."
-      report("Could not read saved rules", error: true)
-    }
     keyboard.desktop = { [weak self] n, move in self?.desktop(n, move: move) }
     keyboard.handle = { [weak self] action in self?.perform(action) }
     topology.start(screenIDs())
@@ -75,6 +87,65 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       state.needsAccess = true
       report("Allow Wahoo Accessibility")
       DispatchQueue.main.async { self.requestAccess() }
+    }
+  }
+
+  private func loadConfiguration(initial: Bool = false) {
+    do {
+      let next = try config.load(create: initial) {
+        guard initial else {
+          throw Configuration.Problem("Settings file missing. Restore it and reload.")
+        }
+        return try Configuration.legacy(login: LoginItem.enabled)
+      }
+      let previous = preferences
+      let oldRules = rules
+      state.rulesReadable = true
+      state.ruleError = nil
+      state.configError = nil
+      installingConfig = true
+      state.preferences = next.preferences.overridingLayout()
+      state.rules = next.rules
+      installingConfig = false
+      state.loginError = LoginItem.sync(preferences.openAtLogin)
+      configureActions()
+      guard !initial else { return }
+      if let service = tiler {
+        if next.rules != oldRules {
+          queue.async { service.setRules(next.rules) }
+        }
+        apply(previous, preferences)
+        schedule()
+      } else if AXIsProcessTrusted() {
+        startControls()
+      }
+      report("Settings reloaded")
+    } catch {
+      if initial { state.rulesReadable = false }
+      configFailure(error)
+    }
+  }
+
+  private func configFailure(_ error: Error) {
+    state.configError = error.localizedDescription
+    state.ruleError = "Check the settings file in General. " + error.localizedDescription
+    report("Check config.json in Settings → General", error: true)
+  }
+
+  private func preferencesEdited(_ old: Preferences, _ next: Preferences) {
+    guard !installingConfig else { return }
+    do {
+      try config.savePreferences(changing: old, to: next)
+      state.configError = nil
+      state.ruleError = nil
+      if old.openAtLogin != next.openAtLogin { state.loginError = LoginItem.sync(next.openAtLogin) }
+      apply(old, next)
+    } catch {
+      // Keep the last working layout, hotkeys and login state on a failed write.
+      installingConfig = true
+      state.preferences = old
+      installingConfig = false
+      configFailure(error)
     }
   }
 
@@ -104,7 +175,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func registerKeys() {
-    guard !paused, !needsAccess, rulesReadable else { return }
+    guard !paused, !needsAccess, rulesReadable, !recordingShortcut else { return }
     if !listening {
       let error = listenKeys { index in (NSApp.delegate as? Controls)?.keyPressed(Int(index)) }
       guard error == 0 else {
@@ -113,7 +184,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
       listening = true
     }
-    state.conflicts = keyboard.register(disabled: preferences.disabledKeys)
+    state.conflicts = keyboard.register(
+      disabled: preferences.disabledKeys, shortcuts: preferences.shortcuts)
     state.activeKeys = keyboard.count
     trace(
       "\(status) · \(keyboard.count)/\(Hotkey.all.count) native shortcuts · \(keyboard.moveCount)/9 move shortcuts"
@@ -121,8 +193,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func apply(_ old: Preferences, _ next: Preferences) {
-    next.save(changesFrom: old)
-    if old.disabledKeys != next.disabledKeys { registerKeys() }
+    if old.raycastCommands != next.raycastCommands { configureActions() }
+    if old.disabledKeys != next.disabledKeys || old.shortcuts != next.shortcuts { registerKeys() }
     if old.showNumber != next.showNumber { refreshIcon() }
     if old.outlineOpacity != next.outlineOpacity { outline.setOpacity(next.outlineOpacity) }
     if old.drag != next.drag || old.outlineRGB != next.outlineRGB
@@ -276,7 +348,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let symbol =
       paused
       ? "pause.circle"
-      : statusError || needsAccess ? "exclamationmark.triangle" : "square.grid.2x2.fill"
+      : statusError || needsAccess || state.configError != nil
+        ? "exclamationmark.triangle" : "square.grid.2x2.fill"
     let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: "Wahoo")?
       .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
     icon?.isTemplate = true
@@ -289,6 +362,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func report(_ message: String, error: Bool = false, number: Int? = nil) {
     status = message
     statusError = error
+    pendingError = error ? message : nil
     trace(message)
     bannerID += 1
     let token = bannerID
@@ -302,8 +376,80 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func desktop(_ number: Int, move: Bool, expected: ID? = nil) {
+  private func configureActions() {
+    state.raycastError = nil
+    guard preferences.raycastCommands else {
+      actionPort = nil
+      return
+    }
+    guard actionPort == nil else { return }
+    actionPort = ActionPort { [weak self] action, reply in
+      guard let self else { return reply("Wahoo has closed.") }
+      self.run(action, reply: reply)
+    }
+    if actionPort == nil {
+      state.raycastError = "Unable to start commands. Check for another running copy of Wahoo."
+    }
+  }
+
+  private func run(
+    _ action: RaycastAction, attempts: Int = 12,
+    reply: @escaping ActionPort.Completion
+  ) {
+    guard preferences.raycastCommands, actionPort != nil else {
+      return reply("Raycast commands are off.")
+    }
+    if action.operation == .settings {
+      showSettings(nil)
+      return reply(nil)
+    }
+    guard !paused else { return reply("Resume Wahoo first.") }
+    guard !needsAccess, tiler != nil else {
+      return reply("Check Wahoo’s Accessibility permission.")
+    }
+    guard !busy, !recovering, !topology.settling, !recordingShortcut,
+      NSEvent.pressedMouseButtons == 0
+    else { return reply("Wahoo is busy. Try again.") }
+    switch action.operation {
+    case .settings: return
+    case .layout(let layout):
+      state.preferences.layout = layout
+      reply(state.configError)
+    case .window(let command):
+      // Silent Script Commands may arrive before Raycast restores focus.
+      // Never guess the target from an unrelated background window.
+      let app = NSWorkspace.shared.frontmostApplication
+      if app == nil || app?.bundleIdentifier == "com.raycast.macos" {
+        guard attempts > 0 else { return reply("Focus a window and try again.") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+          self.run(action, attempts: attempts - 1, reply: reply)
+        }
+        return
+      }
+      if case .desktop(let number, false) = command {
+        return desktop(number, move: false, completion: reply)
+      }
+      guard let app, app.activationPolicy == .regular, app.isActive,
+        let current = desktopWindows(app.processIdentifier)?.first(where: { $0.onscreen }),
+        app.isActive
+      else { return reply("No focused window.") }
+      switch command {
+      case .desktop(let number, _):
+        desktop(number, move: true, expected: current.id, completion: reply)
+      case .layout(let action):
+        perform(
+          action, expected: WindowRef(id: current.id, pid: app.processIdentifier), completion: reply
+        )
+      }
+    }
+  }
+
+  private func desktop(
+    _ number: Int, move: Bool, expected: ID? = nil,
+    completion: ActionPort.Completion? = nil
+  ) {
     guard !paused, !busy, !recovering, !needsAccess, !topology.settling, let service = tiler else {
+      completion?("Wahoo is busy. Try again.")
       return
     }
     cancelDrag()
@@ -322,7 +468,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self.busy = false
         let ok = result == "Desktop \(number)"
         self.report(result, error: !ok, number: ok ? number : nil)
-        if !ok { NSSound.beep() }
+        if !ok && completion == nil { NSSound.beep() }
+        completion?(ok ? nil : result)
         self.schedule()
       }
     }
@@ -460,20 +607,28 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func perform(_ action: LayoutAction, expected: WindowRef? = nil) {
-    guard !paused, !busy, !needsAccess, !topology.settling, !recovering else { return }
-    guard let service = tiler else { return }
+  private func perform(
+    _ action: LayoutAction, expected: WindowRef? = nil,
+    completion: ActionPort.Completion? = nil
+  ) {
+    guard !paused, !busy, !needsAccess, !topology.settling, !recovering, let service = tiler else {
+      completion?("Wahoo is busy. Try again.")
+      return
+    }
     let screens = preferences.screens
     queue.async {
       let result = service.scan(screens, force: true, action: action, expected: expected)
       DispatchQueue.main.async {
         if let result { self.report(result, error: true) }
+        completion?(result)
         self.refreshFocus()
       }
     }
   }
 
   func applicationWillTerminate(_ notification: Notification) {
+    actionPort = nil
+    configWatcher?.stop()
     settleScreens?.cancel()
     permissionTimer?.invalidate()
     stopWatching()
@@ -527,33 +682,28 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func saveRule(_ target: PlacementRule, remove: Bool) {
-    guard rulesReadable, !state.savingRule else { return }
+    guard rulesReadable else { return }
     var edited = rules
     let name = WindowName(app: target.app, bundle: target.key, title: target.title ?? "")
     edited.set(remove ? nil : target.placement, for: name, byTitle: target.title != nil)
     guard edited != rules else { return }
-    let next = edited
-    state.savingRule = true
-    state.ruleError = nil
-    queue.async {
-      do { try next.save() } catch {
-        DispatchQueue.main.async {
-          self.state.savingRule = false
-          self.state.ruleError = error.localizedDescription
-          self.report("Could not save rules", error: true)
-        }
-        return
-      }
-      DispatchQueue.main.async {
-        self.state.rules = next
-        self.state.savingRule = false
-        if let service = self.tiler {
-          self.queue.async { service.setRules(next, affected: target) }
-        }
-        self.report(remove ? "Rule removed" : "Rule saved")
-        self.schedule()
-      }
+    var next = config.saved
+    next.rules = edited
+    do {
+      try config.save(next)
+    } catch {
+      configFailure(error)
+      return
     }
+    state.configError = nil
+    state.ruleError = nil
+    state.rules = edited
+    if let service = tiler {
+      let updated = edited
+      queue.async { service.setRules(updated) }
+    }
+    report(remove ? "Rule removed" : "Rule saved")
+    schedule()
   }
 
   @objc private func allowAccess(_ sender: NSMenuItem) {
@@ -638,6 +788,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menuLookup?.cancel()
     menuLookup = nil
     loadingMenu = false
+    if let pendingError, menu.items.first?.title == pendingError { self.pendingError = nil }
     // AppKit may deliver the selected action after the menu closes.
   }
 
@@ -652,7 +803,19 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     list.autoenablesItems = false
     let front = NSWorkspace.shared.frontmostApplication
     let ready = !paused && !busy && !needsAccess && rulesReadable
-    add(paused ? "Paused" : busy ? "Working…" : status, in: list)
+    // The window row below already names the current desktop. Show a
+    // separate header only for an action in progress or a problem.
+    if paused {
+      add("Paused", in: list)
+    } else if busy {
+      add("Working…", in: list)
+    } else if needsAccess {
+      add("Allow Wahoo Accessibility", in: list)
+    } else if state.configError != nil {
+      add("Check config.json in Settings → General", in: list)
+    } else if let pendingError {
+      add(pendingError, in: list)
+    }
     if !unavailable.isEmpty {
       let description =
         unavailable.count > 5
@@ -660,7 +823,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         : "Unavailable  " + unavailable.joined(separator: "  ")
       add(description, in: list).toolTip = unavailable.joined(separator: "  ")
     }
-    list.addItem(.separator())
+    if !list.items.isEmpty { list.addItem(.separator()) }
     let name = front?.localizedName ?? "App"
     let rows = WindowRows(
       context: add(front?.localizedName ?? "No visible window", in: list),
@@ -740,7 +903,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
       self.updateRows(generation) {
         self.captured = w
-        if self.rulesReadable && !self.state.savingRule {
+        if self.rulesReadable {
           rows.app.submenu = self.choices(for: w, byTitle: false)
           rows.app.isEnabled = true
           rows.title.submenu = self.choices(for: w, byTitle: true)

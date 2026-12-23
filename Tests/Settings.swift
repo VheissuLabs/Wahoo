@@ -5,12 +5,18 @@ func trace(_ message: String) { print(message) }
 
 @main enum SettingsChecks {
   @MainActor static func main() throws {
+    if CommandLine.arguments.contains("--write-reference") {
+      try checkReference(write: true)
+      return
+    }
+    try checkReference()
     let interactive = CommandLine.arguments.contains("--interact")
     if interactive && !AXIsProcessTrusted() {
       print("Interactive Settings tests need the test host’s Accessibility permission.")
       exit(2)
     }
-    checkPreferences()
+    try checkConfiguration()
+    checkShortcutGroups()
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
@@ -18,6 +24,7 @@ func trace(_ message: String) { print(message) }
       interactive ? nil : CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath: $0) }
     try checkOutline(output)
     checkFocus()
+    if interactive { try checkRecorder() }
     let model = SettingsModel(Preferences())
     if interactive { model.preferences.outlineColor = .systemTeal }
     model.setRule = { [weak model] rule, remove in
@@ -50,16 +57,7 @@ func trace(_ message: String) { print(message) }
           try pixels.representation(using: .png, properties: [:])!.write(to: path)
         }
         if interactive {
-          let probe = Process()
-          probe.executableURL = Bundle.main.executableURL!.deletingLastPathComponent()
-            .appendingPathComponent("settings-probe")
-          probe.arguments = [String(getpid()), page.rawValue]
-          try probe.run()
-          while probe.isRunning { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
-          if probe.terminationStatus != 0 {
-            print("Probe failed on \(page.rawValue) with \(probe.terminationStatus)")
-            exit(1)
-          }
+          try runProbe(page.rawValue)
           precondition(!window.isKeyWindow)
           switch page {
           case .layout:
@@ -75,7 +73,11 @@ func trace(_ message: String) { print(message) }
             )
           case .keys:
             precondition(
-              model.preferences.disabledKeys == Set(ShortcutGroup.desktop.keys.map(\.name)))
+              model.preferences.disabledKeys == Set(ShortcutGroup.desktop.keys.map(\.id)))
+          case .raycast:
+            precondition(model.preferences.raycastCommands)
+            precondition(
+              model.preferences.disabledKeys == Set(ShortcutGroup.desktop.keys.map(\.id)))
           case .general:
             precondition(model.preferences.showNumber && model.preferences.layout == .fib)
           }
@@ -87,63 +89,72 @@ func trace(_ message: String) { print(message) }
     print("Settings window checks passed without taking focus")
   }
 
-  @MainActor static func checkPreferences() {
-    let suite = "local.wahoo.tests." + UUID().uuidString
-    let store = UserDefaults(suiteName: suite)!
-    defer { store.removePersistentDomain(forName: suite) }
-    let initial = Preferences.load(from: store, arguments: [])
-    precondition(initial == Preferences() && initial.layout == .fib && initial.drag == .swap)
-    let prefs = SettingsModel(initial)
-    prefs.preferencesChanged = { old, next in next.save(changesFrom: old, to: store) }
-    precondition(initial.showFocusOutline && initial.showDropOutline && initial.outlineRGB == nil)
-    precondition(!initial.hideFocusWhenAlone && initial.outlineOpacity == 100)
-    prefs.preferences.hideFocusWhenAlone = true
-    for value in [0, 35, 100, 67] {
-      prefs.preferences.outlineOpacity = value
-      precondition(Preferences.load(from: store, arguments: []) == prefs.preferences)
+  @MainActor static func runProbe(_ page: String) throws {
+    let probe = Process()
+    probe.executableURL = Bundle.main.executableURL!.deletingLastPathComponent()
+      .appendingPathComponent("settings-probe")
+    probe.arguments = [String(getpid()), page]
+    try probe.run()
+    while probe.isRunning { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+    if probe.terminationStatus != 0 {
+      print("Probe failed on \(page) with \(probe.terminationStatus)")
+      exit(1)
     }
-    prefs.preferences.outlineColor = NSColor(srgbRed: 0.2, green: 0.4, blue: 0.8, alpha: 0.7)
-    precondition(
-      prefs.preferences.outlineRGB == 0x3366CC && prefs.preferences.outlineColor.alphaComponent == 1
-    )
-    prefs.preferences.showFocusOutline = false
-    let dropOnly = Preferences.load(from: store, arguments: [])
-    precondition(
-      !dropOnly.showFocusOutline && dropOnly.showDropOutline && dropOnly.outlineRGB == 0x3366CC)
-    prefs.preferences.showFocusOutline = true
-    prefs.preferences.showDropOutline = false
-    precondition(Preferences.load(from: store, arguments: []) == prefs.preferences)
-    prefs.preferences.resetOutlineColor()
-    precondition(store.object(forKey: "outlineRGB") == nil)
-    prefs.preferences.outlineColor = .black
-    precondition(Preferences.load(from: store, arguments: []).outlineRGB == 0)
-    prefs.preferences.layout = .dwindle
-    prefs.preferences.gap = 0
-    prefs.preferences.padding = 23
-    prefs.preferences.dragToResize = false
-    prefs.preferences.drag = .float
-    prefs.preferences.refreshDock = false
-    prefs.preferences.showNumber = true
-    prefs.preferences.disabledKeys = ["⌘⇧5", "⌥J"]
-    precondition(Preferences.load(from: store, arguments: []) == prefs.preferences)
-    var overridden = Preferences.load(from: store, arguments: ["--fib"])
-    precondition(overridden.layout == .fib)
-    let old = overridden
-    overridden.padding = 6
-    overridden.save(changesFrom: old, to: store)
-    precondition(Preferences.load(from: store, arguments: []).layout == .dwindle)
-    store.set(-1, forKey: "outlineRGB")
-    precondition(Preferences.load(from: store, arguments: []).outlineRGB == nil)
-    store.set(-20, forKey: "padding")
-    store.set(101, forKey: "outlineOpacity")
-    precondition(Preferences.load(from: store, arguments: []).outlineOpacity == 100)
-    store.set(120, forKey: "gap")
-    store.set(["not-a-key", "⌘⇧5"], forKey: "disabledKeys")
-    let safe = Preferences.load(from: store, arguments: [])
-    precondition(safe.padding == 8 && safe.gap == 8 && safe.disabledKeys == ["⌘⇧5"])
+  }
+
+  // Render the recorder alone so it never opens a modal sheet over the
+  // user's desktop. Deliver events only inside this test process.
+  @MainActor static func checkRecorder() throws {
+    let key = Hotkey.all.first { $0.id == "stack.left" }!
+    let model = SettingsModel()
+    let replacement = KeyChord("ctrl+option+shift+u")!
+    var transitions = [Bool]()
+    model.recordingChanged = { transitions.append($0) }
+    for step in ["Record", "Cancel", "Restore"] {
+      transitions.removeAll()
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 448, height: 254),
+        styleMask: [.titled], backing: .buffered, defer: false)
+      window.isReleasedWhenClosed = false
+      window.alphaValue = 0
+      window.title = "Wahoo Settings Fixture"
+      var dismissed = false
+      let view = NSHostingView(
+        rootView: AnyView(
+          ShortcutRecorder(
+            model: model, key: key,
+            available: { _ in true }, dismiss: { dismissed = true })))
+      window.contentView = view
+      window.orderBack(nil)
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.16))
+      precondition(!window.isKeyWindow && transitions == [true])
+      if step != "Restore" {
+        let event = NSEvent.keyEvent(
+          with: .keyDown, location: .zero,
+          modifierFlags: [.control, .option, .shift], timestamp: 0,
+          windowNumber: window.windowNumber, context: nil, characters: "U",
+          charactersIgnoringModifiers: "U", isARepeat: false,
+          keyCode: step == "Record" ? 32 : 34)!
+        NSApp.sendEvent(event)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+      }
+      try runProbe(step)
+      precondition(dismissed && !window.isKeyWindow, "Recorder failed to dismiss after \(step)")
+      view.rootView = AnyView(EmptyView())
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.08))
+      window.close()
+      precondition(transitions == [true, false])
+      precondition(
+        model.preferences.binding(for: key) == (step == "Restore" ? key.chord : replacement))
+    }
+    precondition(model.preferences.shortcuts.isEmpty)
+    print("Recorder Save, Cancel, Restore Default and registration lifecycle passed")
+  }
+
+  @MainActor static func checkShortcutGroups() {
     let names = ShortcutGroup.allCases.flatMap(\.keys).map(\.name)
-    precondition(names.count == 31 && Set(names) == Set(Hotkey.all.map(\.name)))
-    print("Preferences persistence, CLI overrides, shortcut groups and invalid values passed")
+    precondition(names.count == 33 && Set(names) == Set(Hotkey.all.map(\.name)))
+    print("All shortcuts are represented in Settings")
   }
 
   @MainActor static func checkOutline(_ output: URL?) throws {

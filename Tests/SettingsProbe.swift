@@ -57,7 +57,22 @@ case "Layout":
   press("AXCheckBox", "Show focused window outline")
   press("AXCheckBox", "Show drop target outline")
 case "Window Rules": press("AXRadioButton", "Tile")
-case "Shortcuts": press("AXCheckBox", "Switch desktops")
+case "Shortcuts":
+  press("AXCheckBox", "Switch desktops")
+  press("AXButton", "expand.Stack in a lower corner")
+  let actions = nodes(window).compactMap { read($0, "AXDescription") as? String }
+  for side in ["left", "right"] {
+    guard actions.contains("Change Stack in a lower corner Bottom " + side) else {
+      print("Missing shortcut recorder button for bottom \(side)")
+      exit(6)
+    }
+  }
+case "Record": press("AXButton", "Save")
+case "Cancel": press("AXButton", "Cancel")
+case "Restore":
+  press("AXButton", "Restore Default")
+  press("AXButton", "Save")
+case "Raycast": press("AXCheckBox", "Enable Raycast commands")
 case "General":
   press("AXCheckBox", "Show desktop number")
   press("AXButton", "page.Layout")

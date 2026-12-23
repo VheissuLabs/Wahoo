@@ -1,0 +1,62 @@
+# Use Wahoo from Raycast
+
+Search for **Move Window to Desktop 4** in Raycast, or give it a Raycast hotkey. The focused window moves to your existing Desktop 4, Wahoo follows it and the tiles you left behind close the gap.
+
+Wahoo includes **32 [Raycast Script Commands](https://github.com/raycast/script-commands#install-script-commands-from-this-repository)** inside the app. You can use them with keyboard shortcuts turned off in Wahoo. Raycast is optional.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="raycast-dark.png">
+  <img src="raycast-light.png" alt="The Raycast pane with the enable switch, Copy Folder Path button and setup instructions" width="824">
+</picture>
+
+## One-time setup
+
+1. Move Wahoo to its permanent location, normally **Applications**. Open it, allow Accessibility, and [set up your desktops](../README.md#install).
+2. In **Wahoo → Settings → Raycast**, turn on **Enable Raycast commands**. Click **Copy Folder Path**.
+3. In **Raycast Settings → Extensions**, click **+ → Add Script Directory**. Press **⇧⌘G**, paste the path and press Return. Select the folder. For a standard install it is `/Applications/Wahoo.app/Contents/Resources/Raycast`.
+4. Focus an ordinary window and open Raycast. To try it without leaving your current desktop, run **Toggle Floating Window** twice. Or choose **Open Wahoo Settings**.
+
+Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside the app. The scripts locate Wahoo relative to their own path, and editing files inside a signed app can invalidate its signature. If you move the app, add the new path in Raycast.
+
+## Commands to try
+
+| Search in Raycast | What it does |
+| --- | --- |
+| **Move Window to Desktop 1** through **9** | Take the focused window to an existing desktop on this display and follow it |
+| **Switch to Desktop 1** through **9** | Change desktops while leaving windows where they are |
+| **Focus Window Left**, **Down**, **Up** or **Right** | Focus a nearby window |
+| **Swap Tile Left**, **Down**, **Up** or **Right** | Exchange positions with a neighboring tile |
+| **Stack Window at Bottom Left** or **Right** | Put the focused tile below another in [three-window Fib](shortcuts.md#make-the-left-column-a-stack) |
+| **Toggle Floating Window** | Float or retile the focused window for this session |
+| **Use Fib Layout** or **Use Dwindle Layout** | Change the saved layout |
+| **Open Wahoo Settings** | Open the Settings window |
+
+Wahoo’s letter and arrow keys both invoke directional focus. Each direction needs only one command in Raycast. See the [full list of command names and IDs](reference.md).
+
+## Choose who owns each key
+
+For Raycast to handle ⇧⌘5, open **Wahoo → Settings → Shortcuts → Move window and follow** and turn off just **Desktop 5**. In Raycast, assign the freed hotkey to **Move Window to Desktop 5**. You can also turn off an entire shortcut group. Keep Wahoo running and leave Control–5 assigned to Mission Control.
+
+In a dotfile, the equivalent is
+
+```json
+{
+  "raycastCommands": true,
+  "disabledKeys": ["move.5"]
+}
+```
+
+## What runs locally
+
+The switch is off by default. Turning it on lets local processes in your login session request Wahoo’s predefined actions. The running app performs the window operations with its existing permissions. A command names an action, without a window title or a custom script to execute. Turn the switch off to stop accepting commands. Remove the directory from Raycast if you also want the entries to disappear from search.
+
+You can use the same actions from Terminal. The first command prints the list. The second example moves the **currently focused window**, which may be Terminal itself.
+
+```sh
+/Applications/Wahoo.app/Contents/MacOS/Wahoo --list-actions
+/Applications/Wahoo.app/Contents/MacOS/Wahoo --action move.4
+```
+
+If a move fails, check that Wahoo is running, commands are enabled and Wahoo is unpaused. Confirm the destination exists, the corresponding Control–number shortcut works, and the window belongs to a single ordinary Space. [Troubleshoot desktop moves](troubleshooting.md#the-window-stays-on-the-original-desktop).
+
+[Back to Wahoo](../README.md)

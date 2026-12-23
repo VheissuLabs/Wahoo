@@ -6,12 +6,14 @@ enum ShortcutGroup: String, CaseIterable {
   case focus = "Focus a window"
   case arrows = "Focus with arrow keys"
   case swap = "Swap tiles"
+  case stack = "Stack in a lower corner"
   case toggle = "Toggle floating"
 
   init(_ hotkey: Hotkey) {
     switch hotkey.command {
     case .desktop(_, let move): self = move ? .move : .desktop
     case .layout(.toggle): self = .toggle
+    case .layout(.stack): self = .stack
     case .layout(.swap): self = .swap
     case .layout(.focus): self = (123...126).contains(hotkey.code) ? .arrows : .focus
     }
@@ -26,6 +28,7 @@ enum ShortcutGroup: String, CaseIterable {
     case .arrows: ["⌥", "←", "↓", "↑", "→"]
     case .swap: ["⇧", "⌥", "H", "J", "K", "L"]
     case .toggle: ["⇧", "⌥", "Space"]
+    case .stack: ["⌃", "⌥", "⇧", "H", "L"]
     }
   }
 }
@@ -35,6 +38,7 @@ extension Hotkey {
     switch command {
     case .desktop(let number, _): "Desktop \(number)"
     case .layout(.toggle): "Toggle floating"
+    case .layout(.stack(let left)): left ? "Bottom left" : "Bottom right"
     case .layout(.focus(let direction)), .layout(.swap(let direction)):
       ["Left", "Down", "Up", "Right"][direction.rawValue]
     }
@@ -44,6 +48,7 @@ extension Hotkey {
 struct ShortcutSettings: View {
   @ObservedObject var model: SettingsModel
   @State private var expanded: Set<ShortcutGroup> = []
+  @State private var editing: Hotkey?
   private var disabled: Set<String> { model.preferences.disabledKeys }
   private var missing: [Int] {
     (1...9).filter { !model.desktopKeys.contains($0) }
@@ -52,6 +57,10 @@ struct ShortcutSettings: View {
     PaneHeader("Shortcuts") {
       Text(model.paused ? "Paused" : "\(model.activeKeys) of \(Hotkey.all.count) active")
         .foregroundStyle(.secondary).monospacedDigit()
+      if !model.preferences.shortcuts.isEmpty {
+        Button("Reset Keys") { model.preferences.shortcuts = [:] }
+          .help("Restore all default key combinations without enabling disabled shortcuts")
+      }
       if !disabled.isEmpty {
         Button("Enable All") { model.preferences.disabledKeys = [] }
       }
@@ -66,7 +75,7 @@ struct ShortcutSettings: View {
           }
         }
         Text(
-          "Expand a row to turn individual shortcuts on or off. Disabled shortcuts are available to other apps."
+          "Expand a row and click a shortcut to change it. Turn off a shortcut to release it to other apps."
         )
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         PreferenceBox {
@@ -93,11 +102,16 @@ struct ShortcutSettings: View {
         }
       }.padding(.horizontal, 28).padding(.bottom, 24)
     }
+    .sheet(item: $editing) { key in
+      ShortcutRecorder(model: model, key: key) { editing = nil }
+    }
   }
 
   @ViewBuilder private func row(_ group: ShortcutGroup) -> some View {
     let keys = group.keys
-    let enabled = keys.filter { !disabled.contains($0.name) }.count
+    let enabled = keys.filter { !disabled.contains($0.id) }.count
+    let customized = keys.contains { model.preferences.shortcuts[$0.id] != nil }
+    let legend = customized ? keys.map { model.preferences.binding(for: $0).label } : group.legend
     let open = expanded.contains(group)
     HStack(spacing: 10) {
       Button {
@@ -106,14 +120,14 @@ struct ShortcutSettings: View {
         HStack(spacing: 9) {
           Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
             .rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(.secondary)
-            .frame(width: 10).opacity(keys.count > 1 ? 1 : 0)
+            .frame(width: 10)
           Text(group.rawValue)
           if enabled > 0 && enabled < keys.count {
             Text("\(enabled)/\(keys.count)").font(.caption).foregroundStyle(.secondary)
           }
           Spacer(minLength: 2)
           HStack(spacing: 3) {
-            ForEach(group.legend, id: \.self) { key in
+            ForEach(legend.count > 4 && customized ? ["Custom"] : legend, id: \.self) { key in
               Text(key).font(.system(size: 12, weight: .medium, design: .rounded))
                 .padding(.horizontal, 4).frame(minWidth: 22, minHeight: 22)
                 .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
@@ -121,19 +135,33 @@ struct ShortcutSettings: View {
             }
           }.opacity(enabled == 0 ? 0.5 : 1)
         }.contentShape(Rectangle())
-      }.buttonStyle(.plain).allowsHitTesting(keys.count > 1).accessibilityHidden(keys.count == 1)
-        .accessibilityLabel(group.rawValue + " " + group.legend.joined(separator: " "))
+      }.buttonStyle(.plain)
+        .accessibilityLabel(group.rawValue + " " + legend.joined(separator: " "))
+        .accessibilityIdentifier("expand." + group.rawValue)
       toggle(keys, title: group.rawValue)
     }.frame(height: 50)
-    if open && keys.count > 1 {
+    if open {
+      if group == .stack {
+        Text("With three Fib tiles, put the focused tile below another window on the chosen side.")
+          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 19).padding(.bottom, 6)
+      }
       ForEach(keys, id: \.name) { key in
+        let combination = model.preferences.shortcuts[key.id]?.label ?? key.name
         HStack(spacing: 14) {
           Text(key.actionLabel).foregroundStyle(.secondary)
           Spacer()
-          if model.conflicts.contains(key.name) {
+          if model.conflicts.contains(combination) {
             Label("In use", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
           }
-          Text(key.name).monospacedDigit()
+          Button {
+            editing = key
+          } label: {
+            Text(combination).monospacedDigit().frame(minWidth: 76)
+          }
+          .accessibilityLabel("Change " + group.rawValue + " " + key.actionLabel)
+          .accessibilityValue(combination)
+          .help("Click to record a new shortcut")
           toggle([key], title: group.rawValue + " " + key.actionLabel).controlSize(.small)
         }.padding(.leading, 19).frame(height: 34)
       }
@@ -142,7 +170,7 @@ struct ShortcutSettings: View {
   }
 
   private func toggle(_ keys: [Hotkey], title: String) -> some View {
-    let group = Set(keys.map(\.name))
+    let group = Set(keys.map(\.id))
     return Toggle(
       title,
       isOn: Binding(
@@ -151,5 +179,103 @@ struct ShortcutSettings: View {
           model.preferences.disabledKeys = on ? disabled.subtracting(group) : disabled.union(group)
         })
     ).labelsHidden().toggleStyle(.switch)
+  }
+}
+
+// Only capture keystrokes delivered to Wahoo while its recorder is open.
+// Returning to another application or closing the sheet restores the bindings.
+struct ShortcutRecorder: View {
+  @ObservedObject var model: SettingsModel
+  let key: Hotkey
+  var available: (KeyChord) -> Bool = Keyboard.available
+  let dismiss: () -> Void
+  @State private var monitor: Any?
+  @State private var candidate: KeyChord?
+  @State private var error: String?
+
+  private var current: KeyChord { model.preferences.binding(for: key) }
+  private var title: String {
+    let group = ShortcutGroup(key)
+    return group == .toggle ? key.actionLabel : "\(group.rawValue) · \(key.actionLabel)"
+  }
+
+  var body: some View {
+    VStack(spacing: 14) {
+      Text(title).font(.headline)
+      Text(candidate?.label ?? "Press a shortcut")
+        .font(.system(size: 18, weight: .medium, design: .rounded))
+        .foregroundStyle(candidate == nil ? Color.secondary : Color.primary)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor))
+      if let error = error ?? model.configError {
+        Text(error).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+      } else {
+        Text("Current \(current.label)   ·   Default \(key.chord.label)")
+          .font(.callout).foregroundStyle(.secondary)
+      }
+      HStack {
+        Button("Restore Default") { offer(key.chord) }
+          .disabled(current == key.chord && candidate == nil)
+        Spacer()
+        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("Save") {
+          guard let candidate else { return }
+          offer(candidate)
+          guard error == nil else { return }
+          model.preferences.bind(key, to: candidate)
+          if model.configError == nil { dismiss() }
+        }.keyboardShortcut(.defaultAction).disabled(candidate == nil || candidate == current)
+      }
+    }
+    .multilineTextAlignment(.center)
+    .frame(width: 368)
+    .padding(22)
+    .onAppear { start() }
+    .onDisappear { stop() }
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)
+    ) { _ in
+      stop()
+      dismiss()
+    }
+  }
+
+  private func offer(_ value: KeyChord) {
+    candidate = nil
+    if value.usedByMissionControl {
+      error = "Leave \(value.label) available for Mission Control."
+    } else if let owner = model.preferences.conflict(for: key, with: value) {
+      error = "Already assigned to \(ShortcutGroup(owner).rawValue) · \(owner.actionLabel)."
+    } else if value != current && !available(value) {
+      error = "macOS or another app is using \(value.label). Try a different shortcut."
+    } else {
+      error = nil
+      candidate = value
+    }
+  }
+
+  private func start() {
+    guard monitor == nil else { return }
+    model.recordingChanged?(true)
+    monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+      guard !event.isARepeat else { return nil }
+      let plain = event.modifierFlags.intersection([.option, .command, .control, .shift]).isEmpty
+      if plain && [53, 36, 48].contains(event.keyCode) { return event }
+      if let chord = KeyChord(event: event) {
+        offer(chord)
+      } else {
+        candidate = nil
+        error = "Use Control, Option or Command with a key, or press a function key."
+      }
+      return nil
+    }
+  }
+
+  private func stop() {
+    guard let monitor else { return }
+    NSEvent.removeMonitor(monitor)
+    self.monitor = nil
+    model.recordingChanged?(false)
   }
 }

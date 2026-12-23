@@ -3,18 +3,25 @@ import Cocoa
 func trace(_ message: String) { print(message) }
 
 @main enum NativeControls {
-  static func main() {
+  @MainActor static func main() throws {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
+    if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--test-scripts" {
+      try checkScripts(CommandLine.arguments[2])
+      return
+    }
     testHotkeys()
+    testRebinding()
     testMenu()
   }
 
   static func testHotkeys() {
-    let keyboard = Keyboard()
+    let keyboard = Keyboard(unbind: { _ in })
     let list = Hotkey.all
-    precondition(list.count == 31)
+    precondition(list.count == 33)
+    precondition(Set(list.map(\.id)).count == list.count)
+    precondition(list.allSatisfy { KeyChord($0.chord.text) == $0.chord })
     precondition(Set(list.map { "\($0.code):\($0.flags)" }).count == list.count)
     var calls = [Int32]()
     let missing = keyboard.register { code, flags, index in
@@ -23,14 +30,14 @@ func trace(_ message: String) { print(message) }
       calls.append(index)
       return index == 4 ? -9878 : 0
     }
-    precondition(missing == ["⌘⇧5"] && keyboard.count == 30 && keyboard.moveCount == 8)
+    precondition(missing == ["⌘⇧5"] && keyboard.count == 32 && keyboard.moveCount == 8)
     calls = []
     let retry = keyboard.register { _, _, index in
       calls.append(index)
       return 0
     }
     precondition(retry.isEmpty && calls == [4])
-    precondition(keyboard.count == 31 && keyboard.moveCount == 9)
+    precondition(keyboard.count == 33 && keyboard.moveCount == 9)
     var fired = [Hotkey.Command]()
     keyboard.desktop = { fired.append(.desktop($0, move: $1)) }
     keyboard.handle = { fired.append(.layout($0)) }
@@ -71,22 +78,81 @@ func trace(_ message: String) { print(message) }
       list.contains {
         $0.code == 49 && $0.flags == optionKey | shiftKey && $0.command == .layout(.toggle)
       })
-    var disabled = Set(["⌘⇧5", "⌥J"])
+    var disabled = Set(["move.5", "focus.down"])
     precondition(keyboard.register(disabled: disabled) { _, _, _ in preconditionFailure() }.isEmpty)
-    precondition(keyboard.moveCount == 8 && keyboard.count == 29)
+    precondition(keyboard.moveCount == 8 && keyboard.count == 31)
     fired = []
     keyboard.press(4)
     precondition(fired.isEmpty)
-    disabled.remove("⌘⇧5")
+    disabled.remove("move.5")
     precondition(
       keyboard.register(disabled: disabled) { _, _, index in
         precondition(index == 4)
         return 0
       }.isEmpty)
-    precondition(keyboard.count == 30 && keyboard.moveCount == 9)
+    precondition(keyboard.count == 32 && keyboard.moveCount == 9)
     keyboard.close()
     precondition(keyboard.count == 0)
-    print("31 native key mappings, dispatch, single-conflict retry and release passed")
+    print("33 native key mappings, dispatch, single-conflict retry and release passed")
+  }
+
+  static func testRebinding() {
+    let list = Hotkey.all
+    let h = list.firstIndex { $0.id == "stack.left" }!
+    let l = list.firstIndex { $0.id == "stack.right" }!
+    precondition(list[h].chord.text == "ctrl+option+shift+h")
+    precondition(list[l].chord.text == "ctrl+option+shift+l")
+    let event = NSEvent.keyEvent(
+      with: .keyDown, location: .zero, modifierFlags: [.control, .option, .shift],
+      timestamp: 0, windowNumber: 0, context: nil, characters: "H",
+      charactersIgnoringModifiers: "H",
+      isARepeat: false, keyCode: 4)!
+    precondition(KeyChord(event: event) == list[h].chord)
+    for (_, name) in KeyChord.keys {
+      let chord = KeyChord("cmd+" + name)!
+      precondition(KeyChord(chord.text) == chord)
+    }
+    precondition(KeyChord("f17")?.code == 64 && KeyChord("ctrl+5")!.usedByMissionControl)
+    for invalid in ["shift+s", "h", "ctrl+ctrl+h", "opt+f", "unknown", "cmd+", ""] {
+      precondition(KeyChord(invalid) == nil)
+    }
+    var registered: [Int: KeyChord] = [:]
+    var released = [Int]()
+    let keyboard = Keyboard { index in
+      precondition(registered.removeValue(forKey: Int(index)) != nil)
+      released.append(Int(index))
+    }
+    func bind(_ code: Int32, _ flags: Int32, _ index: Int32) -> Int32 {
+      let chord = KeyChord(code: Int(code), flags: Int(flags))
+      precondition(!registered.values.contains(chord) && registered[Int(index)] == nil)
+      registered[Int(index)] = chord
+      return 0
+    }
+    precondition(keyboard.register(bind: bind).isEmpty)
+    var prefs = Preferences()
+    precondition(prefs.conflict(for: list[h], with: list[l].chord) == list[l])
+    let remap = KeyChord("cmd+ctrl+u")!
+    prefs.bind(list[h], to: remap)
+    precondition(keyboard.register(shortcuts: prefs.shortcuts, bind: bind).isEmpty)
+    precondition(released == [h] && registered[h] == remap && registered.count == list.count)
+    released = []
+    prefs.bind(list[l], to: remap)
+    prefs.bind(list[h], to: list[l].chord)
+    precondition(keyboard.register(shortcuts: prefs.shortcuts, bind: bind).isEmpty)
+    precondition(
+      released.sorted() == [h, l] && registered[l] == remap && registered[h] == list[l].chord)
+    var fired = [LayoutAction]()
+    keyboard.handle = { fired.append($0) }
+    keyboard.press(h)
+    keyboard.press(l)
+    precondition(fired == [.stack(left: true), .stack(left: false)])
+    prefs.bind(list[h], to: list[h].chord)
+    prefs.bind(list[l], to: list[l].chord)
+    precondition(prefs.shortcuts.isEmpty && keyboard.register(bind: bind).isEmpty)
+    precondition(registered[h] == list[h].chord && registered[l] == list[l].chord)
+    keyboard.close()
+    precondition(registered.isEmpty)
+    print("Shortcut recording, selective rebinding, exchanging keys, dispatch and defaults passed")
   }
 
   static func testMenu() {
@@ -103,6 +169,8 @@ func trace(_ message: String) { print(message) }
       precondition(
         selected.count == 1 && selected[0].title == controls.state.preferences.layout.rawValue)
       precondition(menu.item(withTitle: "Settings…")?.keyEquivalent == ",")
+      precondition(menu.items[1].title == "Move focused window to")
+      precondition(!menu.items[0].isSeparatorItem)
       controls.menuDidClose(menu)
     }
     let first = timings.first!
@@ -123,6 +191,16 @@ func trace(_ message: String) { print(message) }
     {
       precondition(move.submenu?.items.filter { $0.state == .on && !$0.isEnabled }.count == 1)
     }
+    precondition(menu.items[1].title == "Move focused window to")
+    controls.menuDidClose(menu)
+    controls.state.paused = true
+    controls.menuNeedsUpdate(menu)
+    precondition(menu.items[0].title == "Paused" && menu.items[1].isSeparatorItem)
+    controls.state.paused = false
+    controls.state.configError = "Bad config"
+    controls.menuNeedsUpdate(menu)
+    precondition(menu.items[0].title.contains("config.json") && menu.items[1].isSeparatorItem)
+    controls.menuDidClose(menu)
     print("In-place menu updates, closed-menu cancellation and menu-tracking run loop passed")
   }
 }

@@ -59,9 +59,15 @@ final class Tiler {
     misses.removeAll()
   }
 
-  func setRules(_ new: Rules, affected: PlacementRule) {
-    engine.setRules(new, windows: lastSnapshot?.windows ?? [], affected: affected)
+  func setRules(_ new: Rules) {
+    let old = engine.rules
+    let removed = old.entries.filter { !new.entries.contains($0) }
+    let added = new.entries.filter { !old.entries.contains($0) }
+    for changed in removed + added {
+      engine.setRules(new, windows: lastSnapshot?.windows ?? [], affected: changed)
+    }
     misses.removeAll()
+    lastInventory = nil
   }
 
   func current(_ ref: WindowRef) -> Placement? {
@@ -160,6 +166,9 @@ final class Tiler {
           engine.swap(w, with: id)
           plan = engine.arrange(snapshot)
         }
+      case .stack(let left):
+        guard engine.stack(w, left: left) else { return "Stacking needs three Fib tiles that fit" }
+        plan = engine.arrange(snapshot)
       case .toggle:
         guard w.resizable else { return "Window has a fixed size" }
         engine.toggle(w)

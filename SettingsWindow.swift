@@ -76,6 +76,7 @@ enum SettingsPage: String, CaseIterable {
   case layout = "Layout"
   case rules = "Window Rules"
   case keys = "Shortcuts"
+  case raycast = "Raycast"
   case general = "General"
 
   var symbol: String {
@@ -83,6 +84,7 @@ enum SettingsPage: String, CaseIterable {
     case .layout: "square.grid.2x2"
     case .rules: "macwindow.on.rectangle"
     case .keys: "keyboard"
+    case .raycast: "command"
     case .general: "gearshape"
     }
   }
@@ -113,6 +115,7 @@ struct SettingsRoot: View {
         case .layout: LayoutSettings(model: model)
         case .rules: RuleSettings(model: model)
         case .keys: ShortcutSettings(model: model)
+        case .raycast: RaycastSettings(model: model)
         case .general: GeneralSettings(model: model)
         }
       }
@@ -170,7 +173,7 @@ struct SettingsRoot: View {
       Spacer()
       Divider().padding(.horizontal, 6)
       HStack(spacing: 8) {
-        let issue = model.needsAccess || !model.rulesReadable
+        let issue = model.needsAccess || !model.rulesReadable || model.configError != nil
         Circle().fill(issue ? Color.orange : model.paused ? Color.secondary : Color.green)
           .frame(width: 8, height: 8)
         Text(issue ? "Needs attention" : model.paused ? "Paused" : "Active")

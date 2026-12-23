@@ -3,10 +3,11 @@ import Cocoa
 enum LayoutAction: Equatable {
   case focus(Direction)
   case swap(Direction)
+  case stack(left: Bool)
   case toggle
 }
 
-struct Hotkey: Equatable {
+struct Hotkey: Equatable, Identifiable {
   enum Command: Equatable {
     case desktop(Int, move: Bool)
     case layout(LayoutAction)
@@ -15,6 +16,19 @@ struct Hotkey: Equatable {
   let flags: Int
   let name: String
   let command: Command
+
+  var chord: KeyChord { KeyChord(code: code, flags: flags) }
+
+  var id: String {
+    switch command {
+    case .desktop(let number, let move): return (move ? "move." : "desktop.") + String(number)
+    case .layout(.focus(let direction)):
+      return ((123...126).contains(code) ? "arrow." : "focus.") + String(describing: direction)
+    case .layout(.swap(let direction)): return "swap." + String(describing: direction)
+    case .layout(.stack(let left)): return left ? "stack.left" : "stack.right"
+    case .layout(.toggle): return "toggleFloat"
+    }
+  }
 
   static let all: [Hotkey] = {
     var result = [Hotkey]()
@@ -37,44 +51,72 @@ struct Hotkey: Equatable {
       add(letter, optionKey | shiftKey, "⌥⇧" + label, .layout(.swap(d)))
     }
     add(49, optionKey | shiftKey, "⌥⇧Space", .layout(.toggle))
+    let stack = controlKey | optionKey | shiftKey
+    add(4, stack, "⌃⌥⇧H", .layout(.stack(left: true)))
+    add(37, stack, "⌃⌥⇧L", .layout(.stack(left: false)))
     return result
   }()
 }
 
 // Register only the named combinations with Carbon. No global key listener.
 final class Keyboard {
-  private var active = [Int: Hotkey]()
+  private var active = [Int: KeyChord]()
+  private let unbind: (Int32) -> Void
   var handle: ((LayoutAction) -> Void)?
   var desktop: ((Int, Bool) -> Void)?
   var moveCount: Int { active.keys.filter { $0 < 9 }.count }
   var count: Int { active.count }
 
+  init(unbind: @escaping (Int32) -> Void = unbindKey) { self.unbind = unbind }
+
   func press(_ index: Int) {
-    guard let command = active[index]?.command else { return }
-    switch command {
+    guard active[index] != nil else { return }
+    switch Hotkey.all[index].command {
     case .desktop(let number, let move): desktop?(number, move)
     case .layout(let action): handle?(action)
     }
   }
 
-  func register(disabled: Set<String> = [], bind: (Int32, Int32, Int32) -> Int32 = bindKey)
+  // Release every changed binding before registering any new ones. This
+  // also permits exchanging two shortcuts in a single config edit.
+  func register(
+    disabled: Set<String> = [], shortcuts: [String: KeyChord] = [:],
+    bind: (Int32, Int32, Int32) -> Int32 = bindKey
+  )
     -> [String]
   {
-    var conflicts = [String]()
-    for (index, binding) in Hotkey.all.enumerated() {
-      if disabled.contains(binding.name) {
-        if active.removeValue(forKey: index) != nil { unbindKey(Int32(index)) }
-        continue
+    let keys = Hotkey.all
+    for (index, old) in active {
+      let key = keys[index]
+      if disabled.contains(key.id) || old != (shortcuts[key.id] ?? key.chord) {
+        unbind(Int32(index))
+        active[index] = nil
       }
-      guard active[index] == nil else { continue }
-      let result = bind(Int32(binding.code), Int32(binding.flags), Int32(index))
-      if result == 0 { active[index] = binding } else { conflicts.append(binding.name) }
+    }
+    var conflicts = [String]()
+    for (index, key) in keys.enumerated() where !disabled.contains(key.id) && active[index] == nil {
+      let chord = shortcuts[key.id] ?? key.chord
+      let result = bind(Int32(chord.code), Int32(chord.flags), Int32(index))
+      if result == 0 {
+        active[index] = chord
+      } else {
+        conflicts.append(shortcuts[key.id]?.label ?? key.name)
+      }
     }
     return conflicts
   }
 
+  // The recorder temporarily releases Wahoo's registrations. Test a candidate
+  // in an unused slot without dispatching it or changing the saved assignment.
+  static func available(_ chord: KeyChord) -> Bool {
+    let index = Int32(Hotkey.all.count)
+    guard bindKey(Int32(chord.code), Int32(chord.flags), index) == 0 else { return false }
+    unbindKey(index)
+    return true
+  }
+
   func close() {
-    for index in active.keys { unbindKey(Int32(index)) }
+    for index in active.keys { unbind(Int32(index)) }
     active.removeAll()
   }
 }
