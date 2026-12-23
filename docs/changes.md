@@ -22,6 +22,10 @@ The current public download is [0.1.1](https://github.com/VheissuLabs/Wahoo/rele
 
 Use **General → Configuration** to [export a backup, review an import or reset the file](configuration.md#import-export-and-reset). If you sync dotfiles with a Mac running 0.1.1, check the [version notes](configuration.md#sharing-settings-between-versions) before adding new keys. The [compatibility guide](compatibility.md) lists the checks run on each platform.
 
+### Release checks
+
+The build checks all compiled components for Apple silicon and Intel support without starting them. See [App Update Required](troubleshooting.md#macos-says-app-update-required) if macOS warns about a component after testing.
+
 ## 0.1.1
 
 An invisible panel could leave the last window stuck at half width. Wahoo can now identify a hidden panel when it can read another visible window from the same app on that desktop. A visible window with missing details still protects its layout.

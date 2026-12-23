@@ -2,6 +2,16 @@
 
 Open the four-tile menu first. In normal use, the first line shows the app and its current desktop. A warning above it points to a problem Wahoo encountered. **Pause Wahoo** releases the shortcuts and suspends window management until you choose **Resume Wahoo**.
 
+## macOS says App Update Required
+
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 and 0.1.1 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+
+1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
+2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
+3. On macOS 27, open **System Settings → General → About → Intel-based Apps → Details**. Use **Show App in Finder** when available. The list can include recent launches of a different copy.
+
+If Wahoo is running as **Apple** and the record points to a known Intel test, you can dismiss the alert. If the installed app runs as **Intel** on Apple silicon, quit it and open the [current release](../README.md#install) from Applications. Report any repeat warning from a normal native launch with the app version and component name. Please omit personal paths. [Compatibility checks](compatibility.md)
+
 ## I opened Wahoo and nothing happened
 
 Wahoo lives in the menu bar. Look for a four-tile icon or open Wahoo again to show Settings. A warning triangle can point to an access problem, a configuration error or a [layout that is waiting for macOS](#a-tile-is-the-wrong-size).

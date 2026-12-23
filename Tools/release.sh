@@ -20,8 +20,7 @@ mkdir -p "$out" "$work"
 verify_app() {
   codesign --verify --strict --all-architectures --verbose=2 "$1"
   cmp LICENSE "$1/Contents/Resources/LICENSE"
-  lipo "$1/Contents/MacOS/Wahoo" -verify_arch arm64
-  lipo "$1/Contents/MacOS/Wahoo" -verify_arch x86_64
+  Tools/verify-universal.sh "$1"
   [[ $(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist") == "$identifier" ]]
   [[ $(plutil -extract CFBundleShortVersionString raw "$1/Contents/Info.plist") == "$version" ]]
   if plutil -extract WahooDevelopmentBuild raw "$1/Contents/Info.plist" >/dev/null 2>&1; then
@@ -47,6 +46,9 @@ build() {
       -import-objc-header Bridge.h ./*.swift "$stage/$arch.o" -o "$stage/$arch"
   done
   xcrun lipo -create "$stage/arm64" "$stage/x86_64" -output "$stage/Wahoo.app/Contents/MacOS/Wahoo"
+  # The script generator invokes --list-actions. Check the result of lipo
+  # before that first invocation as well as the complete signed bundle.
+  Tools/verify-universal.sh "$stage/Wahoo.app"
   Tools/raycast.sh "$stage/Wahoo.app"
   codesign --force --timestamp --options runtime --sign "$identity" "$stage/Wahoo.app"
   verify_app "$stage/Wahoo.app"

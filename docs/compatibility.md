@@ -2,6 +2,12 @@
 
 The universal release targets macOS 14 and later. A successful build checks the target architecture and deployment version. Hardware reports help verify the private macOS interfaces Wahoo uses for Spaces and window IDs.
 
+## Apple silicon and Rosetta
+
+The DMG and ZIP downloads for 0.1.0 and 0.1.1 passed a check of every Mach-O file in each app. Each contained only one compiled executable with both arm64 and x86_64 code. The Raycast commands are shell scripts. The Homebrew installation of 0.1.1 matched both downloads and ran as ARM64 on Apple silicon.
+
+Earlier testing deliberately ran the Intel code on Apple silicon. This can trigger a [macOS 28 warning](troubleshooting.md#macos-says-app-update-required). The [release check](../Tools/verify-universal.sh) now inspects both architectures without executing either. Full macOS 28 behavior remains untested.
+
 ## Evidence for 0.1.1
 
 | Environment | Checks |

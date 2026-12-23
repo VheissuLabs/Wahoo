@@ -6,7 +6,9 @@ Update the feature guide in the same commit as any behavior change. Add a short 
 
 Review [the permissions guide](trust.md) against the release code whenever a change affects access, stored data, local commands, networking, or what happens on another app's behalf.
 
-Update both version fields in `Info.plist` and the download links in the README. Remove any unreleased-build notice for the version you are publishing. Review the [compatibility matrix](compatibility.md). Record which behavior was checked with physical hardware and which ran under Rosetta. Run the tests on an ordinary desktop with another desktop available.
+Update both version fields in `Info.plist` and the download links in the README. Remove any unreleased-build notice for the version you are publishing. Review the [compatibility matrix](compatibility.md). Run the tests on an ordinary desktop with another desktop available.
+
+Use a native terminal for routine testing. Run the app on the host architecture and check the other architecture statically. Forcing a universal app to run its Intel code on Apple silicon can leave a Rosetta usage record and trigger an [App Update Required warning](troubleshooting.md#macos-says-app-update-required). Use a physical Intel Mac for Intel runtime testing when available. Record static and runtime results separately.
 
 ```sh
 make test test-actions
@@ -31,7 +33,13 @@ You can also run each stage separately.
 2. `archive` submits the app to Apple, staples its ticket, checks Gatekeeper and creates a ZIP containing the stapled app.
 3. `image` makes a Finder disk image, signs it, obtains its own notarization ticket and writes `dist/SHA256SUMS`.
 
-Before publishing, mount the DMG read-only and unpack the ZIP into a separate directory. Verify the app in each copy with `codesign --verify --strict --all-architectures` and `xcrun stapler validate`. Verify the Finder link points to Applications and run `syspolicy_check distribution` on both copies. Check the signed bundle’s scripts with `.cache/native-controls --test-scripts dist/Wahoo.app` using a test binary built from this revision. It makes an isolated test copy. The development app in the working tree stays separate from release artifacts.
+The build checks every Mach-O file, including nested helpers and frameworks, for both arm64 and x86_64. To repeat the check on any release copy without launching it, run
+
+```sh
+Tools/verify-universal.sh dist/Wahoo.app
+```
+
+Before publishing, mount the DMG read-only and unpack the ZIP into a separate directory. Run the same architecture check on both apps. Verify each copy with `codesign --verify --strict --all-architectures` and `xcrun stapler validate`. Verify the Finder link points to Applications and run `syspolicy_check distribution` on both copies. Check the signed bundle’s scripts with `.cache/native-controls --test-scripts dist/Wahoo.app` using a test binary built from this revision. It makes an isolated test copy. The development app in the working tree stays separate from release artifacts.
 
 Confirm **General → Updates** identifies the direct download and the installed cask correctly. Local builds from `make` carry the `WahooDevelopmentBuild` marker and should identify themselves as development copies. A release must omit the marker.
 

@@ -23,12 +23,16 @@ endif
 	swiftc $(flags) -import-objc-header Bridge.h *.swift Bridge.o -o $@
 	Tools/raycast.sh "$(app)"
 	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
-test: Bridge.o test-controls test-settings
+test: Bridge.o test-controls test-settings test-universal
 	mkdir -p .cache
 	swiftc $(flags) Layout.swift Rules.swift TileEngine.swift Spaces.swift DisplayChanges.swift DisplayMove.swift Tests/main.swift -o .tests
 	./.tests
 	clang -I. -fobjc-arc -Wall -framework AppKit -framework Carbon -framework ApplicationServices Tests/Hotkeys.m Bridge.o -o .cache/hotkey-tests
 	.cache/hotkey-tests
+
+.PHONY: test-universal
+test-universal:
+	Tests/Universal.sh
 
 .PHONY: test-live
 test-live: Bridge.o
