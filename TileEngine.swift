@@ -304,7 +304,10 @@ struct TileEngine {
     }
   }
 
-  mutating func learnMinimum(_ id: ID, actual: CGRect, requested: CGRect, in area: CGRect? = nil) {
+  mutating func learnMinimum(
+    _ id: ID, actual: CGRect, requested: CGRect, in area: CGRect? = nil,
+    backgroundSize: CGSize? = nil
+  ) {
     // Apps may enforce size from their trailing edge, leaving the origin
     // shifted left or up. Ignore unrelated moves and transient stale frames.
     func anchored(_ axis: Axis) -> Bool {
@@ -316,8 +319,20 @@ struct TileEngine {
     }
     guard !actual.isEmpty, !requested.isEmpty, anchored(.x), anchored(.y) else { return }
     var size = limits[id] ?? minimumTile
-    if actual.width > requested.width + 2 { size.width = max(size.width, actual.width) }
-    if actual.height > requested.height + 2 { size.height = max(size.height, actual.height) }
+    // Some apps retain an old outer edge after padding changes. An inferred
+    // minimum larger than the whole work area would evict even a lone tile.
+    // On a hidden Space only a dimension the app actually changed can
+    // distinguish a real constraint from a stale WindowServer frame.
+    if actual.width > requested.width + 2, actual.width <= (area?.width ?? .infinity),
+      backgroundSize?.width != actual.width
+    {
+      size.width = max(size.width, actual.width)
+    }
+    if actual.height > requested.height + 2, actual.height <= (area?.height ?? .infinity),
+      backgroundSize?.height != actual.height
+    {
+      size.height = max(size.height, actual.height)
+    }
     if size != minimumTile { limits[id] = size }
   }
 
@@ -463,6 +478,14 @@ struct TileEngine {
         continue
       }
       let tiles = windows.filter { placement($0) == .tile }
+      // A limit learned on a larger display may be impossible here. Give
+      // the app a fresh chance to fit, preserving the other axis.
+      for tile in tiles {
+        guard var size = limits[tile.id] else { continue }
+        if size.width > area.width { size.width = minimumTile.width }
+        if size.height > area.height { size.height = minimumTile.height }
+        limits[tile.id] = size == minimumTile ? nil : size
+      }
       var board = boards[key] ?? Board()
       if let saved = undo[key],
         saved.refs != Set(windows.map(\.ref)) || saved.board.area != area

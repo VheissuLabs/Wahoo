@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## macOS says App Update Required
 
-If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.3 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.4 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
 
 1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
 2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
@@ -69,6 +69,8 @@ macOS can show a window before the app is ready to answer Accessibility requests
 If the delay repeats, note the app, how long the window was visible before it tiled, and whether another tiled window was already on that desktop. Include the Wahoo version from **Settings → General → Diagnostics → View Summary…** in a [bug report](https://github.com/VheissuLabs/Wahoo/issues/new?template=bug.md). You can omit window titles and screenshots.
 
 ## A tile is the wrong size
+
+**A new tile overlaps a window that was alone on the desktop.** In 0.3.3 and earlier, an app could keep a size wider or taller than the usable desktop. Wahoo could remember that size as the app’s minimum and leave the window out of the next split. [Update to 0.3.4 or later](../README.md#install). If the app still refuses to shrink, try hiding its sidebar. When reporting an overlap, include the layout, the number of tiles and whether you just changed displays or padding.
 
 **One window still occupies half the screen.** Update to 0.1.1 or later. In 0.1.0 an invisible panel could keep Wahoo from expanding the remaining window. A terminal window with multiple panes still counts as one window.
 

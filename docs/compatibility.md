@@ -64,6 +64,12 @@ In a separate controlled comparison, the test app withheld its subrole for 30, 1
 
 These are individual observations on one Mac. App startup time, notifications and load vary. A physical Intel Mac and older macOS releases still need separate testing.
 
+## Evidence for 0.3.4
+
+On Apple silicon running macOS 27.4 with two displays, a disposable app enforced a minimum width of 877 points in an 864-point work area. Wahoo kept the window in the layout and stopped retrying after three failed attempts. After the app released its minimum and the window moved to another desktop, Wahoo resized it and split that inactive desktop with a second window without overlap.
+
+Geometry tests covered all five layouts with a window 13 points too wide, too tall or both. They also checked stale sizes on inactive desktops and a move to a smaller work area. Apps can still enforce a minimum that leaves too little room for a particular split.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

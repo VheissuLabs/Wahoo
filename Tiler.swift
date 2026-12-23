@@ -20,6 +20,9 @@ final class Tiler {
   var waitingDesktops: [DeferredLayouts.Desktop] { deferred.desktops }
   private struct Miss {
     let ref: WindowRef
+    let board: BoardKey
+    let visible: Bool
+    let initialSize: CGSize
     let request: CGRect
     let actual: CGRect
     let count: Int
@@ -222,7 +225,12 @@ final class Tiler {
       }
     }
     pending = false
-    misses = misses.filter { plan[$0.key] != nil && windows[$0.key]?.ref == $0.value.ref }
+    // A background app may start accepting resize requests when it becomes
+    // visible. Limit retries for the same window in the same context only.
+    misses = misses.filter { id, miss in
+      guard plan[id] != nil, let window = windows[id] else { return false }
+      return window.ref == miss.ref && window.board == miss.board && window.visible == miss.visible
+    }
     var requests = [PlacementRequest]()
     for (id, rect) in plan {
       guard let w = windows[id], w.resizable, nativeMembership(id) == [w.board.space] else {
@@ -247,7 +255,9 @@ final class Tiler {
     }
     let rows = Dictionary(uniqueKeysWithValues: observed.rows.map { ($0.ref.id, $0) })
     for r in requests {
-      guard let row = rows[r.id], row.ref.pid == r.pid, row.board == windows[r.id]?.board else {
+      guard let row = rows[r.id], let prior = windows[r.id], row.ref.pid == r.pid,
+        row.board == prior.board, row.visible == prior.visible
+      else {
         continue
       }
       if row.frame.near(r.frame) {
@@ -258,10 +268,14 @@ final class Tiler {
       let old = misses[r.id]
       let same = old?.request == r.frame && old?.actual.near(row.frame) == true
       let count = same ? (old?.count ?? 0) + 1 : 1
-      misses[r.id] = Miss(ref: row.ref, request: r.frame, actual: row.frame, count: count)
+      let initial = same ? (old?.initialSize ?? prior.frame.size) : prior.frame.size
+      misses[r.id] = Miss(
+        ref: row.ref, board: row.board, visible: row.visible, initialSize: initial,
+        request: r.frame, actual: row.frame, count: count)
       if count == 2 && engine.targets[r.id] != nil {
         engine.learnMinimum(
-          r.id, actual: row.frame, requested: r.frame, in: observed.areas[row.board])
+          r.id, actual: row.frame, requested: r.frame, in: observed.areas[row.board],
+          backgroundSize: row.visible ? nil : initial)
       }
       if count < 3 { pending = true } else { engine.finishedRestoring(r.id) }
     }

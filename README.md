@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.3/Wahoo-0.3.3.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.3/Wahoo-0.3.3.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.4/Wahoo-0.3.4.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.4/Wahoo-0.3.4.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.3.3](docs/changes.md#033)** · Windows join the layout sooner when an app reopens. Wahoo also [leaves room for popups](docs/changes.md#032) and [keeps browser tabs tiled](docs/changes.md#031) when their titles mention settings.
+**[New in 0.3.4](docs/changes.md#034)** · Wahoo keeps an oversized window in the layout so the next window can tile beside it. It also [picks up reopened windows sooner](docs/changes.md#033), [leaves room for popups](docs/changes.md#032) and [keeps browser tabs tiled](docs/changes.md#031).
 
 [New in 0.3.0](docs/changes.md#030) · Tall, Wide and Centered keep your main window in a [primary pane](docs/configuration.md#primary-panes). Fib is now called Pinwheel. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
 
@@ -44,7 +44,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.3/Wahoo-0.3.3.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.3/Wahoo-0.3.3.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.4/Wahoo-0.3.4.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.4/Wahoo-0.3.4.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 

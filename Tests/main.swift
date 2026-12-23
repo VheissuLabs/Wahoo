@@ -291,6 +291,56 @@ do {
   print("Trailing-edge app minima, stale geometry, relaxed limits and alternate split passed")
 }
 
+// A window can retain a few points of its old size when padding changes.
+// Treating an impossible size as a minimum would strand it behind the next tile.
+for layout in TileLayout.allCases {
+  for extra in [
+    CGSize(width: 13, height: 0), CGSize(width: 0, height: 13),
+    CGSize(width: 13, height: 13),
+  ] {
+    let work = CGRect(x: 12, y: 34, width: 3176, height: 1754)
+    var enlarged = work
+    enlarged.size.width += extra.width
+    enlarged.size.height += extra.height
+    let first = window(1, "Editor", desktop4, enlarged)
+    let second = window(2, "Console", desktop4, work)
+    var state = snapshot([first])
+    state.areas[desktop4] = work
+    var tiles = TileEngine(layout: layout, gap: 10)
+    _ = tiles.arrange(state)
+    tiles.learnMinimum(first.id, actual: enlarged, requested: work, in: work)
+    _ = tiles.arrange(state)
+    precondition(tiles.limits[first.id] == nil && tiles.targets[first.id] == work)
+    state.windows.append(second)
+    state.owners[second.id] = second.pid
+    _ = tiles.arrange(state)
+    precondition(tiles.targets.count == 2)
+    precondition(!tiles.targets[first.id]!.intersects(tiles.targets[second.id]!))
+    precondition(tiles.targets[first.id]!.union(tiles.targets[second.id]!) == work)
+  }
+}
+do {
+  var engine = TileEngine(layout: .pinwheel)
+  let huge = CGRect(x: 8, y: 48, width: 3050, height: 1800)
+  let real = CGRect(x: 8, y: 48, width: 2500, height: 328)
+  let request = CGRect(x: 8, y: 48, width: 1500, height: 250)
+  engine.learnMinimum(a.id, actual: real, requested: request, in: huge)
+  precondition(engine.limits[a.id] == real.size)
+  _ = engine.arrange(two)
+  precondition(engine.limits[a.id] == CGSize(width: minimumTile.width, height: real.height))
+  precondition(engine.targets[a.id] == left && engine.targets[b.id] == right)
+  var inactive = TileEngine(layout: .pinwheel)
+  inactive.learnMinimum(
+    a.id, actual: macArea, requested: left, in: macArea, backgroundSize: macArea.size)
+  precondition(inactive.limits[a.id] == nil)
+  var constrained = left
+  constrained.size.width += 120
+  inactive.learnMinimum(
+    a.id, actual: constrained, requested: left, in: macArea, backgroundSize: macArea.size)
+  precondition(inactive.limits[a.id]?.width == constrained.width)
+}
+print("Oversized edges, smaller work areas and subsequent splits passed in all layouts")
+
 func checkRules() throws {
   let name = WindowName(
     app: "Slack", bundle: "com.tinyspeck.slackmacgap", title: "[One] · (a+b)* $1")

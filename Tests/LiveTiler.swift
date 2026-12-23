@@ -38,6 +38,11 @@ private final class FixtureWindow: NSWindow {
         contentRect: NSRect(origin: origin, size: CGSize(width: 320, height: 140)),
         styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
       window.ready = !CommandLine.arguments.contains("--late-ax")
+      var limited = CommandLine.arguments.contains("--wide-minimum")
+      if limited {
+        window.minSize = NSSize(width: 877, height: 96)
+        window.setFrame(NSRect(origin: origin, size: window.minSize), display: true)
+      }
       window.title = "Wahoo disposable test \(getpid())"
       window.isReleasedWhenClosed = false
       window.orderBack(nil)
@@ -53,6 +58,10 @@ private final class FixtureWindow: NSWindow {
       change.setEventHandler {
         if !window.ready {
           window.ready = true
+        } else if limited {
+          limited = false
+          window.minSize = NSSize(width: 160, height: 96)
+          window.title = "Flexible width"
         } else if window.title != "Settings — Example" {
           window.title = "Settings — Example"
         } else if let popup = suggestion {
@@ -97,13 +106,14 @@ private final class FixtureWindow: NSWindow {
   struct Fixture {
     let process: Process
     let ref: WindowRef
-    init(origin: CGPoint? = nil, lateAX: Bool = false) throws {
+    init(origin: CGPoint? = nil, lateAX: Bool = false, wideMinimum: Bool = false) throws {
       let child = Process()
       let pipe = Pipe()
       child.executableURL = Bundle.main.executableURL!
       child.arguments = ["--fixture"]
       if let origin { child.arguments = ["--fixture", "\(origin.x)", "\(origin.y)"] }
       if lateAX { child.arguments?.append("--late-ax") }
+      if wideMinimum { child.arguments?.append("--wide-minimum") }
       child.standardOutput = pipe
       try child.run()
       let output = pipe.fileHandleForReading.availableData
@@ -243,6 +253,85 @@ private final class FixtureWindow: NSWindow {
     print("Live Tall left/right, Wide top/bottom and Centered passed with four isolated windows")
   }
 
+  // Launch timing varies just after wake. Confirm the control window is
+  // accessible before measuring a deliberate delay in its neighbor.
+  static func waitForFixtures(
+    _ first: Fixture, _ second: Fixture, screens: [Region], delayed: Bool = false
+  ) throws {
+    let ids: Set<Int32> = [first.ref.pid, second.ref.pid]
+    let access = WindowAccess()
+    defer { access.release() }
+    let ready = delayed ? [first.ref] : [first.ref, second.ref]
+    let deadline = Date(timeIntervalSinceNow: 2)
+    repeat {
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.04))
+      guard let rows = Inventory(screens: screens, onlyPIDs: ids)?.rows,
+        rows.count == 2, Set(rows.map(\.ref)) == [first.ref, second.ref],
+        rows.allSatisfy({ $0.visible && $0.board == rows[0].board }),
+        let details = access.inspect(ready)?.windows, details.count == ready.count,
+        details.allSatisfy({ $0.eligible && $0.resizable == true })
+      else { continue }
+      return
+    } while Date() < deadline
+    throw Failure.test("Disposable windows were not ready on the same visible desktop")
+  }
+
+  static func testOversizedWindow(screens: [Region], area: CGRect, destination: UInt64) throws {
+    let wide = try Fixture(wideMinimum: true)
+    defer { wide.stop() }
+    let peer = try Fixture()
+    defer { peer.stop() }
+    try waitForFixtures(wide, peer, screens: screens)
+    let ids: Set<Int32> = [wide.ref.pid, peer.ref.pid]
+    let access = WindowAccess()
+    defer { access.release() }
+    let manager = Tiler(access: access, rules: Rules(), onlyPIDs: ids)
+    if let message = manager.prepare(screens) { throw Failure.test(message) }
+    try peer.move(to: destination)
+    func check() throws {
+      if let message = manager.scan(screens, force: true) { throw Failure.test(message) }
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.09))
+    }
+    for _ in 0..<5 { try check() }
+    guard let original = nativeMembership(wide.ref.id)?.first,
+      let actual = visibleFrame(of: wide.ref), actual.width == area.width + 13,
+      actual.origin == area.origin, manager.engine.targets[wide.ref.id] == area,
+      manager.engine.limits[wide.ref.id] == nil
+    else {
+      throw Failure.test(
+        "A window wider than the work area lost its tile or failed to enforce its minimum")
+    }
+    try requireTest(
+      wide.process.isRunning && kill(wide.ref.pid, SIGUSR2) == 0
+        && waitUntil {
+          access.inspect([wide.ref])?.windows?.first?.title == "Flexible width"
+        }, "Could not release the test width")
+    // A repeated scan must not keep writing the same failed request.
+    try check()
+    try requireTest(visibleFrame(of: wide.ref) == actual, "Width retries did not stop")
+    // This is the same rectangle on another Space, so prior misses must expire.
+    try wide.move(to: destination)
+    try peer.move(to: original)
+    try check()
+    try requireTest(
+      waitUntil {
+        Inventory(screens: screens, onlyPIDs: ids)?.rows.contains {
+          $0.ref == wide.ref && $0.board.space == destination && $0.frame.near(area)
+        } == true
+      }, "A new Space inherited old resize failures")
+    try peer.move(to: destination)
+    for _ in 0..<5 {
+      try check()
+      guard let rows = Inventory(screens: screens, onlyPIDs: ids)?.rows, rows.count == 2,
+        rows.allSatisfy({ $0.board.space == destination && !$0.visible }),
+        rows[0].frame.union(rows[1].frame).near(area), !rows[0].frame.intersects(rows[1].frame)
+      else { continue }
+      print("Live oversized window kept its tile, stopped retrying and split after moving Spaces")
+      return
+    }
+    throw Failure.test("A prior oversized window overlapped the other tile")
+  }
+
   static func test() throws {
     guard desktopSessionAvailable() else {
       throw Failure.test("Unlock the Mac to run the live window checks")
@@ -264,12 +353,13 @@ private final class FixtureWindow: NSWindow {
         width: min(864, region.area.width - 96), height: min(526, region.area.height - 96))
       return Region(display: region.display, bounds: region.bounds, area: fixtureArea)
     }
+    try testOversizedWindow(screens: screens, area: area, destination: first.id)
     let a = try Fixture()
     defer { a.stop() }
     let b = try Fixture(lateAX: true)
     defer { b.stop() }
     let ids: Set<Int32> = [a.ref.pid, b.ref.pid]
-    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+    try waitForFixtures(a, b, screens: screens, delayed: true)
     func inventory() throws -> Inventory {
       guard let inventory = Inventory(screens: screens, onlyPIDs: ids), inventory.rows.count == 2,
         Set(inventory.rows.map(\.ref)) == [a.ref, b.ref]
@@ -288,7 +378,10 @@ private final class FixtureWindow: NSWindow {
       if let message = pointer.scan(screens, force: true) { throw Failure.test(message) }
       try requireTest(
         pointer.missingVisible == [b.ref] && pointer.engine.targets.isEmpty,
-        "A partially accessible desktop must wait before moving either window")
+        "A partially accessible desktop must wait before moving either window. "
+          + "Visible \(pointer.knownWindowPIDs.count), missing first \(pointer.missingVisible.contains(a.ref)), "
+          + "missing second \(pointer.missingVisible.contains(b.ref)), targets \(pointer.engine.targets.count)"
+      )
       var discovery = WindowDiscovery()
       func nextCheck() -> WindowDiscovery.Retry? {
         discovery.retry(found: pointer.knownWindowPIDs, missing: pointer.missingVisible)

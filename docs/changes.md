@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.3.4
+
+[Download Wahoo 0.3.4](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.4) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**An oversized window can share the desktop again.** When an app kept a size larger than the usable desktop, Wahoo could mistake that size for a minimum. The next window could land on top of it. All five layouts now ignore impossible measurements and give the window another chance to resize when it becomes visible or moves to a different desktop.
+
+Your shortcuts, rules and layout preferences stay the same. [If a tile is still the wrong size](troubleshooting.md#a-tile-is-the-wrong-size), check whether the app has a minimum size of its own.
+
 ## 0.3.3
 
 [Download Wahoo 0.3.3](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.3) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
