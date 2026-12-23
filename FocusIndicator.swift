@@ -38,17 +38,39 @@ struct FocusTarget: Equatable {
     return coveringFrames(in: rows)
   }
 
-  func coveringFrames(in rows: [[String: Any]]) -> [CGRect] {
+  func coveringFrames(
+    in rows: [[String: Any]], membership: (ID) -> [UInt64]? = nativeMembership
+  ) -> [CGRect] {
     // At zero screen padding the entire six-point stroke can sit inside
-    // the window. Ignore interior content and full-screen system overlays.
+    // the window. Only punch holes for compact suggestion strips. Menus and
+    // floating video can have large transparent margins in WindowServer.
+    // Let the normal window order handle those surfaces.
     let interior = frame.insetBy(dx: 6, dy: 6)
+    let maxThickness: CGFloat = 96
+    var ownerSpaces: [UInt64]?
     return rows.compactMap { row in
       guard let pid = row[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
+        row[kCGWindowIsOnscreen as String] as? Bool == true,
         (row[kCGWindowAlpha as String] as? Double ?? 1) > 0,
         let bounds = row[kCGWindowBounds as String] as? NSDictionary,
         let popup = CGRect(dictionaryRepresentation: bounds), !popup.isEmpty,
-        popup.intersects(frame), !popup.contains(frame), !interior.contains(popup)
+        popup.intersects(frame), !popup.contains(frame)
       else { return nil }
+      let horizontal =
+        popup.height <= maxThickness
+        && (popup.minY < interior.minY || popup.maxY > interior.maxY)
+      let vertical =
+        popup.width <= maxThickness
+        && (popup.minX < interior.minX || popup.maxX > interior.maxX)
+      guard horizontal || vertical else { return nil }
+      // A Space transition can briefly mix rows from two desktops. System
+      // suggestion panels sometimes have no individual Space assignment.
+      if let id = row[kCGWindowNumber as String] as? ID,
+        let spaces = membership(id), !spaces.isEmpty
+      {
+        if ownerSpaces == nil { ownerSpaces = membership(ref.id) ?? [] }
+        if let active = ownerSpaces?.first, !spaces.contains(active) { return nil }
+      }
       return popup
     }
   }

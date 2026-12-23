@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## macOS says App Update Required
 
-If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.4 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.5 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
 
 1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
 2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
@@ -52,7 +52,9 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 
 ## A popup crosses the focus outline
 
-Starting with 0.3.2, a short gap in the outline is expected while a popup covers the edge of the focused window. The border returns when the popup goes away. The drop target stays fully outlined during a drag.
+Starting with 0.3.2, a short gap in the outline is expected while a suggestion strip covers the edge of the focused window. The border returns when the strip goes away. The drop target stays fully outlined during a drag.
+
+**A whole corner disappears behind empty space.** Some menu bar apps and floating windows report a large rectangle that includes transparent margins. Starting with [0.3.5](changes.md#035), Wahoo lets macOS draw those windows above the outline. Wahoo only clears the border for visible strips up to 96 points thick and skips strips known to belong to a different desktop.
 
 Wahoo can detect a popup when macOS lists it as a separate window above the focused one. Content drawn inside the app itself can look different. If the line still crosses a popup, include the app name, the edge it covers and whether the window floats or tiles in your report. Leave out message text and private screenshots.
 

@@ -213,7 +213,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `edgePadding` | Omitted | [Four separate margins](#screen-edge-padding), each 0–80 in `pt` or `px`. Takes precedence over `padding` |
 | `drag` | `"Swap tiles"` | `"Swap tiles"`, `"Float window"` or `"Snap back"` |
 | `dragToResize` | `true` | Drag an inside edge to resize neighboring tiles |
-| `showFocusOutline` | `true` | Outline the focused window and leave a gap under overlapping popups |
+| `showFocusOutline` | `true` | Outline the focused window and leave a gap under overlapping suggestion strips |
 | `showDropOutline` | `true` | Preview a drop before letting go |
 | `hideFocusWhenAlone` | `false` | Hide the focus outline with one visible window, including floaters in the count |
 | `outlineColor` | `"accent"` | macOS accent or a six-digit sRGB color such as `"#2563EB"` |

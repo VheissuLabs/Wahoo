@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.4/Wahoo-0.3.4.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.4/Wahoo-0.3.4.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.5/Wahoo-0.3.5.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.5/Wahoo-0.3.5.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.3.4](docs/changes.md#034)** · Wahoo keeps an oversized window in the layout so the next window can tile beside it. It also [picks up reopened windows sooner](docs/changes.md#033), [leaves room for popups](docs/changes.md#032) and [keeps browser tabs tiled](docs/changes.md#031).
+**[New in 0.3.5](docs/changes.md#035)** · Menu bar popups and floating windows no longer erase long stretches of the focus outline. Wahoo also [keeps oversized windows in the layout](docs/changes.md#034) and [picks up reopened windows sooner](docs/changes.md#033).
 
 [New in 0.3.0](docs/changes.md#030) · Tall, Wide and Centered keep your main window in a [primary pane](docs/configuration.md#primary-panes). Fib is now called Pinwheel. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
 
@@ -44,7 +44,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.4/Wahoo-0.3.4.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.4/Wahoo-0.3.4.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.5/Wahoo-0.3.5.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.5/Wahoo-0.3.5.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -123,7 +123,7 @@ Focus window 3 and press **Control–Option–Shift–H** to give window 2 the e
 
 ### Outlines
 
-The outline follows the focused window, including floating windows. If a suggestion panel or other popup crosses the border, Wahoo clears the covered segment until the panel closes. When you drag a window, the full outline marks the drop target. After you release, it returns to the focused window. Pausing Wahoo hides both indicators.
+The outline follows the focused window, including floating windows. When a small suggestion strip crosses the border, Wahoo clears the covered segment until the strip closes. macOS draws larger menus and floating windows above the border, so their transparent margins leave the outline visible. When you drag a window, the full outline marks the drop target. After you release, it returns to the focused window. Pausing Wahoo hides both indicators.
 
 Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. **Reset Color** restores the macOS accent color.
 

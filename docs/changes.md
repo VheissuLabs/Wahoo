@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.3.5
+
+[Download Wahoo 0.3.5](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.5) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Keep the focus outline intact around menus and floating windows.** A menu bar popup could erase more of the border than it covered. A floating window with transparent margins could make an entire corner disappear. Wahoo now lets macOS draw those windows above the outline.
+
+Small, visible [suggestion strips](troubleshooting.md#a-popup-crosses-the-focus-outline) still get a gap. Wahoo skips hidden strips and strips known to belong to a different desktop. The drag target retains its full outline. Your settings, shortcuts and permissions stay the same.
+
 ## 0.3.4
 
 [Download Wahoo 0.3.4](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.4) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

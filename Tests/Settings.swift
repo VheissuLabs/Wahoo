@@ -339,7 +339,7 @@ func trace(_ message: String) { print(message) }
     model.configError = "Invalid file at /Users/private/config.json"
     func sample() -> SupportSummary {
       SupportSummary(
-        model: model, installation: .homebrew, version: "0.3.4",
+        model: model, installation: .homebrew, version: "0.3.5",
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
@@ -348,7 +348,7 @@ func trace(_ message: String) { print(message) }
     precondition(!failed.text.lowercased().contains("private") && !failed.text.contains("/"))
     model.configError = nil
     let summary = sample()
-    precondition(summary.text.contains("0.3.4 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("0.3.5 · Homebrew") && summary.text.contains("macOS 15.6.1"))
     precondition(summary.text.contains("31 of 32 active · conflicts 1"))
     precondition(
       summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))
@@ -762,11 +762,16 @@ func trace(_ message: String) { print(message) }
     // A translucent suggestion strip crosses just the bottom edge. Include a
     // second overlapping panel, a hidden one, the outline and a screen overlay.
     let popup = CGRect(x: first.frame.midX - 82, y: first.frame.maxY - 12, width: 164, height: 26)
-    func surface(_ box: CGRect, owner: pid_t = 0, alpha: Double = 1) -> [String: Any] {
-      [
+    func surface(
+      _ box: CGRect, owner: pid_t = 0, alpha: Double = 1, visible: Bool = true, id: ID? = nil
+    ) -> [String: Any] {
+      var row: [String: Any] = [
         kCGWindowOwnerPID as String: owner, kCGWindowAlpha as String: alpha,
+        kCGWindowIsOnscreen as String: visible,
         kCGWindowBounds as String: box.dictionaryRepresentation,
       ]
+      if let id { row[kCGWindowNumber as String] = id }
+      return row
     }
     let extra = popup.offsetBy(dx: 25, dy: 3)
     let covering = first.coveringFrames(in: [
@@ -775,6 +780,54 @@ func trace(_ message: String) { print(message) }
       surface(first.frame.insetBy(dx: 8, dy: 8)), surface(popup.offsetBy(dx: 0, dy: 80)), [:],
     ])
     precondition(covering == [popup, extra])
+    // Large translucent panels can overlap a corner in the window list
+    // while leaving most of that area visually empty.
+    let floating = FocusTarget(
+      ref: WindowRef(id: 10, pid: pid), frame: CGRect(x: 100, y: 210, width: 863, height: 490))
+    let video = CGRect(x: 587, y: 92, width: 722, height: 406)
+    let menu = CGRect(x: 270, y: -44, width: 457, height: 581)
+    let reply = CGRect(x: 310, y: 684, width: 324, height: 23)
+    let shared = reply.offsetBy(dx: 10, dy: 0)
+    var queried = [ID]()
+    let cuts = floating.coveringFrames(in: [
+      surface(video, id: 11), surface(menu, id: 12), surface(reply, visible: false, id: 13),
+      surface(reply, id: 14), surface(shared, id: 15), surface(reply, id: 16),
+    ]) { id in
+      queried.append(id)
+      return [10: [3], 14: [8], 15: [8, 3], 16: []][id]
+    }
+    precondition(cuts == [shared, reply] && queried == [14, 10, 15, 16])
+    print("Large menu and floating overlays, hidden strips and other Spaces kept the border intact")
+    // At 2x, the menu's 457-point frame plus one point on each side used
+    // to erase 918 pixels. A reply strip should still mask only the bottom.
+    do {
+      let panel = WindowOutline.bounds(
+        for: floating.frame, primaryTop: 900,
+        visible: [CGRect(x: 0, y: 0, width: 1200, height: 870)])!
+      let sample = OutlineView(frame: CGRect(origin: .zero, size: panel.size))
+      sample.cutouts = floating.coveringFrames(in: [surface(menu), surface(reply)]).compactMap {
+        WindowOutline.cutout(for: $0, panel: panel, primaryTop: 900)
+      }
+      let pixels = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(panel.width * 2), pixelsHigh: Int(panel.height * 2),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+      let context = NSGraphicsContext(bitmapImageRep: pixels)!
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current = context
+      context.cgContext.scaleBy(x: 2, y: 2)
+      sample.draw(sample.bounds)
+      NSGraphicsContext.restoreGraphicsState()
+      let start = Int((menu.minX - panel.minX - 1) * 2)
+      for x in start..<(start + 918) {
+        precondition(pixels.colorAt(x: x, y: 6)!.alphaComponent > 0.98)
+        let position = panel.minX + CGFloat(x) / 2
+        let masked = position >= reply.minX - 1 && position < reply.maxX + 1
+        let alpha = pixels.colorAt(x: x, y: pixels.pixelsHigh - 7)!.alphaComponent
+        precondition(masked ? alpha == 0 : alpha > 0.98)
+      }
+      print("Retina menu preserved all 918 border pixels alongside the reply strip")
+    }
     let flush = popup.offsetBy(dx: 0, dy: -14)
     precondition(first.coveringFrames(in: [surface(flush)]) == [flush])
     for x in [first.frame.minX, first.frame.maxX] {

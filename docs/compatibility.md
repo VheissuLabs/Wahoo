@@ -70,6 +70,12 @@ On Apple silicon running macOS 27.4 with two displays, a disposable app enforced
 
 Geometry tests covered all five layouts with a window 13 points too wide, too tall or both. They also checked stale sizes on inactive desktops and a move to a smaller work area. Apps can still enforce a minimum that leaves too little room for a particular split.
 
+## Evidence for 0.3.5
+
+In an offscreen rendering test at 2× scale, a simulated menu with a 457-point window frame caused 0.3.4 to clear 918 pixels of the top border. With the same frame, 0.3.5 cleared zero. A 324-point suggestion strip crossing the bottom border still cleared 652 pixels, including the one-point margin on each side. The gap closed when the strip went away.
+
+Tests also covered a large floating panel across a corner, a hidden panel, a strip on another desktop and a strip shared across desktops. On Apple silicon running macOS 27.4, a disposable app showed and dismissed a translucent child panel while its window stayed in place. These checks used test windows and window measurements. Individual apps may draw popups differently.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.
