@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-> This branch includes unreleased changes. For the published download, use the [0.1.1 guide](https://github.com/VheissuLabs/Wahoo/tree/v0.1.1#readme).
+> This branch includes [unreleased changes](docs/changes.md). For the published download, use the [0.1.1 guide](https://github.com/VheissuLabs/Wahoo/tree/v0.1.1#readme).
 
 ## Install
 

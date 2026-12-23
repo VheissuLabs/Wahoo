@@ -16,6 +16,23 @@ Open **General → Configuration**. To try someone else's dotfile, export yours 
 
 **Cancel** leaves everything as it was. Import and reset write through the active file’s symlink. Wahoo refuses the change if the target or its contents change during review. If a file error is showing, repair the active file and reload it before replacing it.
 
+## Sharing settings between versions
+
+The development build reads the 0.1.1 configuration. Both versions use the same default file. A separate local app identifier still uses the same dotfile unless you supply another configuration directory.
+
+If one Mac still uses 0.1.1, keep these additions out of the shared file until both copies support them.
+
+- The `desktopLayouts` field, including an empty object.
+- The new action IDs in either `shortcuts` or `disabledKeys` — `resize.wider`, `resize.narrower`, `resize.taller`, `resize.shorter`, `toggleMaximize`, `undoLayout`, `display.previous` and `display.next`.
+
+Before trying the development build, commit the working file in your dotfiles or export a copy. To switch back, restore that version and validate it with the older app before starting it. For example, if the installed app is still 0.1.1, run
+
+```sh
+/Applications/Wahoo.app/Contents/MacOS/Wahoo --check-config ~/.config/wahoo/config.json
+```
+
+Validation leaves the file and your windows untouched. If a newer configuration has already reached the older Mac, Wahoo will flag the unfamiliar field or binding. Revert the affected edit and reload.
+
 ## Start small
 
 A file can contain just the settings you want to change. Missing fields use the defaults. Merge these examples into your file if you want to keep your existing choices. The next change made in Wahoo writes the complete configuration, sorted by key.

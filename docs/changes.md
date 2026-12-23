@@ -1,0 +1,37 @@
+# What changed in Wahoo
+
+## In development
+
+The current public download is [0.1.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.1.1). These changes are in the next build.
+
+### Try one change at a time
+
+1. Start with **Settings → Setup** to check Accessibility, the desktop keys macOS has enabled and any shortcut conflicts. Your existing bindings stay in place unless you edit them or apply a [preset](shortcuts.md#start-from-a-preset).
+2. If you like Fib for most things but want Dwindle on a coding desktop, open **Layout → Desktops…**. Choose Dwindle for just that [desktop number](configuration.md#a-different-layout-on-one-desktop).
+3. Try **Arrange window → Maximize tile** while reading a long document. Choose **Restore tile** to recover your split, or focus another tile. You can also resize or undo the last layout edit. These [new actions](shortcuts.md#resize-maximize-or-undo) leave your keyboard free until you assign keys.
+4. With an external monitor connected, choose **Move focused window to → Other display**. Wahoo [moves the window](shortcuts.md#move-between-displays) to the desktop already open there and retiles both sides.
+
+### When a layout looks wrong
+
+- If a visible tile stays blocked by missing window details, **Check layout** names the affected desktop and app when available. Wahoo retries automatically. [See the warning](troubleshooting.md#a-tile-is-the-wrong-size)
+- Wahoo checks more title-bar positions before a move and accounts for apps that enforce a minimum size against a screen edge.
+- A second copy of Wahoo checks for an existing manager before it starts tiling. Window operations also check whether the Mac is locked.
+- **General → Diagnostics → View Summary** prepares a short [support summary](troubleshooting.md#inspect-the-running-setup). You decide what to copy and where to share it.
+
+### Before sharing settings
+
+Use **General → Configuration** to [export a backup, review an import or reset the file](configuration.md#import-export-and-reset). If you sync dotfiles with a Mac running 0.1.1, check the [version notes](configuration.md#sharing-settings-between-versions) before adding new keys. The [compatibility guide](compatibility.md) lists the checks run on each platform.
+
+## 0.1.1
+
+An invisible panel could leave the last window stuck at half width. Wahoo can now identify a hidden panel when it can read another visible window from the same app on that desktop. A visible window with missing details still protects its layout.
+
+The orange warning in Settings now opens an explanation and recovery actions for Accessibility or configuration problems. The app includes the MIT license and a [guide to permissions and data](https://github.com/VheissuLabs/Wahoo/blob/v0.1.1/docs/trust.md).
+
+[Get 0.1.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.1.1) · [Read the 0.1.1 guide](https://github.com/VheissuLabs/Wahoo/tree/v0.1.1#readme)
+
+## 0.1.0
+
+The [first release](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.1.0) introduced native desktop moves, Fib and Dwindle tiling, floating rules, drag and drop, configurable shortcuts, JSON settings and optional Raycast commands.
+
+[Back to Wahoo](../README.md)

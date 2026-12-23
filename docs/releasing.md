@@ -2,7 +2,7 @@
 
 Use a Mac with Xcode, a Developer ID Application identity and an Apple notarization profile in Keychain. The [Apple workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow) explains how to create a profile with `xcrun notarytool store-credentials Wahoo`. Keep credentials in Keychain. Set `NOTARY_PROFILE` if you use a different profile, and `DEVELOPER_ID` to select a specific identity if more than one is installed.
 
-Update the feature guide in the same commit as any behavior change. Run `make reference` when defaults, shortcut IDs or command names change. Review the generated diff. The test suite checks those files against the app and decodes the JSON examples in the README and guides.
+Update the feature guide in the same commit as any behavior change. Add a short entry to [What changed](changes.md) and include any configuration compatibility notes. Run `make reference` when defaults, shortcut IDs or command names change. Review the generated diff. The test suite checks those files against the app and decodes the JSON examples in the README and guides.
 
 Review [the permissions guide](trust.md) against the release code whenever a change affects access, stored data, local commands, networking, or what happens on another app's behalf.
 
