@@ -986,11 +986,12 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self.moveID = current.id
         let destinations = NSMenu()
         destinations.autoenablesItems = false
-        for d in spaces where d.ordinary && d.number <= 9 && d.display == source.display {
+        for d in spaces where d.display == source.display {
+          guard let number = d.number, number <= 9 else { continue }
           let option = self.add(
-            "Desktop \(d.number)", #selector(Controls.moveWindow(_:)), in: destinations,
+            "Desktop \(number)", #selector(Controls.moveWindow(_:)), in: destinations,
             enabled: d.id != source.id)
-          option.tag = d.number
+          option.tag = number
           option.state = d.id == source.id ? .on : .off
         }
         rows.move.submenu = destinations

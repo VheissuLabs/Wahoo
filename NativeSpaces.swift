@@ -1,25 +1,8 @@
 import Cocoa
 
-// SkyLight returns opaque IDs, not the numbers shown by Mission Control.
 func nativeDesktops() -> [Desktop] {
   guard let groups = displays() as? [[String: Any]] else { return [] }
-  var result: [Desktop] = []
-  for (display, group) in groups.enumerated() {
-    guard let spaces = group["Spaces"] as? [[String: Any]],
-      let current = group["Current Space"] as? [String: Any],
-      let activeID = current["id64"] as? UInt64
-    else { return [] }
-    for space in spaces {
-      guard let id = space["id64"] as? UInt64, id != 0, let type = space["type"] as? Int else {
-        return []
-      }
-      result.append(
-        Desktop(
-          id: id, number: result.count + 1, display: display, active: id == activeID,
-          ordinary: type == 0))
-    }
-  }
-  return result
+  return Desktop.indexed(groups) ?? []
 }
 
 func nativeMembership(_ id: ID) -> [UInt64]? {
@@ -65,17 +48,20 @@ func describeFrontWindow(_ app: NSRunningApplication?, window: DesktopWindow?, s
   else {
     return "\(name) · multiple Spaces"
   }
-  return "\(name) · " + (space.ordinary ? "Desktop \(space.number)" : "Fullscreen")
+  return "\(name) · " + (space.number.map { "Desktop \($0)" } ?? "Fullscreen")
 }
 
-func focusDesktop(_ target: Int) -> String {
+func focusDesktop(
+  _ target: Int, desktops: () -> [Desktop] = nativeDesktops,
+  sendKey: (Int) -> Bool = focusUsingDesktopKey
+) -> String {
   guard desktopSessionAvailable() else { return "Desktop unavailable" }
-  guard let desktop = nativeDesktops().first(where: { $0.number == target && $0.ordinary }) else {
+  guard let desktop = desktops().first(where: { $0.number == target }) else {
     return "No ordinary Desktop \(target)"
   }
   if desktop.active { return "Desktop \(target)" }
-  guard focusUsingDesktopKey(target) else { return "Check Control-\(target) in Mission Control" }
-  return waitUntil { nativeDesktops().contains { $0.id == desktop.id && $0.active } }
+  guard sendKey(target) else { return "Check Control-\(target) in Mission Control" }
+  return waitUntil { desktops().contains { $0.id == desktop.id && $0.active } }
     ? "Desktop \(target)" : "Desktop switch failed"
 }
 
@@ -92,7 +78,7 @@ func moveAndFollow(
   else { return "No active app" }
   let pid = app.processIdentifier
   let all = nativeDesktops()
-  guard let destination = all.first(where: { $0.number == target && $0.ordinary }) else {
+  guard let destination = all.first(where: { $0.number == target }) else {
     return "No ordinary Desktop \(target)"
   }
   guard let windows = desktopWindows(pid) else { return "Cannot read window locations" }
@@ -154,7 +140,7 @@ func moveAndFollow(
 }
 
 func confirmFocus(_ destination: Desktop, window: ID, app: NSRunningApplication) -> String {
-  let number = destination.number
+  guard let number = destination.number else { return "Desktop unavailable" }
   guard
     waitUntil({
       nativeDesktops().contains(where: { $0.id == destination.id && $0.active })

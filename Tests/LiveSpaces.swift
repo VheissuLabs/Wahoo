@@ -11,17 +11,25 @@ enum LiveSpaces {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
-    let groups = displays() as? [[String: Any]]
-    guard let group = groups?.first, let current = group["Current Space"] as? [String: Any],
+    guard let groups = displays() as? [[String: Any]], let group = groups.first,
+      let current = group["Current Space"] as? [String: Any],
       current["type"] as? Int == 0, let source = current["id64"] as? UInt64,
       let spaces = group["Spaces"] as? [[String: Any]],
-      let target = spaces.first(where: {
-        $0["type"] as? Int == 0 && $0["id64"] as? UInt64 != source
-      })?["id64"] as? UInt64
+      let indexed = Desktop.indexed(groups)
     else {
       print("Live test needs two ordinary desktops on the main display")
       exit(2)
     }
+    let ordinary = spaces.filter { $0["type"] as? Int == 0 }.compactMap { $0["id64"] as? UInt64 }
+    let candidates = indexed.filter { $0.display == 0 && $0.ordinary && !$0.active }
+    guard let destination = candidates.first(where: { $0.number == 3 }) ?? candidates.first,
+      let number = destination.number
+    else {
+      print("Live test needs a second desktop on the main display")
+      exit(2)
+    }
+    let target = destination.id
+    precondition(ordinary.indices.contains(number - 1) && ordinary[number - 1] == target)
     func fixture() -> NSWindow {
       let w = NSWindow(
         contentRect: NSRect(x: 100, y: 120, width: 250, height: 80),
@@ -57,6 +65,7 @@ enum LiveSpaces {
       "Second window on \(String(describing:location(second))) instead of \(source)")
     require(location(original) == [target], "First window left destination")
     print(
-      "Live window moved to Space ID \(target). New window opened on original Space ID \(source).")
+      "Live window moved to Desktop \(number) (Space ID \(target)). New window opened on original Space ID \(source)."
+    )
   }
 }

@@ -167,7 +167,7 @@ final class SettingsModel: ObservableObject {
   init(_ preferences: Preferences = Preferences()) { self.preferences = preferences }
 
   func checkDesktopKeys() {
-    layoutDesktops = Set(nativeDesktops().filter(\.ordinary).map(\.number))
+    layoutDesktops = Set(nativeDesktops().compactMap(\.number))
     desktopNumbers = layoutDesktops.filter { (1...9).contains($0) }
     desktopKeys = Set((1...9).filter { desktopKey($0) != nil })
   }

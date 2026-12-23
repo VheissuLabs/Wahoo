@@ -91,6 +91,8 @@ Use **Move window and follow** for an existing desktop on the same display. A fu
 
 ## Defaults
 
+The number follows the desktop label in Mission Control. If a fullscreen app sits between Desktop 2 and Desktop 3, **⌘3** still switches to Desktop 3. **⇧⌘3** moves an ordinary window there. Fullscreen windows remain outside Wahoo’s tiling and move commands.
+
 | Keys | What happens |
 | --- | --- |
 | ⌘1 through ⌘9 | Switch to an existing ordinary desktop |

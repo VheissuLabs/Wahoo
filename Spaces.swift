@@ -2,10 +2,33 @@ import Foundation
 
 struct Desktop: Equatable {
   let id: UInt64
-  let number: Int
+  let number: Int?
   let display: Int
   let active: Bool
-  let ordinary: Bool
+  var ordinary: Bool { number != nil }
+
+  // SkyLight lists fullscreen Spaces alongside ordinary desktops. Mission
+  // Control numbers only the latter, continuing across display groups.
+  // Keep unnumbered Spaces so we can still identify a fullscreen source.
+  static func indexed(_ groups: [[String: Any]]) -> [Desktop]? {
+    var result = [Desktop]()
+    var number = 0
+    for (display, group) in groups.enumerated() {
+      guard let spaces = group["Spaces"] as? [[String: Any]],
+        let current = group["Current Space"] as? [String: Any],
+        let activeID = current["id64"] as? UInt64
+      else { return nil }
+      for space in spaces {
+        guard let id = space["id64"] as? UInt64, id != 0, let type = space["type"] as? Int
+        else { return nil }
+        if type == 0 { number += 1 }
+        result.append(
+          Desktop(
+            id: id, number: type == 0 ? number : nil, display: display, active: id == activeID))
+      }
+    }
+    return result
+  }
 }
 
 struct DesktopWindow: Equatable {

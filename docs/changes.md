@@ -15,6 +15,7 @@ To compare layouts without moving anything, slide **Settings → Layout → Prev
 
 ### When a layout looks wrong
 
+- Fullscreen apps no longer take a desktop number. With a fullscreen app between desktops 2 and 3, **⌘3** still goes to Desktop 3. **⇧⌘3**, Raycast, the menu and saved desktop layouts use that same numbering.
 - If a visible tile stays blocked by missing window details, **Check layout** names the affected desktop and app when available. Wahoo retries automatically. [See the warning](troubleshooting.md#a-tile-is-the-wrong-size)
 - Wahoo checks more title-bar positions before a move and accounts for apps that enforce a minimum size against a screen edge.
 - A second copy of Wahoo checks for an existing manager before it starts tiling. Window operations also check whether the Mac is locked.

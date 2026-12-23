@@ -143,7 +143,11 @@ if CommandLine.arguments.contains("--doctor") {
     "Layout", prefs.layout.rawValue, "· gap", prefs.gap, "· padding",
     prefs.edgePadding?.summary ?? "\(prefs.padding) pt")
   print("Event posting allowed", CGPreflightPostEventAccess())
-  print("Desktop indices:", nativeDesktops().map { "\($0.number):\($0.id)\($0.active ? "*" : "")" })
+  print(
+    "Desktop indices:",
+    nativeDesktops().map {
+      "\($0.number.map(String.init) ?? "fullscreen"):\($0.id)\($0.active ? "*" : "")"
+    })
   if let active = NSWorkspace.shared.frontmostApplication {
     print("Front app:", active.localizedName ?? "unknown", "Dock pin:", dockPin(active))
     print("Desktop windows:", desktopWindows(active.processIdentifier) ?? [])

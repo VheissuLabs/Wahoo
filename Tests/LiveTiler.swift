@@ -115,6 +115,9 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       return inventory
     }
     let original = try inventory()
+    try requireTest(
+      desktops.allSatisfy { original.numbers[$0.id] == $0.number },
+      "The tiler and desktop shortcuts disagree about Mission Control numbering")
     do {
       let access = WindowAccess()
       defer { access.release() }

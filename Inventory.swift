@@ -143,6 +143,7 @@ struct Inventory: Equatable {
 
   init?(screens: [Region], onlyPIDs: Set<Int32>? = nil) {
     guard !screens.isEmpty, let groups = displays() as? [[String: Any]], !groups.isEmpty,
+      let desktops = Desktop.indexed(groups),
       let windows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0)
         as? [[String: Any]]
     else { return nil }
@@ -150,29 +151,21 @@ struct Inventory: Equatable {
     var areas = [BoardKey: CGRect]()
     var homes = [UInt64: [Region]]()
     var numbers = [UInt64: Int]()
-    var number = 0
-    for group in groups {
-      guard let current = group["Current Space"] as? [String: Any],
-        let id = current["id64"] as? UInt64,
-        let spaces = group["Spaces"] as? [[String: Any]]
-      else { return nil }
+    // Resolve display bounds and desktop numbers from one SkyLight snapshot.
+    let regions = groups.map { group in
       let label = (group["Display Identifier"] as? String ?? "").lowercased()
-      let matches =
-        groups.count == 1 ? screens : screens.filter { $0.display.lowercased() == label }
-      guard !matches.isEmpty else { return nil }
-      for space in spaces {
-        // Match nativeDesktops() using this same inventory. A second query
-        // could see a different order during a display or Space transition.
-        number += 1
-        guard space["type"] as? Int == 0 else { continue }
-        guard let sid = space["id64"] as? UInt64, sid > 0 else { continue }
-        numbers[sid] = number
-        homes[sid] = matches
-        for region in matches {
-          let key = BoardKey(display: region.display, space: sid)
-          areas[key] = region.area
-          if sid == id { active.insert(key) }
-        }
+      return groups.count == 1 ? screens : screens.filter { $0.display.lowercased() == label }
+    }
+    guard regions.allSatisfy({ !$0.isEmpty }) else { return nil }
+    for desktop in desktops {
+      guard let number = desktop.number else { continue }
+      let matches = regions[desktop.display]
+      numbers[desktop.id] = number
+      homes[desktop.id] = matches
+      for region in matches {
+        let key = BoardKey(display: region.display, space: desktop.id)
+        areas[key] = region.area
+        if desktop.active { active.insert(key) }
       }
     }
     var rows = [WindowRow]()

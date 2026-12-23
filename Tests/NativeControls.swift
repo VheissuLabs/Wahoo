@@ -31,12 +31,62 @@ func trace(_ message: String) { print(message) }
       }
     }
     testHotkeys()
+    testDesktopNumbers()
     testRebinding()
     try testOptionalKeys()
     testWindowCoverage()
     testDeferredLayouts()
     testTitleBar()
     testMenu()
+  }
+
+  static func testDesktopNumbers() {
+    func group(_ ids: [UInt64], active: UInt64) -> [String: Any] {
+      let spaces: [[String: Any]] = ids.map { ["id64": $0, "type": $0 >= 100 ? 4 : 0] }
+      return ["Current Space": ["id64": active], "Spaces": spaces]
+    }
+    // Mission Control keeps Desktop 3 on ID 8, even with fullscreen apps
+    // before, after or in between the numbered desktops.
+    let second = group([104, 96], active: 96)
+    for ids: [UInt64] in [
+      [3, 4, 8, 9, 10], [3, 4, 102, 8, 9, 10], [101, 3, 4, 102, 103, 8, 9, 10, 105],
+    ] {
+      let spaces = Desktop.indexed([group(ids, active: 4), second])!
+      let ordinary = spaces.filter(\.ordinary)
+      precondition(ordinary.compactMap(\.number) == [1, 2, 3, 4, 5, 6])
+      precondition(ordinary.map(\.id) == [3, 4, 8, 9, 10, 96])
+      precondition(ordinary.last?.display == 1 && ordinary.last?.active == true)
+      let destination = ordinary.first { $0.number == 3 }!
+      let source = DesktopWindow(id: 12, spaces: [4], onscreen: true)
+      precondition(
+        planMove([source], desktops: spaces, destination: destination, pinned: false) == .single(12)
+      )
+    }
+    precondition(
+      Desktop.indexed([["Current Space": ["id64": UInt64(3)], "Spaces": [["type": 0]]]]) == nil)
+    var active: UInt64 = 102
+    func read() -> [Desktop] {
+      Desktop.indexed([group([3, 4, 102, 8, 9, 10], active: active)])!
+    }
+    let fullscreen = read().first { $0.active }!
+    precondition(fullscreen.id == 102 && fullscreen.number == nil)
+    let win = DesktopWindow(id: 14, spaces: [102], onscreen: true)
+    let move = planMove([win], desktops: read(), destination: read()[3], pinned: false)
+    precondition(move == .unavailable("Window is fullscreen or on multiple Spaces"))
+    if desktopSessionAvailable() {
+      // Supply both callbacks so this never sends a real keystroke.
+      var sent = [Int]()
+      func send(_ number: Int) -> Bool {
+        sent.append(number)
+        active = 8
+        return true
+      }
+      precondition(focusDesktop(3, desktops: read, sendKey: send) == "Desktop 3")
+      precondition(focusDesktop(3, desktops: read, sendKey: send) == "Desktop 3")
+      precondition(focusDesktop(6, desktops: read, sendKey: send) == "No ordinary Desktop 6")
+      precondition(sent == [3])
+    }
+    print("Fullscreen Spaces leave desktop numbers, move targets and switch keys intact")
   }
 
   static func testInstance() throws {

@@ -41,7 +41,7 @@ Use a resizable window that is easy to identify, then try the following in order
 
 | Check | What it tells you |
 | --- | --- |
-| Open Mission Control and find the destination | Wahoo uses existing ordinary desktops on the same display. Fullscreen Spaces and nonexistent destinations are unavailable. |
+| Open Mission Control and find the destination | Use the number on the desktop label. As of 0.2.0, fullscreen Spaces no longer shift the numbers. Move-and-follow needs an ordinary desktop on the same display. |
 | Press Control and the destination number directly | If macOS does not switch, enable **Switch to Desktop** under **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Set it to Control and that number. |
 | Open **Settings → Shortcuts** in Wahoo | Look for a disabled key, a conflict or a missing Mission Control assignment. Use **Retry** after freeing a key. |
 | Select your destination from **Move focused window to** in the menu | If this works, the move itself is available. Check the shortcut, including screenshot keys and any hotkeys owned by other apps. |

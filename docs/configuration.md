@@ -105,7 +105,7 @@ For example, keep Fib everywhere except Desktop 3.
 }
 ```
 
-These choices follow Wahoo's numbered desktops. If macOS renumbers them, the preference applies to the new occupant of that number. A saved number with no available desktop remains listed until cleared. Only the layout choice is saved. Window IDs and temporary positions stay out of the file.
+These choices follow the numbered desktops in Mission Control. Opening or closing a fullscreen app leaves the numbers alone. If you reorder ordinary desktops, the preference applies to the new occupant of that number. A saved number with no available desktop remains listed until cleared. Only the layout choice is saved. Window IDs and temporary positions stay out of the file.
 
 Wahoo omits `desktopLayouts` when there are no overrides. If you share a config with a Mac running 0.1.1, upgrade it before adding this field. Earlier versions flag it as unknown.
 
