@@ -34,6 +34,7 @@ struct Hotkey: Equatable, Identifiable {
     case .layout(.resize(let size)): return "resize." + size.rawValue
     case .layout(.maximize): return "toggleMaximize"
     case .layout(.undo): return "undoLayout"
+    case .layout(.display(let step)): return "display." + step.rawValue
     }
   }
 
@@ -66,6 +67,11 @@ struct Hotkey: Equatable, Identifiable {
     }
     result.append(Hotkey(unassigned: "Maximize or restore", command: .layout(.maximize)))
     result.append(Hotkey(unassigned: "Undo layout change", command: .layout(.undo)))
+    for step in DisplayStep.allCases {
+      result.append(
+        Hotkey(unassigned: step.rawValue.capitalized + " display", command: .layout(.display(step)))
+      )
+    }
     return result
   }()
 }

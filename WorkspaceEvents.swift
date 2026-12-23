@@ -1,5 +1,15 @@
 import Cocoa
 
+// A locked or background login can temporarily lose its visible desktops.
+// Keep the last known layout until WindowServer is available to this user.
+func desktopSessionAvailable(
+  _ session: [String: Any]? = CGSessionCopyCurrentDictionary() as? [String: Any]
+) -> Bool {
+  guard let session else { return false }
+  return session["CGSSessionScreenIsLocked"] as? Bool != true
+    && session[kCGSessionOnConsoleKey as String] as? Bool != false
+}
+
 // AX registration can wait on another process. Only the resulting short
 // change notifications are delivered on AppKit's main run loop.
 final class WindowEvents {

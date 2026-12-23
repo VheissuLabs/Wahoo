@@ -48,6 +48,12 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 - After plugging in a display, give macOS time to settle. Wahoo rechecks the display geometry and retiles. Turn off **General → Refresh the Dock when a display connects** if you prefer to avoid a Dock restart.
 - For a three-window corner move, select **Fib** and check that there are exactly three tiled windows on that desktop and display. Floating windows do not count toward this requirement.
 
+## A move between displays failed
+
+Wait for the screens to settle and check that the destination is showing an ordinary desktop. The number shortcuts move within the current display. Use **Move focused window to → Other display** or [assign a display shortcut](shortcuts.md#move-between-displays). Test with a resizable window and check its Dock assignment. If the new tile cannot fit alongside the existing windows, try floating the window first.
+
+If the screen arrangement changes while the Mac is locked, let the desktop finish returning after unlock. Wahoo waits for a usable session before retiling.
+
 ## A window keeps floating
 
 Check **Window Rules** for an app or exact-title rule. Finder and several chat apps float by default. To tile one window, choose **Tile this window** in the menu or Option-drag its title bar to a side edge. Change the app’s rule to **Tile** to make it stick for future windows. Fixed-size windows always float.

@@ -79,6 +79,7 @@ enum ShortcutGroup: String, CaseIterable {
   case toggle = "Toggle floating"
   case resize = "Resize a tile"
   case changes = "Maximize and undo"
+  case display = "Move between displays"
 
   init(_ hotkey: Hotkey) {
     switch hotkey.command {
@@ -89,6 +90,7 @@ enum ShortcutGroup: String, CaseIterable {
     case .layout(.focus): self = hotkey.isArrow ? .arrows : .focus
     case .layout(.resize): self = .resize
     case .layout(.maximize), .layout(.undo): self = .changes
+    case .layout(.display): self = .display
     }
   }
   var keys: [Hotkey] { Hotkey.all.filter { ShortcutGroup($0) == self } }
@@ -102,7 +104,7 @@ enum ShortcutGroup: String, CaseIterable {
     case .swap: ["⇧", "⌥", "H", "J", "K", "L"]
     case .toggle: ["⇧", "⌥", "Space"]
     case .stack: ["⌃", "⌥", "⇧", "H", "L"]
-    case .resize, .changes: ["Unassigned"]
+    case .resize, .changes, .display: ["Unassigned"]
     }
   }
 }
@@ -112,7 +114,7 @@ extension Hotkey {
     switch command {
     case .desktop(let number, _): "Desktop \(number)"
     case .layout(.toggle): "Toggle floating"
-    case .layout(.resize), .layout(.maximize), .layout(.undo): name
+    case .layout(.resize), .layout(.maximize), .layout(.undo), .layout(.display): name
     case .layout(.stack(let left)): left ? "Bottom left" : "Bottom right"
     case .layout(.focus(let direction)), .layout(.swap(let direction)):
       ["Left", "Down", "Up", "Right"][direction.rawValue]
@@ -222,7 +224,7 @@ struct ShortcutSettings: View {
         .accessibilityLabel(group.rawValue + " " + legend.joined(separator: " "))
         .accessibilityIdentifier("expand." + group.rawValue)
       toggle(assigned, title: group.rawValue).disabled(assigned.isEmpty)
-    }.frame(height: 50)
+    }.frame(height: 43)
     if open {
       if group == .stack {
         Text("With three Fib tiles, put the focused tile below another window on the chosen side.")

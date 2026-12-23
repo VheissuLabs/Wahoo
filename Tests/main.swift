@@ -821,3 +821,75 @@ checkLayoutEdits(.fib)
 checkLayoutEdits(.dwindle)
 print(
   "Keyboard resize, minimums, maximize, focus, mouse and keyboard undo, ID reuse and close passed")
+
+func checkDisplayTransfers(shared: Bool) throws {
+  let external = BoardKey(display: "external", space: shared ? desktop3.space : 91)
+  let large = CGRect(x: -2560, y: -400, width: 2560, height: 1440)
+  let small = CGRect(x: 0, y: 0, width: 2056, height: 1337)
+  let dest = large.insetBy(dx: 8, dy: 8)
+  var target = window(2, "Notes", external, dest)
+  let moving = window(1, "Editor", desktop3, left)
+  let sibling = window(3, "Browser", desktop3, right)
+  var scene = snapshot([moving, sibling, target, slack], moving.id)
+  scene.displays = ["external": large, "main": small]
+  scene.areas = [external: dest, desktop3: macArea]
+  scene.active = [desktop3, external]
+  var engine = TileEngine(layout: .fib)
+  _ = engine.arrange(scene)
+  let original = engine.targets
+  let move = try DisplayMove.plan(.next, window: moving, in: scene, engine: engine, pinned: false)
+  let reverse = try DisplayMove.plan(
+    .previous, window: moving, in: scene, engine: engine, pinned: false)
+  precondition(move == reverse && move.destination == external && dest.contains(move.frame))
+  precondition(move.frame.minX < 0 && move.frame.width < dest.width && engine.targets == original)
+  var floating = scene
+  floating.focused = slack.id
+  let chat = try DisplayMove.plan(.next, window: slack, in: floating, engine: engine, pinned: false)
+  precondition(chat.frame.size == slack.frame.size && dest.contains(chat.frame))
+  precondition(DisplayMove.translate(dest, from: dest, to: macArea) == macArea)
+  let edge = CGRect(x: dest.maxX - 500, y: dest.minY, width: 500, height: 300)
+  let translated = DisplayMove.translate(edge, from: dest, to: macArea)
+  precondition(translated.maxX == macArea.maxX && translated.minY == macArea.minY)
+  func refuse(_ reason: DisplayMove.Problem, _ test: TileSnapshot, pinned: Bool = false) {
+    do {
+      _ = try DisplayMove.plan(.next, window: moving, in: test, engine: engine, pinned: pinned)
+      preconditionFailure("Unsafe move allowed")
+    } catch { precondition(error as? DisplayMove.Problem == reason) }
+  }
+  var unavailable = scene
+  unavailable.active = [desktop3]
+  refuse(.unavailable, unavailable)
+  unavailable.displays["external"] = nil
+  refuse(.single, unavailable)
+  unavailable = scene
+  unavailable.incomplete = [external]
+  refuse(.missing, unavailable)
+  refuse(.pinned, scene, pinned: true)
+  unavailable.focused = sibling.id
+  refuse(.changed, unavailable)
+  unavailable = scene
+  unavailable.areas[external] = CGRect(x: -250, y: 0, width: 240, height: 130)
+  refuse(.fit, unavailable)
+  var three = scene
+  three.displays["right"] = small.offsetBy(dx: small.width, dy: 0)
+  let rightKey = BoardKey(display: "right", space: 151)
+  three.active.insert(rightKey)
+  three.areas[rightKey] = macArea.offsetBy(dx: small.width, dy: 0)
+  let next = try DisplayMove.plan(.next, window: moving, in: three, engine: engine, pinned: false)
+  precondition(next.destination == rightKey)
+  engine.finishedMove(move, in: scene)
+  scene.windows[0].board = external
+  scene.windows[0].frame = move.frame
+  let result = engine.arrange(scene)
+  precondition(result[sibling.id] == macArea && result[slack.id] == nil && result[moving.id] == nil)
+  target.frame = result[target.id]!
+  precondition(!move.frame.intersects(target.frame) && move.frame.union(target.frame) == dest)
+  let back = try DisplayMove.plan(
+    .previous, window: scene.windows[0], in: scene, engine: engine, pinned: false)
+  precondition(back.destination == desktop3 && back.frame == left)
+}
+try checkDisplayTransfers(shared: true)
+try checkDisplayTransfers(shared: false)
+print(
+  "Cross-display moves, shared and separate Spaces, floating geometry, reflow and unavailable destinations passed"
+)

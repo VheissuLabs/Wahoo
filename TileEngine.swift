@@ -19,6 +19,7 @@ enum LayoutAction: Equatable {
   case resize(TileResize)
   case maximize
   case undo
+  case display(DisplayStep)
 }
 
 struct TileWindow: Equatable {
@@ -26,7 +27,7 @@ struct TileWindow: Equatable {
   let pid: Int32
   var ref: WindowRef { WindowRef(id: id, pid: pid) }
   let name: WindowName
-  let board: BoardKey
+  var board: BoardKey
   var frame: CGRect
   let resizable: Bool
   var visible: Bool
@@ -40,6 +41,7 @@ struct TileSnapshot {
   var incomplete: Set<BoardKey> = []
   var displays: [String: CGRect] = [:]
   var numbers: [UInt64: Int] = [:]
+  var active: Set<BoardKey> = []
   var byID: [ID: TileWindow] { Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) }) }
 
   // Count visible standard windows before placement rules filter out floaters.
@@ -236,6 +238,20 @@ struct TileEngine {
     maximized.removeAll()
   }
 
+  mutating func finishedMove(_ transfer: DisplayMove, in scene: TileSnapshot) {
+    for key in [transfer.source, transfer.destination] {
+      undo[key] = nil
+      maximized[key] = nil
+    }
+    let id = transfer.window.id
+    returning[id] = nil
+    if let original = restore[id], let from = scene.areas[transfer.source],
+      let to = scene.areas[transfer.destination]
+    {
+      restore[id] = DisplayMove.translate(original, from: from, to: to)
+    }
+  }
+
   mutating func finishedRestoring(_ id: ID) { returning[id] = nil }
 
   func placement(_ w: TileWindow) -> Placement {
@@ -335,7 +351,7 @@ struct TileEngine {
         return "Maximize needs a tile with a neighbor"
       }
       maximized[key] = maximized[key] == w.ref ? nil : w.ref
-    case .focus: return "Focus needs a window target"
+    case .focus, .display: return "This command needs a live desktop"
     }
     if action != .maximize { maximized[key] = nil }
     undo[key] = previous

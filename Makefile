@@ -24,7 +24,7 @@ endif
 	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
 test: Bridge.o test-controls test-settings
 	mkdir -p .cache
-	swiftc $(flags) Layout.swift Rules.swift TileEngine.swift Spaces.swift DisplayChanges.swift Tests/main.swift -o .tests
+	swiftc $(flags) Layout.swift Rules.swift TileEngine.swift Spaces.swift DisplayChanges.swift DisplayMove.swift Tests/main.swift -o .tests
 	./.tests
 	clang -I. -fobjc-arc -Wall -framework AppKit -framework Carbon -framework ApplicationServices Tests/Hotkeys.m Bridge.o -o .cache/hotkey-tests
 	.cache/hotkey-tests
@@ -32,7 +32,7 @@ test: Bridge.o test-controls test-settings
 .PHONY: test-live
 test-live: Bridge.o
 	mkdir -p .cache
-	swiftc $(flags) -import-objc-header Bridge.h Layout.swift Spaces.swift Tests/LiveSpaces.swift Bridge.o -o .cache/live-spaces
+	swiftc $(flags) -import-objc-header Bridge.h Layout.swift Spaces.swift WorkspaceEvents.swift Tests/LiveSpaces.swift Bridge.o -o .cache/live-spaces
 	.cache/live-spaces
 
 core=$(filter-out main.swift Controls.swift,$(wildcard *.swift))

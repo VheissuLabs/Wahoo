@@ -82,6 +82,9 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
   }
 
   static func test() throws {
+    guard desktopSessionAvailable() else {
+      throw Failure.test("Unlock the Mac to run the live window checks")
+    }
     let desktops = nativeDesktops()
     guard let source = desktops.first(where: { $0.display == 0 && $0.active && $0.ordinary }),
       let first = desktops.last(where: { $0.display == 0 && !$0.active && $0.ordinary }),
@@ -91,7 +94,14 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       desktops.first(where: { $0.display == 0 && $0.ordinary && !$0.active && $0.id != first.id })
       ?? source
     let area = CGRect(x: screen.area.minX + 64, y: screen.area.minY + 64, width: 864, height: 526)
-    let screens = [Region(display: screen.display, bounds: screen.bounds, area: area)]
+    // Inventory must know about every display, even when all the fixtures
+    // start on the main display. Keep each test area small.
+    let screens = Region.screens().map { region in
+      let fixtureArea = CGRect(
+        x: region.area.minX + 64, y: region.area.minY + 64,
+        width: min(864, region.area.width - 96), height: min(526, region.area.height - 96))
+      return Region(display: region.display, bounds: region.bounds, area: fixtureArea)
+    }
     let a = try Fixture()
     defer { a.stop() }
     let b = try Fixture()
@@ -177,6 +187,34 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
         let originalAgain = try edit(.resize(.narrower))
         try requireTest(originalAgain.near(originalA), "Reverse resize failed")
         print("Live resize, maximize, exact restore and undo on disposable windows passed")
+        if screens.count > 1 {
+          func transfer(_ step: DisplayStep) throws {
+            guard var current = try inventory().snapshot(access),
+              let source = current.byID[a.ref.id],
+              source.ref == a.ref
+            else { throw Failure.test("Missing display fixture") }
+            current.focused = a.ref.id
+            let plan = try DisplayMove.plan(
+              step, window: source, in: current, engine: pointer.engine, pinned: false)
+            if let message = pointer.sendToDisplay(plan, screens: screens, from: current) {
+              throw Failure.test(message)
+            }
+            try scan()
+            let actual = try inventory()
+            try requireTest(
+              actual.rows.contains {
+                $0.ref == a.ref && $0.board == plan.destination && $0.visible
+                  && $0.frame.near(plan.frame)
+              }, "Display move did not match the plan")
+            try requireTest(actual.active == current.active, "Display move switched a Space")
+          }
+          try transfer(.next)
+          _ = try settled(b.ref, at: area)
+          try transfer(.previous)
+          _ = try settled(a.ref, at: originalA)
+          _ = try settled(b.ref, at: originalB)
+          print("Live cross-display move, both reflows and restoration passed")
+        }
         let moved = originalA.offsetBy(dx: originalB.midX - originalA.midX, dy: 30)
         func release(_ from: CGRect, _ to: CGRect, _ behavior: DragBehavior) throws {
           access.place([PlacementRequest(a.ref, to)])

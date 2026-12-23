@@ -88,6 +88,13 @@ Use the ID in `shortcuts` or `disabledKeys`. Wahoo and Raycast can both invoke t
 | `toggleMaximize` | Unassigned | — | Maximize or Restore Tile |
 | `undoLayout` | Unassigned | — | Undo Layout Change |
 
+## Move between displays
+
+| ID | Default | Shortcut text | Raycast command |
+| --- | --- | --- | --- |
+| `display.previous` | Unassigned | — | Move Window to Previous Display |
+| `display.next` | Unassigned | — | Move Window to Next Display |
+
 ## More Raycast and command line actions
 
 These actions have no built-in Wahoo key. You can give them hotkeys in Raycast.

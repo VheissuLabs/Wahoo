@@ -28,6 +28,7 @@ If you report a problem, share only the relevant lines. Review them first. Termi
 ## Stay in control
 
 - **Pause Wahoo** suspends tiling, outlines, shortcut registration and display recovery. The app stays open and retains its permissions and observers.
+- When macOS reports a locked or background login, Wahoo skips tiling scans, defers display recovery and refuses local commands. It checks the current session state again when the desktop returns. [Session check](../WorkspaceEvents.swift)
 - To stop Wahoo completely, choose **Quit Wahoo**. To keep it from reopening at login, turn off **General → Open Wahoo at login** before quitting.
 - To revoke access, open **System Settings → Privacy & Security → Accessibility** and turn off Wahoo. [Apple’s guide to Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
 - Removing the app leaves your configuration and logs on disk. **Show File** reveals the active config. If you use symlinks, check where they lead before deleting anything.

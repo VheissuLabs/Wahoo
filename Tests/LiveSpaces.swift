@@ -4,6 +4,10 @@ import Cocoa
 @main
 enum LiveSpaces {
   static func main() {
+    guard desktopSessionAvailable() else {
+      print("The live Space checks need an unlocked desktop.")
+      exit(2)
+    }
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()

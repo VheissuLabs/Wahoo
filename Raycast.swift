@@ -28,6 +28,8 @@ struct RaycastAction: Equatable {
       case .layout(.resize(let size)): title = "Make Tile " + size.rawValue.capitalized
       case .layout(.maximize): title = "Maximize or Restore Tile"
       case .layout(.undo): title = "Undo Layout Change"
+      case .layout(.display(let step)):
+        title = "Move Window to " + step.rawValue.capitalized + " Display"
       }
       actions.append(Self(id: key.id, title: title, operation: .window(key.command)))
     }

@@ -193,7 +193,7 @@ struct Inventory: Equatable {
     let focus = list.first { $0.id == inspection.focus && $0.pid == front && $0.visible }?.id
     return TileSnapshot(
       areas: areas, windows: list, owners: owners, focused: focus, incomplete: incomplete,
-      displays: screenBounds, numbers: numbers)
+      displays: screenBounds, numbers: numbers, active: active)
   }
 }
 

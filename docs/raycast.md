@@ -23,6 +23,7 @@ Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside
 | Search in Raycast | What it does |
 | --- | --- |
 | **Move Window to Desktop 1** through **9** | Take the focused window to an existing desktop on this display and follow it |
+| **Move Window to Next Display** or **Move Window to Previous Display** | Send it to the desktop open on the neighboring screen |
 | **Switch to Desktop 1** through **9** | Change desktops while leaving windows where they are |
 | **Focus Window Left**, **Down**, **Up** or **Right** | Focus a nearby window |
 | **Swap Tile Left**, **Down**, **Up** or **Right** | Exchange positions with a neighboring tile |

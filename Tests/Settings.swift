@@ -11,6 +11,10 @@ func trace(_ message: String) { print(message) }
     }
     try checkReference()
     let interactive = CommandLine.arguments.contains("--interact")
+    if interactive && !desktopSessionAvailable() {
+      print("Unlock the Mac to run the interactive Settings checks.")
+      exit(2)
+    }
     if interactive && !AXIsProcessTrusted() {
       print("Interactive Settings tests need the test host’s Accessibility permission.")
       exit(2)

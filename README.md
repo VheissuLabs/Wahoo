@@ -143,6 +143,8 @@ Turn on **Settings → Raycast → Enable Raycast commands**, copy the folder pa
 
 **General** includes optional login startup and a temporary desktop number beside the icon. **Refresh the Dock when a display connects** is on by default. It restarts the Dock once after an added display settles to restore desktop shortcuts. Turn it off to keep the Dock running. Wahoo still remaps screens and retiles after display changes.
 
+**Move focused window to → Other display** sends a resizable window to the ordinary desktop already open on your second screen. With three or more screens, choose **Previous display** or **Next display**. Wahoo retiles the two desktops and keeps floating windows floating. [Display controls and shortcuts](docs/shortcuts.md#move-between-displays)
+
 For an app with a single ordinary window, Wahoo briefly assigns the process to the destination Space and immediately releases the assignment. With multiple windows it uses a title-bar drag while switching desktops, then restores the pointer. Custom title bars and covered controls can prevent the gesture. Wahoo checks that the window arrived and reflows the desktop it left, even while that desktop is inactive.
 
 Native fullscreen, windows on multiple Spaces, Dock-assigned apps and moves between displays are excluded from move-and-follow. Missing Accessibility information, app size constraints and cached Mission Control previews can delay or limit a layout. Wahoo uses private SkyLight and Accessibility interfaces that may change with macOS.

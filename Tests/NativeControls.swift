@@ -16,6 +16,10 @@ func trace(_ message: String) { print(message) }
       exit(try ManagerLock(in: folder) == nil ? 0 : 1)
     }
     try testInstance()
+    precondition(!desktopSessionAvailable(nil))
+    precondition(!desktopSessionAvailable(["CGSSessionScreenIsLocked": true]))
+    precondition(!desktopSessionAvailable([kCGSessionOnConsoleKey as String: false]))
+    precondition(desktopSessionAvailable([kCGSessionOnConsoleKey as String: true]))
     testHotkeys()
     testRebinding()
     try testOptionalKeys()

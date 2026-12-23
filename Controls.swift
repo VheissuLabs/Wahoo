@@ -272,7 +272,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func keyPressed(_ index: Int) {
-    if !paused && !recovering { keyboard.press(index) }
+    if !paused && !recovering && desktopSessionAvailable() { keyboard.press(index) }
   }
 
   private func installObservers() {
@@ -357,6 +357,10 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private func recoverScreens() {
     if topology.sleeping { return }
+    guard desktopSessionAvailable() else {
+      waitForScreens(2)
+      return
+    }
     let ids = screenIDs()
     if ids.isEmpty || busy || scanRunning {
       waitForScreens(0.3)
@@ -441,6 +445,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard preferences.raycastCommands, actionPort != nil else {
       return reply("Raycast commands are off.")
     }
+    guard desktopSessionAvailable() else { return reply("Desktop unavailable.") }
     if action.operation == .settings {
       showSettings(nil)
       return reply(nil)
@@ -490,7 +495,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     _ number: Int, move: Bool, expected: ID? = nil,
     completion: ActionPort.Completion? = nil
   ) {
-    guard !paused, !busy, !recovering, !needsAccess, !topology.settling, let service = tiler else {
+    guard !paused, !busy, !recovering, !needsAccess, !topology.settling, desktopSessionAvailable(),
+      let service = tiler
+    else {
       completion?("Wahoo is busy. Try again.")
       return
     }
@@ -536,6 +543,10 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func startWatching() {
     windowEvents.watchRegularApps()
     timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in
+      guard desktopSessionAvailable() else {
+        self?.cancelDrag()
+        return
+      }
       self?.checkAccess()
       self?.schedule(force: false)
     }
@@ -974,6 +985,16 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
       self.updateRows(generation) {
         self.captured = w
+        if let moves = rows.move.submenu, NSScreen.screens.count > 1 {
+          if !moves.items.isEmpty { moves.addItem(.separator()) }
+          let two = NSScreen.screens.count == 2
+          for step in DisplayStep.allCases where !two || step == .next {
+            let title = two ? "Other display" : step.rawValue.capitalized + " display"
+            self.add(title, #selector(Controls.arrangeWindow(_:)), in: moves).representedObject =
+              LayoutAction.display(step)
+          }
+          rows.move.isEnabled = true
+        }
         if self.rulesReadable {
           rows.app.submenu = self.choices(for: w, byTitle: false)
           rows.app.isEnabled = true

@@ -60,14 +60,15 @@ struct RaycastSettings: View {
           SectionLabel("Available actions")
           PreferenceBox {
             PreferenceRow(
-              "Move and switch", "Move a window and follow it, or switch to a desktop from 1 to 9."
+              "Move and switch",
+              "Send a window to another display, or move and follow it to a desktop from 1 to 9."
             ) {
               Image(systemName: "rectangle.on.rectangle").foregroundStyle(Color.accentColor)
             }
             Divider()
             PreferenceRow(
               "Arrange windows",
-              "Focus, swap, stack, toggle floating, select a layout or open Wahoo Settings."
+              "Focus, swap, stack, resize, maximize, undo, toggle floating, select a layout or open Settings."
             ) {
               Image(systemName: "square.grid.2x2").foregroundStyle(Color.accentColor)
             }

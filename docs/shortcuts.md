@@ -70,6 +70,25 @@ For example, these dotfile bindings use Control–Option–Command with H/L, K/J
 }
 ```
 
+## Move between displays
+
+On a Mac with two screens, focus a resizable window and choose **Move focused window to → Other display**. With three or more displays, choose **Previous display** or **Next display**. The order wraps from left to right, then top to bottom for screens at the same horizontal position.
+
+Wahoo moves just that window to the ordinary desktop already active on the destination display. It leaves Mission Control's desktop selection alone. A tile joins the destination layout. A floating window keeps its relative position and size where possible. Wahoo checks the result with WindowServer.
+
+Assign keys under **Move between displays** if you like. For example, try Control–Option–Command with the bracket keys.
+
+```json
+{
+  "shortcuts": {
+    "display.previous": "ctrl+option+cmd+[",
+    "display.next": "ctrl+option+cmd+]"
+  }
+}
+```
+
+Use **Move window and follow** for an existing desktop on the same display. A fullscreen destination, a Dock assignment, a fixed-size window or an incomplete window list may prevent a display move.
+
 ## Defaults
 
 | Keys | What happens |

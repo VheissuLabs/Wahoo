@@ -147,11 +147,16 @@ final class Tiler {
     _ screens: [Region], force: Bool = false, drag: WindowDrag? = nil, action: LayoutAction? = nil,
     expected: WindowRef? = nil
   ) -> String? {
-    guard onlyPIDs != nil || NSEvent.pressedMouseButtons == 0 else { return nil }
+    guard desktopSessionAvailable() else { return action == nil ? nil : "Desktop unavailable" }
+    guard onlyPIDs != nil || NSEvent.pressedMouseButtons == 0 else {
+      return action == nil ? nil : "Mouse button held"
+    }
     guard let inventory = Inventory(screens: screens, onlyPIDs: onlyPIDs) else {
       return "Waiting for desktops"
     }
-    if inventory.active.isEmpty && onlyPIDs == nil { return nil }
+    if inventory.active.isEmpty && onlyPIDs == nil {
+      return action == nil ? nil : "Switch to an ordinary desktop"
+    }
     if action == nil && !force && drag == nil && !pending && inventory == lastInventory
       && Date().timeIntervalSince(lastInspection) < 5
     {
@@ -173,7 +178,18 @@ final class Tiler {
         !snapshot.incomplete.contains(w.board),
         expected == nil || w.ref == expected
       else { return "Focused window changed" }
-      if case .focus(let direction) = action {
+      if case .display(let step) = action {
+        guard let app = NSRunningApplication(processIdentifier: w.pid), app.isActive else {
+          return "Focused window changed"
+        }
+        do {
+          let transfer = try DisplayMove.plan(
+            step, window: w, in: snapshot, engine: engine, pinned: dockPin(app))
+          return sendToDisplay(transfer, screens: screens, from: snapshot)
+        } catch let problem as DisplayMove.Problem { return problem.rawValue } catch {
+          return "Cannot plan display move"
+        }
+      } else if case .focus(let direction) = action {
         if let id = engine.neighbour(
           w, direction: direction, windows: snapshot.windows, swap: false),
           let other = windows[id]
@@ -230,5 +246,45 @@ final class Tiler {
       if count < 3 { pending = true } else { engine.finishedRestoring(r.id) }
     }
     return nil
+  }
+
+  func sendToDisplay(_ transfer: DisplayMove, screens: [Region], from scene: TileSnapshot)
+    -> String?
+  {
+    let ref = transfer.window
+    guard desktopSessionAvailable(), NSEvent.pressedMouseButtons == 0,
+      let fresh = Inventory(screens: screens, onlyPIDs: onlyPIDs),
+      fresh.active == scene.active, fresh.areas == scene.areas,
+      fresh.rows.contains(where: { $0.ref == ref && $0.visible && $0.board == transfer.source }),
+      let details = access.inspect([ref]), let detail = details.windows?.first, detail.eligible,
+      detail.resizable == true,
+      onlyPIDs?.contains(ref.pid) ?? (fresh.front == ref.pid && details.focus == ref.id)
+    else { return "Window or display changed" }
+    access.place([PlacementRequest(ref, transfer.frame)])
+    let arrived = waitUntil {
+      guard let frame = visibleFrame(of: ref),
+        let screen = scene.displays[transfer.destination.display],
+        screen.contains(CGPoint(x: frame.midX, y: frame.midY)),
+        nativeMembership(ref.id) == [transfer.destination.space]
+      else { return false }
+      return true
+    }
+    lastInventory = nil
+    misses[ref.id] = nil
+    guard arrived else {
+      // A refused move can still leave the source window resized. Restore
+      // only while that exact window remains on its original active desktop.
+      if let previous = scene.byID[ref.id], previous.ref == ref, desktopSessionAvailable(),
+        NSEvent.pressedMouseButtons == 0,
+        let current = Inventory(screens: screens, onlyPIDs: onlyPIDs),
+        current.active == scene.active,
+        current.rows.contains(where: { $0.ref == ref && $0.board == transfer.source && $0.visible })
+      {
+        access.place([PlacementRequest(ref, previous.frame)])
+      }
+      return "Could not confirm the display move"
+    }
+    engine.finishedMove(transfer, in: scene)
+    return scan(screens, force: true)
   }
 }
