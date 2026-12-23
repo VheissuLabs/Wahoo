@@ -1,0 +1,653 @@
+import CoreGraphics
+import Foundation
+
+let area = CGRect(x: 8, y: 8, width: 1208, height: 808)
+let pair = Tree.update(nil, windows: [1, 2], focus: nil, in: area)!
+let three = Tree.update(pair, windows: [1, 2, 3], focus: 2, in: area)!
+let frames = three.frames(area)
+precondition(frames[1] == CGRect(x: 8, y: 8, width: 600, height: 808))
+precondition(frames[3] == CGRect(x: 616, y: 416, width: 600, height: 400))
+precondition(three.prune([1, 3])?.frames(area)[3] == pair.frames(area)[2])
+precondition(Tree.update(pair, windows: [2, 1, 3], focus: 1, in: area)?.ids == [1, 3, 2])
+precondition(three.prune([]) == nil)
+for name in ["Slack", "Discord", "Finder", "Microsoft Teams", "Messages"] {
+  precondition(floats(name, title: ""))
+}
+precondition(!floats("Zen", title: "Settings"))
+precondition(floats("Terminal", title: "Preferences"))
+print("Layout and floating checks passed")
+// Desktop 5 on this Mac had SkyLight ID 10, not 5.
+let source = Desktop(id: 8, number: 3, display: 0, active: true, ordinary: true)
+let target = Desktop(id: 10, number: 5, display: 0, active: false, ordinary: true)
+let fullscreen = Desktop(id: 11, number: 6, display: 0, active: false, ordinary: false)
+let otherDisplay = Desktop(id: 13, number: 7, display: 1, active: true, ordinary: true)
+let spaces = [source, target, fullscreen, otherDisplay]
+let primaryWindow = DesktopWindow(id: 179, spaces: [8], onscreen: true)
+let sibling = DesktopWindow(id: 200, spaces: [10], onscreen: false)
+let sticky = DesktopWindow(id: 101, spaces: [8, 10], onscreen: true)
+func plan(_ windows: [DesktopWindow], _ dest: Desktop = target, pinned: Bool = false) -> MovePlan {
+  planMove(windows, desktops: spaces, destination: dest, pinned: pinned)
+}
+precondition(plan([primaryWindow]) == .single(179))
+precondition(plan([primaryWindow, sibling]) == .individual(179))
+precondition(plan([sibling, primaryWindow]) == .individual(179))
+precondition(
+  plan([primaryWindow], otherDisplay) == .unavailable("Choose a desktop on this display"))
+precondition(plan([primaryWindow], fullscreen) == .unavailable("Desktop unavailable"))
+precondition(plan([primaryWindow], pinned: true) == .unavailable("App assigned in Dock"))
+precondition(plan([sibling]) == .unavailable("No visible window"))
+precondition(plan([]) == .unavailable("No visible window"))
+precondition(plan([sticky]) == .unavailable("Window is fullscreen or on multiple Spaces"))
+var assignments: [UInt64] = []
+func record(_ id: UInt64) -> Int32 {
+  assignments.append(id)
+  return 0
+}
+precondition(
+  relocateSingleWindow(
+    target.id, assign: record,
+    arrived: {
+      precondition(assignments == [10, 0])
+      return true
+    }) == nil)
+assignments.removeAll()
+precondition(relocateSingleWindow(0, assign: record, arrived: { false }) == "Desktop unavailable")
+precondition(assignments.isEmpty)
+precondition(
+  relocateSingleWindow(
+    10,
+    assign: { sid in
+      assignments.append(sid)
+      return 3
+    }, arrived: { false }) == "Move failed (3)")
+precondition(assignments == [10])
+assignments.removeAll()
+precondition(
+  relocateSingleWindow(
+    10,
+    assign: { sid in
+      assignments.append(sid)
+      return assignments.count == 2 ? 1 : 0
+    }, arrived: { true }) == nil)
+precondition(assignments == [10, 0, 0])
+precondition(
+  relocateSingleWindow(10, assign: { $0 == 0 ? 1 : 0 }, arrived: { true })
+    == "Could not release app assignment")
+print("Native Space selection and assignment cleanup checks passed")
+
+let macArea = CGRect(x: 8, y: 48, width: 2040, height: 1273)
+let left = CGRect(x: 8, y: 48, width: 1016, height: 1273)
+let right = CGRect(x: 1032, y: 48, width: 1016, height: 1273)
+let desktop4 = BoardKey(display: "main", space: 9)
+let desktop3 = BoardKey(display: "main", space: 8)
+let picture = BoardKey(display: "other", space: 18)
+func window(
+  _ id: ID, _ app: String, _ board: BoardKey, _ rect: CGRect, title: String = "",
+  resize: Bool = true, pid: Int32? = nil
+) -> TileWindow {
+  TileWindow(
+    id: id, pid: pid ?? Int32(id), name: WindowName(app: app, bundle: "app.\(app)", title: title),
+    board: board, frame: rect, resizable: resize, visible: board != desktop4)
+}
+func snapshot(_ list: [TileWindow], _ focus: ID? = nil, missing: [ID: Int32] = [:]) -> TileSnapshot
+{
+  TileSnapshot(
+    areas: [desktop4: macArea, desktop3: macArea, picture: area], windows: list,
+    owners: Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0.pid) }).merging(missing) {
+      x, _ in x
+    }, focused: focus)
+}
+let editor = window(363, "Editor", desktop4, left)
+let browser4 = window(179, "Browser", desktop4, right)
+let browser3 = window(179, "Browser", desktop3, right)
+let slack = window(68, "Slack", desktop3, CGRect(x: 15, y: 210, width: 650, height: 750))
+let mail = window(71, "Mail", picture, area)
+let dialog = window(98, "Terminal", desktop4, right, resize: false)
+let before = snapshot([editor, browser4, slack, mail, dialog])
+precondition(before.windowsWithNeighbors.isEmpty)
+precondition(
+  snapshot([browser3, slack, mail, editor]).windowsWithNeighbors == [browser3.ref, slack.ref])
+var hiddenChat = slack
+hiddenChat.visible = false
+precondition(snapshot([browser3, hiddenChat, mail, editor]).windowsWithNeighbors.isEmpty)
+print(
+  "Focus outline visibility for one window, floating windows, hidden windows and separate Spaces passed"
+)
+var layout = TileEngine()
+precondition(layout.arrange(before).isEmpty)
+precondition(layout.targets[363] == left && layout.targets[179] == right)
+precondition(
+  layout.arrange(snapshot([browser3, editor, slack, mail, dialog], 179)) == [
+    363: macArea, 179: macArea,
+  ])
+precondition(layout.arrange(before).isEmpty)
+precondition(layout.targets[363] == left && layout.targets[179] == right)
+precondition(
+  layout.arrange(snapshot([editor, slack, mail], nil, missing: [179: 179])) == [363: macArea])
+precondition(layout.arrange(before).isEmpty)
+var partial = snapshot([editor, browser3, mail])
+partial.incomplete.insert(desktop4)
+precondition(layout.arrange(partial) == [179: macArea])
+precondition(layout.targets[179] == macArea)
+precondition(layout.arrange(before).isEmpty)
+precondition(layout.targets[68] == nil && layout.targets[98] == nil)
+let reconstructed = Tree.recover([363: left, 179: right])
+precondition(reconstructed?.prune([363])?.frames(macArea) == [363: macArea])
+precondition(reconstructed?.prune([179])?.frames(macArea) == [179: macArea])
+precondition(Tree.recover([1: left, 2: macArea]) == nil)
+precondition(Tree.recover(frames)?.frames(area) == frames)
+precondition(Tree.recover(frames)?.prune([1, 3])?.frames(area)[3] == pair.frames(area)[2])
+print("Inactive Desktop 4 reflow, partial inventory, restoration and floating regressions passed")
+
+var boardLayout = TileEngine()
+let a = window(10, "A", desktop3, left)
+let b = window(20, "B", desktop3, right)
+let c = window(30, "C", desktop3, left)
+let two = snapshot([a, b, slack], 10)
+precondition(boardLayout.arrange(two).isEmpty)
+let extra = boardLayout.arrange(snapshot([c, b, slack, a], 30))
+precondition(extra[30]?.minX == 8 && extra[30]!.minY > 48)
+precondition(boardLayout.targets[20] == right)
+precondition(boardLayout.arrange(two).isEmpty)
+precondition(boardLayout.neighbour(a, direction: .right, windows: two.windows, swap: true) == 20)
+precondition(boardLayout.neighbour(b, direction: .left, windows: two.windows, swap: false) == 10)
+precondition(
+  boardLayout.neighbour(slack, direction: .left, windows: two.windows, swap: true) == nil)
+boardLayout.swap(a, with: 20)
+precondition(boardLayout.arrange(two) == [10: right, 20: left])
+boardLayout.swap(a, with: 20)
+_ = boardLayout.arrange(two)
+var narrow = a
+narrow.frame.size.width = 735
+boardLayout.resize(narrow)
+let adjusted = boardLayout.arrange(snapshot([narrow, b], 10))
+precondition(adjusted[20]!.minX == 751 && adjusted[20]!.width == 1297)
+boardLayout.learnMinimum(
+  10, actual: CGRect(x: 8, y: 48, width: 920, height: 1273), requested: narrow.frame)
+_ = boardLayout.arrange(two)
+precondition(boardLayout.targets[10]!.width == 920)
+boardLayout.toggle(a)
+precondition(boardLayout.arrange(two)[20] == macArea)
+precondition(boardLayout.targets[10] == nil)
+boardLayout.toggle(a)
+_ = boardLayout.arrange(two)
+precondition(boardLayout.targets[10]!.width == 920)
+boardLayout.toggle(slack)
+_ = boardLayout.arrange(two)
+var boxed = slack
+boxed.frame = boardLayout.targets[68]!
+boardLayout.toggle(boxed)
+precondition(boardLayout.arrange(snapshot([a, b, boxed]))[68] == slack.frame)
+precondition(boardLayout.arrange(two)[68] == nil)
+boardLayout.toggle(a)
+_ = boardLayout.arrange(two)
+_ = boardLayout.arrange(snapshot([window(10, "New", desktop3, left, pid: 500), b]))
+precondition(boardLayout.targets[10] == right)
+precondition(boardLayout.limits[10] == nil)
+print("Dwindle focus, swap, divider resize, minimum size, temporary floats and ID reuse passed")
+
+func checkRules() throws {
+  let name = WindowName(
+    app: "Slack", bundle: "com.tinyspeck.slackmacgap", title: "[One] · (a+b)* $1")
+  let another = WindowName(app: "Slack", bundle: name.bundle, title: "Other")
+  let copy = WindowName(app: "Other", bundle: "other", title: name.title)
+  var prefs = Rules()
+  precondition(prefs.placement(for: name) == .float)
+  precondition(
+    WindowName(app: "Equipo", bundle: "com.microsoft.teams2", title: "").defaultPlacement == .float)
+  prefs.set(.tile, for: name, byTitle: false)
+  prefs.set(.float, for: name, byTitle: true)
+  precondition(prefs.placement(for: name) == .float)
+  precondition(prefs.placement(for: another) == .tile)
+  precondition(prefs.placement(for: copy) == .tile)
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  let file = directory.appendingPathComponent("test.json")
+  defer { try? FileManager.default.removeItem(at: directory) }
+  try prefs.save(to: file)
+  var loaded = try Rules.load(from: file)
+  precondition(loaded == prefs)
+  let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+  precondition(mode == 0o600)
+  loaded.remove(loaded.rule(for: name, byTitle: true)!)
+  precondition(loaded.placement(for: name) == .tile)
+  loaded.set(nil, for: name, byTitle: false)
+  precondition(loaded.placement(for: name) == .float && loaded.entries.isEmpty)
+  try Data("broken".utf8).write(to: file)
+  precondition((try? Rules.load(from: file)) == nil)
+}
+try checkRules()
+print("Persistent app and exact-title rule checks passed")
+
+for count in 1...24 {
+  let ids = (1...count).map { ID($0) }
+  for rect in [area, macArea, CGRect(x: -1024, y: -244, width: 960, height: 1420)] {
+    let tree = Tree.update(nil, windows: ids, focus: nil, in: rect)!
+    let tiles = tree.frames(rect)
+    precondition(Set(tree.ids) == Set(tiles.keys))
+    precondition(Tree.recover(tiles)?.frames(rect) == tiles)
+    for (id, box) in tiles {
+      precondition(box.width >= minimumTile.width && box.height >= minimumTile.height)
+      precondition(rect.contains(box))
+      precondition(!tiles.contains { $0.key != id && $0.value.intersects(box) })
+    }
+  }
+}
+print("Layout geometry and reconstruction checks passed")
+
+// Fib fills slots by arrival on this Space, even when the incoming window
+// has an older ID, a floating app is focused, or z-order is different.
+func checkFib() {
+  let one = window(40, "One", desktop3, area)
+  let two = window(30, "Two", desktop3, area)
+  let three = window(20, "Three", desktop3, area)
+  let four = window(10, "Four", desktop3, area)
+  let five = window(5, "Five", desktop3, area)
+  var inherited = TileEngine(layout: .fib)
+  precondition(inherited.arrange(before).isEmpty)
+  precondition(inherited.targets[editor.id] == left && inherited.targets[browser4.id] == right)
+  precondition(Tree.fib([40, 30, 20, 10])?.clockwiseOrder == [40, 30, 20, 10])
+  var fib = TileEngine(layout: .fib)
+  func feed(_ windows: [TileWindow], _ focus: ID? = nil, missing: [ID: Int32] = [:]) {
+    var state = snapshot(windows + [slack, mail], focus, missing: missing)
+    state.areas[desktop3] = area
+    _ = fib.arrange(state)
+    precondition(fib.targets[slack.id] == nil && fib.targets[mail.id] == area)
+  }
+  let tl = CGRect(x: 8, y: 8, width: 600, height: 400)
+  let tr = CGRect(x: 616, y: 8, width: 600, height: 400)
+  let br = CGRect(x: 616, y: 416, width: 600, height: 400)
+  let bl = CGRect(x: 8, y: 416, width: 600, height: 400)
+  feed([one], one.id)
+  precondition(fib.targets[one.id] == area)
+  feed([two, one], two.id)
+  precondition(
+    fib.targets[one.id] == pair.frames(area)[1] && fib.targets[two.id] == pair.frames(area)[2])
+  feed([one, two], one.id)
+  feed([three, one, two], three.id)
+  precondition(
+    fib.targets[one.id] == pair.frames(area)[1] && fib.targets[two.id] == tr
+      && fib.targets[three.id] == br)
+  let all = [three, two, four, one]
+  feed(all, four.id)
+  let grid: [ID: CGRect] = [one.id: tl, two.id: tr, three.id: br, four.id: bl, mail.id: area]
+  precondition(fib.targets == grid)
+  feed(all.reversed(), slack.id)
+  precondition(fib.targets == grid)
+  feed([five] + all, five.id)
+  precondition(fib.targets[one.id]!.union(fib.targets[five.id]!) == tl)
+  precondition(
+    fib.targets[two.id] == tr && fib.targets[three.id] == br && fib.targets[four.id] == bl)
+  feed(all)
+  precondition(fib.targets == grid)
+  // Minimize / restore, a temporary float, then source reflow after a move.
+  feed([one, two, three], one.id, missing: [four.id: four.pid])
+  precondition(fib.targets[one.id] == pair.frames(area)[1])
+  feed(all, three.id)
+  precondition(fib.targets == grid)
+  fib.toggle(two)
+  feed(all, one.id)
+  precondition(
+    fib.targets[two.id] == nil && fib.targets[three.id] == tr && fib.targets[four.id] == br)
+  fib.toggle(two)
+  feed(all)
+  precondition(fib.targets == grid)
+  let away = window(four.id, "Four", desktop4, bl)
+  feed([one, two, three, away])
+  precondition(fib.targets[four.id] == macArea && fib.targets[one.id] == pair.frames(area)[1])
+  feed(all)
+  precondition(fib.targets == grid)
+  fib.swap(three, with: four.id)
+  feed(all, three.id)
+  precondition(fib.targets[three.id] == bl && fib.targets[four.id] == br)
+  fib.swap(four, with: three.id)
+  feed(all)
+  precondition(fib.targets == grid)
+  var wider = one
+  wider.frame = CGRect(x: 8, y: 8, width: 660, height: 400)
+  fib.resize(wider)
+  feed(all)
+  precondition(fib.targets[four.id]!.width == 660 && fib.targets[two.id]!.width == 540)
+  fib.select(.dwindle)
+  feed(all)
+  precondition(fib.targets[one.id]?.height == area.height)
+  fib.select(.fib)
+  feed(all)
+  precondition(fib.targets == grid)
+  // A narrow app may force an alternate axis. Never overlap its neighbours.
+  for count in 1...18 {
+    let ids = (1...count).map { ID($0) }
+    let tree = Tree.fib(ids)!
+    let regions = tree.frames(macArea)
+    precondition(regions.count == count)
+    for (id, region) in regions {
+      precondition(macArea.contains(region))
+      precondition(!regions.contains { $0.key != id && $0.value.intersects(region) })
+    }
+  }
+}
+checkFib()
+print(
+  "Clockwise Fib 1–2 / 4–3, fifth split, focus, float, resize, swap, mode change and move checks passed"
+)
+
+func checkDisplayChanges() {
+  var watch = DisplayChanges()
+  let main: Set<String> = ["internal"]
+  let pair: Set<String> = ["internal", "external"]
+  watch.start(main)
+  precondition(!watch.observe(main))
+  precondition(watch.observe(pair))
+  precondition(watch.observe(pair))
+  precondition(watch.finish(pair) == .added)
+  precondition(watch.finish(pair) == nil && !watch.observe(pair))
+  watch.sleep()
+  precondition(!watch.observe(main))
+  watch.wake()
+  precondition(!watch.observe(pair))
+  precondition(watch.observe(main))
+  precondition(watch.finish(main) == .removed)
+  precondition(watch.observe(pair))
+  precondition(watch.observe(main))
+  precondition(watch.finish(pair) == nil && watch.finish(main) == .unchanged)
+  precondition(watch.observe(["projector"]) && watch.finish(["projector"]) == .replaced)
+  precondition(!watch.observe([]))
+}
+checkDisplayChanges()
+print("Display attach, detach, sleep, transient reconnect and duplicate notification checks passed")
+
+// Simulate a monitor mounted above and to the left of the Mac. Verify tile
+// coordinates and board removal as the same windows migrate between displays.
+func checkDisplayFrames() {
+  for mode in TileLayout.allCases {
+    var engine = TileEngine(layout: mode)
+    let a = window(200, "One", desktop3, left)
+    let b = window(201, "Two", desktop3, right)
+    func view(_ group: [TileWindow], external: CGRect? = nil) -> TileSnapshot {
+      var boards = [desktop3: macArea]
+      boards[picture] = external
+      return TileSnapshot(
+        areas: boards, windows: group, owners: [200: 200, 201: 201, 68: 68], focused: 200)
+    }
+    precondition(engine.arrange(view([a, b, slack])).isEmpty)
+    let monitor = CGRect(x: -2040, y: -840, width: 1816, height: 1124)
+    let second = window(201, "Two", picture, right)
+    let attached = engine.arrange(view([a, second, slack], external: monitor))
+    precondition(attached == [200: macArea, 201: monitor])
+    let vertical = CGRect(x: -1080, y: 16, width: 1064, height: 1820)
+    let rotated = engine.arrange(view([a, second, slack], external: vertical))
+    precondition(rotated[201] == vertical)
+    let back = engine.arrange(
+      view([window(200, "One", desktop3, macArea), window(201, "Two", desktop3, vertical), slack]))
+    precondition(back == [200: left, 201: right])
+    precondition(engine.boards[picture] == nil && engine.targets[slack.id] == nil)
+  }
+}
+checkDisplayFrames()
+print("Fib and Dwindle placement across attach, rotation and disconnection passed")
+
+func testMouse() {
+  let origin = CGPoint(x: 200, y: 59)
+  let destination = CGPoint(x: 1530, y: 490)
+  let drop = WindowDrag(start: origin, end: destination, behavior: .swap, resize: true)
+  precondition(DragBehavior.swap.withOption(true) == .float)
+  precondition(DragBehavior.float.withOption(true) == .swap)
+  precondition(DragBehavior.swap.withOption(false) == .swap)
+  var moved = a
+  moved.frame.origin = CGPoint(x: 1030, y: 480)
+  var movedSlack = slack
+  movedSlack.frame.origin = destination
+  var resized = a
+  resized.frame.size.width += 76
+  let after = snapshot([moved, b, slack], a.id)
+  for kind in TileLayout.allCases {
+    var initial = TileEngine(layout: kind)
+    precondition(initial.arrange(two).isEmpty)
+    let gapPoint = CGPoint(x: left.maxX + 3, y: left.midY)
+    precondition(initial.dropTarget(drop, from: two, to: after)?.frame == right)
+    precondition(initial.dropTarget(drop, from: two, to: two) == nil)
+    precondition(initial.dropTarget(drop, from: two, to: snapshot([a, b, movedSlack])) == nil)
+    precondition(
+      initial.dropTarget(
+        WindowDrag(start: origin, end: gapPoint, behavior: .swap, resize: false), from: two,
+        to: after) == nil)
+    precondition(
+      initial.dropTarget(
+        WindowDrag(start: origin, end: destination, behavior: .snapBack, resize: false), from: two,
+        to: after) == nil)
+    precondition(initial.arrange(two).isEmpty)
+    var swap = initial
+    precondition(swap.finishDrag(drop, from: two, to: after))
+    precondition(swap.arrange(after) == [a.id: right, b.id: left])
+    precondition(swap.arrange(two) == [a.id: right, b.id: left])
+    var floating = initial
+    let pull = WindowDrag(start: origin, end: destination, behavior: .float, resize: true)
+    precondition(initial.dropTarget(pull, from: two, to: after) == nil)
+    precondition(floating.finishDrag(pull, from: two, to: after))
+    precondition(floating.arrange(after) == [b.id: macArea])
+    precondition(floating.placement(moved) == .float)
+    floating.toggle(moved)
+    precondition(floating.arrange(after)[a.id] == left)
+    var edge = initial
+    let resize = WindowDrag(
+      start: CGPoint(x: left.maxX, y: left.midY),
+      end: CGPoint(x: left.maxX + 76, y: left.midY), behavior: .swap, resize: true)
+    let larger = snapshot([resized, b, slack], a.id)
+    precondition(initial.dropTarget(resize, from: two, to: larger) == nil)
+    precondition(edge.finishDrag(resize, from: two, to: larger))
+    _ = edge.arrange(larger)
+    precondition(edge.targets[a.id] == resized.frame)
+    precondition(edge.targets[b.id]?.minX == resized.frame.maxX + defaultGap)
+    var missing = after
+    missing.incomplete.insert(desktop3)
+    precondition(initial.dropTarget(drop, from: two, to: missing) == nil)
+    let otherSpace = window(b.id, "B", desktop4, right)
+    precondition(initial.dropTarget(drop, from: two, to: snapshot([moved, otherSpace])) == nil)
+    precondition(!initial.finishDrag(drop, from: two, to: missing))
+    precondition(!initial.finishDrag(drop, from: two, to: snapshot([a, b, movedSlack])))
+    precondition(!initial.finishDrag(drop, from: two, to: two))
+    precondition(
+      !initial.finishDrag(
+        WindowDrag(start: origin, end: CGPoint(x: 900, y: 500), behavior: .swap, resize: true),
+        from: two, to: after))
+    precondition(
+      !initial.finishDrag(
+        WindowDrag(start: origin, end: destination, behavior: .snapBack, resize: true), from: two,
+        to: after))
+    precondition(
+      !initial.finishDrag(
+        WindowDrag(start: resize.start, end: resize.end, behavior: .swap, resize: false), from: two,
+        to: larger))
+    let reused = snapshot([window(a.id, "Other", desktop3, moved.frame, pid: 999), b, slack])
+    precondition(initial.dropTarget(drop, from: two, to: reused) == nil)
+    precondition(!initial.finishDrag(drop, from: two, to: reused))
+    precondition(initial.arrange(two).isEmpty)
+  }
+}
+testMouse()
+print("Mouse swap, Option-float at drop point, edge resize and rejected gestures passed")
+for spacing: CGFloat in [0, 1, 7, 8, 17, 40] {
+  for count in 1...12 {
+    let ids = (1...count).map { ID($0) }
+    for tree in [
+      Tree.fib(ids)!, Tree.update(nil, windows: ids, focus: nil, in: macArea, gap: spacing)!,
+    ] {
+      let frames = tree.frames(macArea, gap: spacing)
+      precondition(frames.count == count)
+      precondition(Tree.recover(frames, gap: spacing)?.frames(macArea, gap: spacing) == frames)
+    }
+  }
+  var engine = TileEngine(layout: .fib)
+  _ = engine.arrange(two)
+  engine.gap = spacing
+  _ = engine.arrange(two)
+  precondition(engine.targets[b.id]!.minX - engine.targets[a.id]!.maxX == spacing)
+}
+print("Configurable gap, zero-gap recovery and live layout geometry passed")
+
+func checkEdgeDrops() {
+  for kind in TileLayout.allCases {
+    for count in 1...6 {
+      // A floating app returns to a live desktop containing zero or more tiles.
+      var engine = TileEngine(layout: kind)
+      var others = (1..<count).map { window(ID($0), "App\($0)", desktop3, macArea) }
+      _ = engine.arrange(snapshot(others + [slack]))
+      for i in others.indices { others[i].frame = engine.targets[others[i].id]! }
+      var before = snapshot(others + [slack], slack.id)
+      before.displays = ["main": CGRect(x: 0, y: 0, width: 2056, height: 1329)]
+      precondition(engine.arrange(before).isEmpty)
+      let original = engine.targets
+      let start = CGPoint(x: slack.frame.minX + 45, y: slack.frame.minY + 14)
+      for x: CGFloat in [1, 2055] {
+        for y: CGFloat in [110, 665, 1200] {
+          let end = CGPoint(x: x, y: y)
+          let drag = WindowDrag(
+            start: start, end: end, behavior: .float, resize: true, option: true)
+          var after = before
+          var moving = slack
+          moving.frame.origin = CGPoint(x: x - 45, y: y - 14)
+          after.windows[others.count] = moving
+          let target = engine.dropTarget(drag, from: before, to: after)!
+          precondition(
+            target.zone.contains(end) && target.frame.minY <= y + 4 && target.frame.maxY >= y - 4)
+          precondition(
+            x < 100 ? target.frame.minX == macArea.minX : target.frame.maxX == macArea.maxX)
+          precondition(engine.placement(slack) == .float && engine.targets == original)
+          var applied = engine
+          precondition(applied.finishDrag(drag, from: before, to: after))
+          _ = applied.arrange(after)
+          precondition(applied.placement(slack) == .tile && applied.targets.count == count)
+          precondition(applied.targets[slack.id] == target.frame && applied.rules == engine.rules)
+          _ = applied.arrange(after)
+          precondition(applied.targets[slack.id] == target.frame)
+          var ordinary = drag
+          ordinary.option = false
+          precondition(engine.dropTarget(ordinary, from: before, to: after) == nil)
+          precondition(!engine.finishDrag(ordinary, from: before, to: after))
+          precondition(engine.dropTarget(drag, from: before, to: before) == nil)
+          for away: CGFloat in [-1, 120, 1876, 2056] {
+            let outside = WindowDrag(
+              start: start, end: CGPoint(x: away, y: y), behavior: .float, resize: true,
+              option: true)
+            precondition(engine.dropTarget(outside, from: before, to: after) == nil)
+          }
+          var partial = after
+          partial.incomplete.insert(desktop3)
+          precondition(engine.dropTarget(drag, from: before, to: partial) == nil)
+        }
+      }
+    }
+    // An Option-drag starting on a tile always pulls it out, even near the side.
+    var trial = TileEngine(layout: kind)
+    precondition(trial.arrange(two).isEmpty)
+    var out = a
+    out.frame.origin = CGPoint(x: 645, y: 150)
+    let moved = snapshot([out, b], a.id)
+    let pull = WindowDrag(
+      start: CGPoint(x: 300, y: 60), end: CGPoint(x: 2055, y: 160),
+      behavior: .float, resize: true, option: true)
+    precondition(trial.dropTarget(pull, from: two, to: moved) == nil)
+    precondition(trial.finishDrag(pull, from: two, to: moved))
+    _ = trial.arrange(moved)
+    precondition(trial.placement(out) == .float)
+    let full = window(b.id, "B", desktop3, macArea)
+    let free = snapshot([out, full], a.id)
+    var back = out
+    back.frame.origin = CGPoint(x: 1900, y: 75)
+    let ready = snapshot([back, full], a.id)
+    let edge = WindowDrag(
+      start: CGPoint(x: 800, y: 162), end: CGPoint(x: 2055, y: 87),
+      behavior: .float, resize: true, option: true)
+    precondition(trial.dropTarget(edge, from: free, to: ready)?.frame == right)
+    precondition(trial.finishDrag(edge, from: free, to: ready))
+    _ = trial.arrange(ready)
+    precondition(trial.targets[a.id] == right && trial.targets[b.id] == left)
+    trial.toggle(back)
+    precondition(trial.arrange(ready)[a.id] == out.frame.clamped(to: macArea))
+  }
+}
+checkEdgeDrops()
+print(
+  "Option edge return, both sides, 1–6 tiles, app rules, adjacent displays and stable previews passed"
+)
+
+// With three tiles the outer thirds of the tall column accept the moving tile.
+// Previewing a corner, passing through the middle and cancelling are read-only.
+func checkThreeTileDrops() {
+  for gap: CGFloat in [0, 8, 23] {
+    for startLeft in [false, true] {
+      for movedTop in [false, true] {
+        let upper: ID = startLeft ? 1 : 2
+        let tall: ID = startLeft ? 2 : 1
+        let moving: ID = movedTop ? upper : 3
+        let remaining: ID = movedTop ? 3 : upper
+        let stack = Tree.split(.y, 0.57, .tile(upper), .tile(3))
+        let single = Tree.tile(tall)
+        let original = Tree.split(.x, 0.44, startLeft ? stack : single, startLeft ? single : stack)
+        let frames = original.frames(macArea, gap: gap)
+        let list = [ID(1), 2, 3].map { window($0, "Editor", desktop3, frames[$0]!) }
+        let before = snapshot(list + [slack, mail], moving)
+        var engine = TileEngine(layout: .fib, gap: gap)
+        precondition(engine.arrange(before).isEmpty)
+        let source = frames[moving]!
+        let target = frames[tall]!
+        let origin = CGPoint(x: source.midX, y: source.minY + 16)
+        let originalTargets = engine.targets
+        for row: CGFloat in [0.15, 0.5, 0.85] {
+          let point = CGPoint(x: target.midX, y: target.minY + target.height * row)
+          let drag = WindowDrag(start: origin, end: point, behavior: .swap, resize: true)
+          var after = before
+          let i = after.windows.firstIndex { $0.id == moving }!
+          after.windows[i].frame = source.offsetBy(dx: point.x - origin.x, dy: point.y - origin.y)
+          let preview = engine.dropTarget(drag, from: before, to: after)!
+          precondition(preview.zone.contains(point))
+          precondition(
+            preview.zone.contains(CGPoint(x: target.midX, y: target.midY)) == (row == 0.5))
+          precondition(engine.targets == originalTargets && engine.arrange(before).isEmpty)
+          precondition(engine.dropTarget(drag, from: before, to: before) == nil)
+          var applied = engine
+          precondition(applied.finishDrag(drag, from: before, to: after))
+          _ = applied.arrange(after)
+          precondition(applied.targets[moving] == preview.frame)
+          precondition(applied.targets[mail.id] == area && applied.targets[slack.id] == nil)
+          if row == 0.5 {
+            precondition(preview.frame == target && applied.targets[tall] == source)
+            continue
+          }
+          let opposite = applied.targets[remaining]!
+          let other = applied.targets[tall]!
+          precondition(opposite.height == macArea.height && opposite.width == source.width)
+          precondition(other.union(preview.frame) == target)
+          precondition(!other.intersects(preview.frame))
+          precondition((preview.frame.minY == target.minY) == (row < 0.5))
+          precondition(preview.frame.height == frames[row < 0.5 ? upper : 3]!.height)
+          let placed = list.map { window($0.id, "Editor", desktop3, applied.targets[$0.id]!) }
+          let settled = snapshot(placed.reversed() + [slack, mail], remaining)
+          precondition(applied.arrange(settled).isEmpty && applied.arrange(settled).isEmpty)
+          var restart = TileEngine(layout: .fib, gap: gap)
+          precondition(restart.arrange(settled).isEmpty && restart.targets == applied.targets)
+          // Window 4 fills the unused corner. Closing it must restore this choice.
+          let fourth = window(4, "Editor", desktop3, macArea)
+          _ = applied.arrange(snapshot(placed + [fourth, slack, mail]))
+          precondition(
+            applied.targets[4]!.maxY == macArea.maxY && applied.targets[4]!.minX == opposite.minX)
+          precondition(applied.targets[moving] == preview.frame && applied.targets[tall] == other)
+          _ = applied.arrange(settled)
+          precondition(applied.targets == restart.targets)
+          var incomplete = after
+          incomplete.incomplete.insert(desktop3)
+          precondition(engine.dropTarget(drag, from: before, to: incomplete) == nil)
+          let option = WindowDrag(
+            start: origin, end: point, behavior: .float, resize: true, option: true)
+          precondition(engine.dropTarget(option, from: before, to: after) == nil)
+          var dwindle = TileEngine(layout: .dwindle, gap: gap)
+          precondition(dwindle.arrange(before).isEmpty)
+          precondition(dwindle.dropTarget(drag, from: before, to: after)?.frame == target)
+        }
+      }
+    }
+  }
+}
+checkThreeTileDrops()
+print(
+  "Three-tile Fib stacking on both sides, center swaps, custom ratios, relaunch and fourth window passed"
+)

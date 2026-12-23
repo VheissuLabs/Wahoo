@@ -1,0 +1,155 @@
+import Cocoa
+
+let diagnostic = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+  "Library/Logs/Wahoo.log")
+let logLock = NSLock()
+func trace(_ message: String) {
+  guard !CommandLine.arguments.contains("--doctor") else { return }
+  logLock.lock()
+  defer { logLock.unlock() }
+  let old = (try? String(contentsOf: diagnostic, encoding: .utf8)) ?? ""
+  try? (old.suffix(6000) + "\(Date()) \(message)\n").write(
+    to: diagnostic, atomically: true, encoding: .utf8)
+}
+if CommandLine.arguments.contains("--request-accessibility") {
+  let host = NSApplication.shared
+  host.setActivationPolicy(.accessory)
+  DispatchQueue.main.async {
+    trace("Accessibility setup opened")
+    guard AccessPrompt.show() else {
+      trace("Accessibility setup deferred")
+      exit(2)
+    }
+    if AXIsProcessTrusted() {
+      trace("Accessibility approved")
+      exit(0)
+    }
+    trace("Waiting for Accessibility approval")
+    _ = AccessPrompt.waitForApproval {
+      trace("Accessibility approved")
+      exit(0)
+    }
+  }
+  host.run()
+}
+
+// These checks must run as the app launched by macOS. A shell invocation
+// can inherit the terminal's Accessibility permission.
+if CommandLine.arguments.contains("--verify-native") {
+  let host = NSApplication.shared
+  host.setActivationPolicy(.accessory)
+  host.finishLaunching()
+  let trusted = AXIsProcessTrusted()
+  guard trusted else {
+    trace("Native check · Accessibility approval required")
+    exit(2)
+  }
+  let screens = Preferences.load().screens
+  let access = WindowAccess()
+  guard let rooms = Inventory(screens: screens), let snapshot = rooms.snapshot(access) else {
+    trace("Native check · window inventory unavailable")
+    exit(3)
+  }
+  let post = CGPreflightPostEventAccess()
+  let ready = rooms.active.isDisjoint(with: snapshot.incomplete) && post && !rooms.areas.isEmpty
+  let message =
+    "Native check · AX=\(trusted) · post=\(post) · \(snapshot.windows.count) windows · \(snapshot.incomplete.count) incomplete desktops · \(ready ? "ready" : "pending")"
+  trace(message)
+  print(message)
+  exit(ready ? 0 : 1)
+}
+
+if CommandLine.arguments.contains("--preview") {
+  let access = WindowAccess()
+  let screens = Preferences.load().screens
+  guard let inventory = Inventory(screens: screens), let snapshot = inventory.snapshot(access)
+  else {
+    print("Window inventory unavailable")
+    exit(1)
+  }
+  let preferences = Preferences.load()
+  var engine = TileEngine(layout: preferences.layout, gap: CGFloat(preferences.gap))
+  engine.rules = (try? Rules.load()) ?? Rules()
+  let changes = engine.arrange(snapshot)
+  print(
+    "Read-only \(engine.layout.rawValue) preview ·", "Accessibility"
+  )
+  for w in snapshot.windows {
+    let space = nativeDesktops().first { $0.id == w.board.space }?.number ?? 0
+    print(
+      "Desktop", space, w.name.app, w.id, engine.placement(w).rawValue,
+      w.frame, changes[w.id].map { "→ \($0)" } ?? "unchanged")
+  }
+  print("Unknown windows on", snapshot.incomplete.count, "desktops")
+  access.release()
+  exit(0)
+}
+
+if CommandLine.arguments.contains("--doctor") {
+  print("Accessibility:", AXIsProcessTrusted(), "Displays via SkyLight:", displays()?.count ?? 0)
+  print("Enabled Mission Control number keys:", (1...9).filter { desktopKey($0) != nil })
+  let prefs = Preferences.load()
+  print("Layout", prefs.layout.rawValue, "· gap", prefs.gap, "· padding", prefs.padding)
+  print("Event posting allowed", CGPreflightPostEventAccess())
+  print("Desktop indices:", nativeDesktops().map { "\($0.number):\($0.id)\($0.active ? "*" : "")" })
+  if let active = NSWorkspace.shared.frontmostApplication {
+    print("Front app:", active.localizedName ?? "unknown", "Dock pin:", dockPin(active))
+    print("Desktop windows:", desktopWindows(active.processIdentifier) ?? [])
+  }
+  exit(0)
+}
+
+if CommandLine.arguments.dropFirst().first == "--move-focused" {
+  guard CommandLine.arguments.count == 4, let window = ID(CommandLine.arguments[2]), window > 0,
+    let number = Int(CommandLine.arguments[3]), (1...9).contains(number)
+  else {
+    print("Usage: Wahoo --move-focused <expected-window-id> <desktop-number>")
+    exit(2)
+  }
+  let gui = NSApplication.shared
+  let front = NSWorkspace.shared.frontmostApplication
+  DispatchQueue.main.async {
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result = moveAndFollow(number, app: front, expected: window)
+      trace("CLI move · AX=\(AXIsProcessTrusted()) · \(result)")
+      print(result)
+      exit(result == "Desktop \(number)" ? 0 : 1)
+    }
+  }
+  gui.run()
+}
+
+let app = NSApplication.shared
+let controls = Controls()
+if CommandLine.arguments.contains("--check-menu") {
+  let menu = NSMenu()
+  let begin = ProcessInfo.processInfo.systemUptime
+  controls.menuNeedsUpdate(menu)
+  print(
+    String(format: "Menu built in %.2f ms", (ProcessInfo.processInfo.systemUptime - begin) * 1000))
+  while controls.loadingMenu && ProcessInfo.processInfo.systemUptime - begin < 5 {
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+  }
+  precondition(menu.items.compactMap { $0.representedObject as? TileLayout } == TileLayout.allCases)
+  for item in menu.items where !item.isSeparatorItem {
+    print(item.title, item.submenu.map { "(\($0.items.count) choices)" } ?? "")
+    if item.isEnabled && item.submenu == nil {
+      precondition(item.action != nil && item.target != nil)
+    }
+  }
+  WindowAccess().release()
+  exit(0)
+}
+if let bundle = Bundle.main.bundleIdentifier,
+  NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
+    .contains(where: { $0.processIdentifier != getpid() && !$0.isTerminated })
+{
+  print("Wahoo is already running. Use the menu to change tiling modes.")
+  exit(0)
+}
+app.delegate = controls
+signal(SIGTERM, SIG_IGN)
+let termination = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+termination.setEventHandler { app.terminate(nil) }
+termination.resume()
+app.run()

@@ -1,0 +1,121 @@
+<p align="center">
+  <img src="docs/wahoo.png" alt="" width="96" height="96">
+</p>
+
+<h1 align="center">Wahoo</h1>
+
+<p align="center">Automatic window tiling on your existing macOS Spaces.</p>
+
+<p align="center">
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.0/Wahoo-0.1.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.0/Wahoo-0.1.0.zip">ZIP</a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
+</p>
+
+Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to another desktop and the windows you left behind fill the space. You can still swipe between desktops, use Mission Control and leave chat apps floating. Wahoo runs on its own with System Integrity Protection enabled.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/layout-dark.png">
+    <img src="docs/layout-light.png" alt="Wahoo Layout settings showing the clockwise Fib and Dwindle layouts, spacing, mouse behavior and outline controls" width="824">
+  </picture>
+</p>
+
+## Install
+
+The universal download targets **macOS 14 or later** on Apple silicon and Intel. It is signed with Developer ID and notarized by Apple. The release includes SHA-256 checksums.
+
+1. Open the disk image and drag **Wahoo** to **Applications**. If you downloaded the ZIP, unzip it and move **Wahoo.app** to **Applications**.
+2. Quit any other tiling manager, then open Wahoo from Applications. Look for the four tiles in the menu bar.
+3. Allow Wahoo under **System Settings → Privacy & Security → Accessibility**. If it is missing, use **+** and select the copy in Applications. Wahoo picks up approval automatically.
+4. For desktop switching and moving, open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Enable **Switch to Desktop** for each desktop you use and keep the matching Control–number shortcut. Add desktops in Mission Control as needed.
+
+Wahoo leaves your desktops in their existing order. Open the four-tile menu and choose **Settings…** to adjust layouts, mouse controls, shortcuts or app rules.
+
+> **Before you start**
+> Global shortcuts can take over combinations you use in other apps, including ⌘1–9 for browser tabs and ⇧⌘3–5 for screenshots. Release individual shortcuts or whole groups under **Settings → Shortcuts**. If a combination is already in use, Wahoo reports the conflict.
+
+## Shortcuts
+
+| Default shortcut | Action |
+| --- | --- |
+| ⌘1–9 | Switch to an existing desktop |
+| ⇧⌘1–9 | Move the focused window there and follow it |
+| ⌥H / J / K / L or ⌥arrows | Focus left / down / up / right |
+| ⇧⌥H / J / K / L | Swap tiles in that direction |
+| ⇧⌥Space | Toggle floating for the focused window |
+
+**Pause Wahoo** suspends tiling, outlines and monitor recovery, and releases the shortcuts. **Resume Wahoo** registers your enabled shortcuts and retiles.
+
+## Layout and mouse
+
+**Fib** is the default. Windows arrive clockwise, starting at the top left. Window 3 goes below window 2, then window 4 goes below window 1.
+
+    ┌───────────┐   ┌─────┬─────┐   ┌─────┬─────┐   ┌─────┬─────┐
+    │           │   │     │     │   │     │  2  │   │  1  │  2  │
+    │     1     │   │  1  │  2  │   │  1  ├─────┤   ├─────┼─────┤
+    │           │   │     │     │   │     │  3  │   │  4  │  3  │
+    └───────────┘   └─────┴─────┘   └─────┴─────┘   └─────┴─────┘
+
+A fifth window splits the upper-left tile. Further windows repeat the pattern inside the four corners. **Dwindle** splits the focused tile along its longer edge when possible. Each desktop keeps its own order and splits. Wahoo picks up compatible arrangements on launch.
+
+### Outlines
+
+The outline follows the focused window, including floating windows. When you drag a window, the same outline marks the drop target. After you release, it returns to the focused window. Pausing Wahoo hides both indicators.
+
+Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. **Reset Color** restores the macOS accent color.
+
+Turn on **Hide when alone** to suppress the focus outline on a desktop with just one visible window. Both floating and tiled windows count. The drop target remains available.
+
+### Mouse controls
+
+- Drag a tile by its title bar and release over the center of another tile to swap them. Drop over a gap to return the window to its slot.
+- With **three Fib tiles**, drag either stacked window to the **top or bottom third of the tall window**. Release when the outline covers the slot you want. For example, drag window 3 to the lower third of window 1 to put 3 below 1 and give window 2 the entire right column. Drag it back to the lower third of 2 to reverse the move. A fourth window fills the open corner.
+- Hold **Option** as you drop a tile to float it at that position. An ordinary drag moves a floating window freely.
+- To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⇧⌥Space** or choose **Tile this window** in the menu. These actions affect only that window and leave saved app rules intact.
+- Drag an inside edge to resize adjacent tiles together. You can change the drag behavior or turn off divider resizing under **Layout**.
+- The preview count changes the illustrations only. Selecting a layout or changing the spacing takes effect across desktops. Window gaps and edge padding start at 8 points each.
+
+## Window rules
+
+The menu acts on the focused window. **Float this window** and **Tile this window** are temporary. **All [app] windows** and **This window title** save rules. Exact title matches take precedence over app rules.
+
+Under **Window Rules**, change a built-in default or select **Add Rule** to choose a running app or browse for an application. Finder, Messages, Slack, Discord, Teams and several utilities float by default. Fixed-size windows, sheets and native fullscreen windows stay outside the tiled layout.
+
+Wahoo stores preferences in the local macOS defaults domain for the app. Saved rules live in `~/Library/Application Support/Wahoo/rules.json`. A title rule stores the title you choose in this file.
+
+## General and native Spaces
+
+**General** includes optional login startup and a temporary desktop number beside the icon. **Refresh the Dock when a display connects** is on by default. It restarts the Dock once after an added display settles to restore desktop shortcuts. Turn it off to keep the Dock running. Wahoo still remaps screens and retiles after display changes.
+
+For an app with a single ordinary window, Wahoo briefly assigns the process to the destination Space and immediately releases the assignment. With multiple windows it uses a title-bar drag while switching desktops, then restores the pointer. Custom title bars and covered controls can prevent the gesture. Wahoo checks that the window arrived and reflows the desktop it left, even while that desktop is inactive.
+
+Native fullscreen, windows on multiple Spaces, Dock-assigned apps and moves between displays are excluded from move-and-follow. Missing Accessibility information, app size constraints and cached Mission Control previews can delay or limit a layout. Wahoo uses private SkyLight and Accessibility interfaces that may change with macOS.
+
+## Building and testing
+
+Build from this directory with Xcode and its command-line tools. The optional local `.signing-identity` file selects a signing certificate by fingerprint and stays out of Git. Without it, `make` signs ad hoc. To use a different bundle identifier for local development, put it in the ignored file `.local-bundle-id`. Changing the identifier or signing identity can require fresh Accessibility approval. Quit and reopen Wahoo to load a new build.
+
+    make
+    make test
+    make test-settings-live
+    make test-live
+    make test-tiler
+
+The tests cover layout geometry, focus changes, drop previews, mouse drops, shortcut ownership, placement rules, preference persistence, menu timing, display changes and rendering Settings. The interactive Settings test uses a hidden window and an in-memory model. The live Space tests use disposable windows and leave the active desktop in place. They need at least two ordinary desktops on the main display. The live tiler and interactive Settings tests also require the test host's Accessibility access.
+
+For read-only diagnostics, run
+
+    Wahoo.app/Contents/MacOS/Wahoo --doctor
+    Wahoo.app/Contents/MacOS/Wahoo --preview
+    Wahoo.app/Contents/MacOS/Wahoo --preview --dwindle
+    Wahoo.app/Contents/MacOS/Wahoo --check-menu
+    open -g -n -W Wahoo.app --args --verify-native
+
+The preview compares proposed and actual frames without moving windows. The last command checks the signed app's own permissions. Diagnostics go to `~/Library/Logs/Wahoo.log`. With Wahoo closed, `--fib` or `--dwindle` overrides the saved layout for a single launch. The older `--tile` flag also selects Dwindle.
+
+## Feedback
+
+[Report an issue](https://github.com/VheissuLabs/Wahoo/issues/new) with your macOS version, display arrangement, Wahoo layout and the steps that reproduce the problem. Remove private window titles and paths from any diagnostics you choose to share.
+
+Maintainers can follow the [release guide](docs/releasing.md) to sign, package and verify a universal build.

@@ -1,0 +1,180 @@
+import Cocoa
+
+struct Region: Equatable {
+  let display: String
+  let bounds: CGRect
+  let area: CGRect
+
+  static func screens(padding: CGFloat = defaultGap) -> [Region] {
+    guard let primary = NSScreen.screens.first else { return [] }
+    func convert(_ frame: CGRect) -> CGRect {
+      CGRect(
+        x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
+    }
+    return NSScreen.screens.compactMap { screen in
+      guard
+        let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32,
+        let uuid = CGDisplayCreateUUIDFromDisplayID(number)?.takeRetainedValue()
+      else { return nil }
+      let display = CFUUIDCreateString(nil, uuid)! as String
+      return Region(
+        display: display, bounds: convert(screen.frame),
+        area: convert(screen.visibleFrame).insetBy(dx: padding, dy: padding))
+    }
+  }
+}
+
+// A focused window or drag target may have moved since the last layout pass.
+// Check the owner too, since WindowServer can recycle window numbers.
+func visibleFrame(of ref: WindowRef) -> CGRect? {
+  guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, ref.id) as? [[String: Any]],
+    let info = rows.first, info[kCGWindowNumber as String] as? ID == ref.id,
+    info[kCGWindowOwnerPID as String] as? pid_t == ref.pid,
+    info[kCGWindowLayer as String] as? Int == 0,
+    (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+    info[kCGWindowIsOnscreen as String] as? Bool == true,
+    let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+    let frame = CGRect(dictionaryRepresentation: bounds), !frame.isEmpty
+  else { return nil }
+  return frame
+}
+
+struct WindowRow: Equatable {
+  let ref: WindowRef
+  let app: String
+  let bundle: String
+  let board: BoardKey
+  let frame: CGRect
+  let visible: Bool
+}
+
+// CG supplies actual frame and membership even when AXWindows is empty.
+// Skip the transition if there is no stable mapping between displays and Spaces.
+struct Inventory: Equatable {
+  let areas: [BoardKey: CGRect]
+  let screenBounds: [String: CGRect]
+  let active: Set<BoardKey>
+  let owners: [ID: Int32]
+  let rows: [WindowRow]
+  let front: Int32?
+
+  init?(screens: [Region], onlyPIDs: Set<Int32>? = nil) {
+    guard !screens.isEmpty, let groups = displays() as? [[String: Any]], !groups.isEmpty,
+      let windows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0)
+        as? [[String: Any]]
+    else { return nil }
+    var active = Set<BoardKey>()
+    var areas = [BoardKey: CGRect]()
+    var homes = [UInt64: [Region]]()
+    for group in groups {
+      guard let current = group["Current Space"] as? [String: Any],
+        let id = current["id64"] as? UInt64,
+        let spaces = group["Spaces"] as? [[String: Any]]
+      else { return nil }
+      let label = (group["Display Identifier"] as? String ?? "").lowercased()
+      let matches =
+        groups.count == 1 ? screens : screens.filter { $0.display.lowercased() == label }
+      guard !matches.isEmpty else { return nil }
+      for space in spaces where space["type"] as? Int == 0 {
+        guard let sid = space["id64"] as? UInt64, sid > 0 else { continue }
+        homes[sid] = matches
+        for region in matches {
+          let key = BoardKey(display: region.display, space: sid)
+          areas[key] = region.area
+          if sid == id { active.insert(key) }
+        }
+      }
+    }
+    var rows = [WindowRow]()
+    var owners = [ID: Int32]()
+    let apps = Dictionary(
+      uniqueKeysWithValues: NSWorkspace.shared.runningApplications
+        .filter {
+          ($0.activationPolicy == .regular || onlyPIDs?.contains($0.processIdentifier) == true)
+            && !$0.isTerminated && $0.processIdentifier > 0
+        }
+        .map { ($0.processIdentifier, $0) })
+    for info in windows {
+      guard info[kCGWindowLayer as String] as? Int == 0,
+        let pid = info[kCGWindowOwnerPID as String] as? Int32,
+        onlyPIDs?.contains(pid) != false,
+        let app = apps[pid], let id = info[kCGWindowNumber as String] as? ID, id > 0
+      else { continue }
+      owners[id] = pid
+      guard !app.isHidden, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+        let data = info[kCGWindowBounds as String] as? NSDictionary,
+        let frame = CGRect(dictionaryRepresentation: data),
+        frame.width >= 100, frame.height >= 60, let membership = nativeMembership(id),
+        membership.count == 1,
+        let sid = membership.first, let candidates = homes[sid],
+        let screen = candidates.max(by: { a, b in
+          let x = a.bounds.intersection(frame)
+          let y = b.bounds.intersection(frame)
+          return x.width * x.height < y.width * y.height
+        })
+      else { continue }
+      let board = BoardKey(display: screen.display, space: sid)
+      let visible = info[kCGWindowIsOnscreen as String] as? Bool == true && active.contains(board)
+      rows.append(
+        WindowRow(
+          ref: WindowRef(id: id, pid: pid), app: app.localizedName ?? "",
+          bundle: app.bundleIdentifier ?? "",
+          board: board, frame: frame, visible: visible))
+    }
+    screenBounds = Dictionary(
+      screens.map { ($0.display, $0.bounds) }, uniquingKeysWith: { a, _ in a })
+    self.areas = areas
+    self.active = active
+    self.rows = rows
+    self.owners = owners
+    front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+  }
+
+  func snapshot(_ access: WindowAccess) -> TileSnapshot? {
+    let inspection: Inspection
+    if rows.isEmpty {
+      inspection = Inspection(focus: nil, windows: [])
+    } else {
+      guard let result = access.inspect(rows.map(\.ref), complete: true) else { return nil }
+      inspection = result
+    }
+    let details = Dictionary(
+      (inspection.windows ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    var incomplete = Set<BoardKey>()
+    let list = rows.compactMap { row -> TileWindow? in
+      guard let detail = details[row.ref.id] else {
+        // An unknown offscreen window might be an existing tile. Keep this
+        // desktop untouched until it can be accounted for.
+        if row.visible || !floats(row.app, title: "") { incomplete.insert(row.board) }
+        return nil
+      }
+      guard detail.eligible else { return nil }
+      let name = WindowName(app: row.app, bundle: row.bundle, title: detail.title ?? "")
+      return TileWindow(
+        id: row.ref.id, pid: row.ref.pid, name: name, board: row.board, frame: row.frame,
+        resizable: detail.resizable == true, visible: row.visible)
+    }
+    let focus = list.first { $0.id == inspection.focus && $0.pid == front && $0.visible }?.id
+    return TileSnapshot(
+      areas: areas, windows: list, owners: owners, focused: focus, incomplete: incomplete,
+      displays: screenBounds)
+  }
+}
+
+func frontWindow(_ app: NSRunningApplication, window w: DesktopWindow, access: WindowAccess)
+  -> TileWindow?
+{
+  guard app.activationPolicy == .regular,
+    w.spaces.count == 1
+  else { return nil }
+  let ref = WindowRef(id: w.id, pid: app.processIdentifier)
+  guard let result = access.inspect([ref]),
+    result.focus == nil || result.focus == 0 || result.focus == ref.id,
+    let detail = result.windows?.first(where: { $0.id == ref.id && $0.eligible })
+  else { return nil }
+  let name = WindowName(
+    app: app.localizedName ?? "", bundle: app.bundleIdentifier ?? "", title: detail.title ?? "")
+  return TileWindow(
+    id: w.id, pid: ref.pid, name: name, board: BoardKey(display: "", space: w.spaces[0]),
+    frame: .zero, resizable: detail.resizable == true, visible: true)
+}

@@ -1,0 +1,13 @@
+.cache/
+Wahoo.app/
+.tests
+*.o
+.signing-identity
+.local-bundle-id
+dist/
+.DS_Store
+*.p12
+*.p8
+*.provisionprofile
+.env
+.env.*

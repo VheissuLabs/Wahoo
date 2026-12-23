@@ -1,0 +1,769 @@
+import Cocoa
+
+final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
+  private let queue = DispatchQueue(label: "com.vheissulabs.wahoo.layout", qos: .userInitiated)
+  private let keyboard = Keyboard()
+  private let menuQueue = DispatchQueue(label: "com.vheissulabs.wahoo.menu", qos: .userInitiated)
+  private var menuGeneration = 0
+  private var menuLookup: DispatchWorkItem?
+  private(set) var loadingMenu = false
+  let state = SettingsModel()
+  private var preferences: Preferences { state.preferences }
+  private var rules: Rules { state.rules }
+  private var rulesReadable: Bool { state.rulesReadable }
+  private var paused: Bool { state.paused }
+  private var needsAccess: Bool { state.needsAccess }
+  private var unavailable: [String] { state.conflicts }
+  private var settingsWindow: SettingsWindow?
+  private let menu = NSMenu()
+  private lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+  private var tiler: Tiler?
+  private var busy = false
+  private var status = "Wahoo"
+  private var statusError = false
+  private var captured: TileWindow?
+  private var moveID: ID?
+  private var timer: Timer?
+  private var mouseMonitor: Any?
+  private var schedulePending = false
+  private var scanRunning = false
+  private var forceScan = false
+  private lazy var outline: WindowOutline = {
+    let panel = WindowOutline()
+    panel.setOpacity(preferences.outlineOpacity)
+    return panel
+  }()
+  private var windowsWithNeighbors = Set<WindowRef>()
+  private lazy var focusIndicator = FocusIndicator(panel: outline)
+  private lazy var dropPreview = DropPreview(panel: outline)
+  private var mouseDown: CGPoint?
+  private var pendingDrag: WindowDrag?
+  private let windowEvents = WindowEvents()
+  private var topology = DisplayChanges()
+  private var settleScreens: DispatchWorkItem?
+  private var permissionTimer: Timer?
+  private var listening = false
+  private var recovering = false
+  private var bannerID = 0
+  private var observers = [NSObjectProtocol]()
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    trace("Starting Wahoo · AX=\(AXIsProcessTrusted())")
+    menu.delegate = self
+    item.menu = menu
+    item.button?.setAccessibilityLabel("Wahoo")
+    status = "Wahoo · \(preferences.layout.rawValue)"
+    refreshIcon()
+    state.preferencesChanged = { [weak self] old, next in self?.apply(old, next) }
+    state.setRule = { [weak self] target, remove in self?.saveRule(target, remove: remove) }
+    state.togglePause = { [weak self] in self?.togglePause() }
+    state.retry = { [weak self] in self?.registerKeys() }
+    state.requestAccess = { [weak self] in self?.requestAccess() }
+    SettingsWindow.installMainMenu(target: self, action: #selector(showSettings(_:)))
+    do { state.rules = try Rules.load() } catch {
+      state.rulesReadable = false
+      state.ruleError = "Wahoo couldn’t read rules.json. Tiling is on hold to protect your rules."
+      report("Could not read saved rules", error: true)
+    }
+    keyboard.desktop = { [weak self] n, move in self?.desktop(n, move: move) }
+    keyboard.handle = { [weak self] action in self?.perform(action) }
+    topology.start(screenIDs())
+    installObservers()
+    if AXIsProcessTrusted() {
+      startControls()
+    } else {
+      state.needsAccess = true
+      report("Allow Wahoo Accessibility")
+      DispatchQueue.main.async { self.requestAccess() }
+    }
+  }
+
+  private func requestAccess() {
+    if AXIsProcessTrusted() {
+      startControls()
+      return
+    }
+    _ = AccessPrompt.show()
+    permissionTimer?.invalidate()
+    permissionTimer = AccessPrompt.waitForApproval { [weak self] in self?.startControls() }
+  }
+
+  private func startControls() {
+    guard AXIsProcessTrusted(), rulesReadable else { return }
+    permissionTimer?.invalidate()
+    state.needsAccess = false
+    if tiler == nil {
+      tiler = Tiler(
+        access: WindowAccess(), rules: rules, layout: preferences.layout,
+        gap: CGFloat(preferences.gap))
+      startWatching()
+    }
+    report("Wahoo · \(preferences.layout.rawValue)")
+    registerKeys()
+    schedule()
+  }
+
+  private func registerKeys() {
+    guard !paused, !needsAccess, rulesReadable else { return }
+    if !listening {
+      let error = listenKeys { index in (NSApp.delegate as? Controls)?.keyPressed(Int(index)) }
+      guard error == 0 else {
+        report("Hotkey error \(error)", error: true)
+        return
+      }
+      listening = true
+    }
+    state.conflicts = keyboard.register(disabled: preferences.disabledKeys)
+    state.activeKeys = keyboard.count
+    trace(
+      "\(status) · \(keyboard.count)/\(Hotkey.all.count) native shortcuts · \(keyboard.moveCount)/9 move shortcuts"
+    )
+  }
+
+  private func apply(_ old: Preferences, _ next: Preferences) {
+    next.save(changesFrom: old)
+    if old.disabledKeys != next.disabledKeys { registerKeys() }
+    if old.showNumber != next.showNumber { refreshIcon() }
+    if old.outlineOpacity != next.outlineOpacity { outline.setOpacity(next.outlineOpacity) }
+    if old.drag != next.drag || old.outlineRGB != next.outlineRGB
+      || old.showDropOutline != next.showDropOutline
+    {
+      dropPreview.cancel()
+    }
+    if old.showFocusOutline != next.showFocusOutline || old.outlineRGB != next.outlineRGB
+      || old.hideFocusWhenAlone != next.hideFocusWhenAlone
+      || (old.outlineOpacity == 0) != (next.outlineOpacity == 0)
+    {
+      refreshFocus()
+    }
+    guard let service = tiler,
+      old.layout != next.layout || old.gap != next.gap || old.padding != next.padding
+    else { return }
+    cancelDrag()
+    queue.async { service.select(next.layout, gap: CGFloat(next.gap)) }
+    if old.layout != next.layout { report("Wahoo · \(next.layout.rawValue)") }
+    schedule()
+  }
+
+  @objc private func showSettings(_ sender: Any?) {
+    if settingsWindow == nil { settingsWindow = SettingsWindow(model: state) }
+    focusIndicator.cancel()
+    settingsWindow?.show()
+  }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
+  {
+    showSettings(nil)
+    return true
+  }
+
+  private func keyPressed(_ index: Int) {
+    if !paused && !recovering { keyboard.press(index) }
+  }
+
+  private func installObservers() {
+    let center = NSWorkspace.shared.notificationCenter
+    for name in [
+      NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification,
+      NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+      NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
+      NSWorkspace.didWakeNotification,
+    ] {
+      observers.append(
+        center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+          guard let self else { return }
+          if name == NSWorkspace.activeSpaceDidChangeNotification {
+            self.windowsWithNeighbors.removeAll()
+            self.cancelDrag()
+          }
+          if name == NSWorkspace.didTerminateApplicationNotification && !self.unavailable.isEmpty {
+            self.registerKeys()
+          }
+          if self.tiler != nil
+            && (name == NSWorkspace.didLaunchApplicationNotification
+              || name == NSWorkspace.didTerminateApplicationNotification
+              || name == NSWorkspace.didActivateApplicationNotification)
+          {
+            self.windowEvents.watchRegularApps()
+          }
+          self.refreshFocus()
+          self.schedule()
+        })
+    }
+    observers.append(
+      NotificationCenter.default.addObserver(
+        forName: WindowEvents.changed, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.refreshFocus()
+        self?.schedule()
+      })
+    observers.append(
+      NotificationCenter.default.addObserver(
+        forName: WindowEvents.geometryChanged, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.refreshFocus()
+      })
+    observers.append(
+      center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) {
+        [weak self] _ in
+        self?.settleScreens?.cancel()
+        self?.cancelDrag()
+        self?.topology.sleep()
+      })
+    observers.append(
+      center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) {
+        [weak self] _ in
+        self?.topology.wake()
+        self?.screensChanged()
+      })
+    observers.append(
+      NotificationCenter.default.addObserver(
+        forName: NSApplication.didChangeScreenParametersNotification,
+        object: nil, queue: .main
+      ) { [weak self] _ in self?.screensChanged() })
+  }
+
+  private func screenIDs() -> Set<String> { Set(Region.screens().map(\.display)) }
+
+  private func screensChanged() {
+    cancelDrag()
+    guard topology.observe(screenIDs()) else {
+      schedule()
+      return
+    }
+    waitForScreens(2)
+  }
+
+  private func waitForScreens(_ seconds: Double) {
+    settleScreens?.cancel()
+    let job = DispatchWorkItem { [weak self] in self?.recoverScreens() }
+    settleScreens = job
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: job)
+  }
+
+  private func recoverScreens() {
+    if topology.sleeping { return }
+    let ids = screenIDs()
+    if ids.isEmpty || busy || scanRunning {
+      waitForScreens(0.3)
+      return
+    }
+    guard let change = topology.finish(ids) else {
+      screensChanged()
+      return
+    }
+    guard !paused, !needsAccess else { return }
+    if change == .unchanged {
+      schedule()
+      return
+    }
+    recovering = true
+    let restarted = change == .added && preferences.refreshDock && restartDockForAddedDisplay()
+    trace("Displays · \(change) · \(ids.count) connected · Dock refresh=\(restarted)")
+    DispatchQueue.main.asyncAfter(deadline: .now() + (restarted ? 0.9 : 0.05)) {
+      self.recovering = false
+      guard !self.topology.settling, !self.paused else { return }
+      if let service = self.tiler {
+        self.queue.async { service.invalidateDisplays() }
+        self.schedule()
+        self.windowEvents.watchRegularApps()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { self.schedule() }
+      }
+    }
+  }
+
+  private func refreshIcon(number: Int? = nil) {
+    let symbol =
+      paused
+      ? "pause.circle"
+      : statusError || needsAccess ? "exclamationmark.triangle" : "square.grid.2x2.fill"
+    let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: "Wahoo")?
+      .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
+    icon?.isTemplate = true
+    item.button?.image = icon
+    item.button?.imagePosition = .imageLeading
+    item.button?.title = number.map { " \($0)" } ?? ""
+    item.button?.toolTip = paused ? "Wahoo · Paused" : status
+  }
+
+  private func report(_ message: String, error: Bool = false, number: Int? = nil) {
+    status = message
+    statusError = error
+    trace(message)
+    bannerID += 1
+    let token = bannerID
+    refreshIcon(number: preferences.showNumber ? number : nil)
+    if error || number != nil {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        guard token == self.bannerID else { return }
+        self.statusError = false
+        self.refreshIcon()
+      }
+    }
+  }
+
+  private func desktop(_ number: Int, move: Bool, expected: ID? = nil) {
+    guard !paused, !busy, !recovering, !needsAccess, !topology.settling, let service = tiler else {
+      return
+    }
+    cancelDrag()
+    busy = true
+    bannerID += 1
+    trace("Desktop \(number) move=\(move)")
+    let front = NSWorkspace.shared.frontmostApplication
+    let screens = preferences.screens
+    queue.async {
+      let layout = { _ = service.scan(screens, force: true) }
+      let result =
+        move
+        ? moveAndFollow(number, app: front, expected: expected, reflow: layout)
+        : focusDesktop(number)
+      DispatchQueue.main.async {
+        self.busy = false
+        let ok = result == "Desktop \(number)"
+        self.report(result, error: !ok, number: ok ? number : nil)
+        if !ok { NSSound.beep() }
+        self.schedule()
+      }
+    }
+  }
+
+  private func refreshFocus() {
+    guard preferences.showFocusOutline, preferences.outlineOpacity > 0, tiler != nil, !paused,
+      !needsAccess,
+      !busy, !recovering, !topology.settling, NSApp.keyWindow == nil
+    else {
+      focusIndicator.cancel()
+      return
+    }
+    // Keep the current ring steady on a click. The drag tracker takes
+    // ownership of the panel once the pointer actually starts moving.
+    guard mouseDown == nil, pendingDrag == nil else { return }
+    focusIndicator.update(
+      color: preferences.outlineColor,
+      eligible: preferences.hideFocusWhenAlone ? windowsWithNeighbors : nil)
+  }
+
+  private func startWatching() {
+    windowEvents.watchRegularApps()
+    timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in
+      self?.schedule(force: false)
+    }
+    timer?.tolerance = 0.05
+    mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [
+      .leftMouseDown, .leftMouseDragged, .leftMouseUp,
+    ]) {
+      [weak self] event in
+      guard let self, let point = event.cgEvent?.location else { return }
+      switch event.type {
+      case .leftMouseDown:
+        self.mousePressed(at: point)
+      case .leftMouseDragged:
+        if self.mouseDown == nil { self.mousePressed(at: point) }
+      case .leftMouseUp:
+        if self.mouseReleased(at: point, option: event.modifierFlags.contains(.option)) {
+          self.schedule()
+        }
+      default: break
+      }
+    }
+  }
+
+  private func cancelDrag() {
+    focusIndicator.cancel()
+    dropPreview.cancel()
+    mouseDown = nil
+    pendingDrag = nil
+  }
+
+  private func mousePressed(at point: CGPoint) {
+    guard !paused, !busy, !recovering, !topology.settling, let service = tiler else { return }
+    mouseDown = point
+    guard preferences.outlineOpacity > 0,
+      preferences.showDropOutline || preferences.showFocusOutline
+    else { return }
+    let color = preferences.showDropOutline ? preferences.outlineColor : nil
+    dropPreview.begin(
+      at: point, behavior: preferences.drag, color: color, queue: queue,
+      focus: focusIndicator, resolve: service.dropTarget
+    ) { [weak self] sample in
+      guard let self, self.mouseReleased(at: sample.point, option: sample.option) else { return }
+      self.schedule()
+    }
+  }
+
+  private func mouseReleased(at point: CGPoint, option: Bool) -> Bool {
+    dropPreview.cancel()
+    guard let start = mouseDown else { return false }
+    mouseDown = nil
+    guard !paused, !busy, !recovering, !topology.settling else { return false }
+    guard abs(start.x - point.x) > 2 || abs(start.y - point.y) > 2 else {
+      refreshFocus()
+      return false
+    }
+    pendingDrag = WindowDrag(
+      start: start, end: point,
+      behavior: preferences.drag.withOption(option), resize: preferences.dragToResize,
+      option: option)
+    return true
+  }
+
+  private func stopWatching() {
+    windowEvents.update([])
+    timer?.invalidate()
+    timer = nil
+    if let mouseMonitor {
+      NSEvent.removeMonitor(mouseMonitor)
+      self.mouseMonitor = nil
+    }
+    forceScan = false
+    cancelDrag()
+  }
+
+  private func schedule(force: Bool = true) {
+    guard tiler != nil, !paused, !topology.settling, !recovering else { return }
+    forceScan = forceScan || force
+    guard !busy, !schedulePending, !scanRunning else { return }
+    schedulePending = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) {
+      self.schedulePending = false
+      guard let service = self.tiler, !self.paused, !self.busy, !self.scanRunning,
+        !self.topology.settling, !self.recovering,
+        NSEvent.pressedMouseButtons == 0
+      else { return }
+      // Some title bars consume the release event in a nested drag loop.
+      // Resolve the saved press before any scan can snap the tile back.
+      if self.mouseDown != nil, let event = CGEvent(source: nil) {
+        _ = self.mouseReleased(at: event.location, option: event.flags.contains(.maskAlternate))
+      }
+      let screens = self.preferences.screens
+      let force = self.forceScan
+      let drag = self.pendingDrag
+      self.forceScan = false
+      self.pendingDrag = nil
+      self.scanRunning = true
+      self.queue.async {
+        let previous = service.lastInspection
+        let error = service.scan(screens, force: force, drag: drag)
+        let inspected = previous != service.lastInspection
+        let neighbors = inspected ? service.windowsWithNeighbors : nil
+        DispatchQueue.main.async {
+          self.scanRunning = false
+          guard service === self.tiler, !self.paused else { return }
+          if drag != nil, error != nil, self.pendingDrag == nil { self.pendingDrag = drag }
+          if let error, self.status != error { self.report(error, error: true) }
+          if let neighbors { self.windowsWithNeighbors = neighbors }
+          if inspected || force || drag != nil { self.refreshFocus() }
+          if self.forceScan { self.schedule() }
+        }
+      }
+    }
+  }
+
+  private func perform(_ action: LayoutAction, expected: WindowRef? = nil) {
+    guard !paused, !busy, !needsAccess, !topology.settling, !recovering else { return }
+    guard let service = tiler else { return }
+    let screens = preferences.screens
+    queue.async {
+      let result = service.scan(screens, force: true, action: action, expected: expected)
+      DispatchQueue.main.async {
+        if let result { self.report(result, error: true) }
+        self.refreshFocus()
+      }
+    }
+  }
+
+  func applicationWillTerminate(_ notification: Notification) {
+    settleScreens?.cancel()
+    permissionTimer?.invalidate()
+    stopWatching()
+    keyboard.close()
+    queue.sync { tiler?.stop() }
+    trace("Wahoo stopped")
+  }
+
+  @objc private func switchMode(_ sender: NSMenuItem) {
+    guard !busy, !paused, let requested = sender.representedObject as? TileLayout else { return }
+    state.preferences.layout = requested
+  }
+
+  @objc private func pause(_ sender: NSMenuItem) { togglePause() }
+
+  private func togglePause() {
+    state.paused.toggle()
+    if paused {
+      keyboard.close()
+      state.activeKeys = 0
+      state.conflicts = []
+      cancelDrag()
+    } else {
+      registerKeys()
+      schedule()
+    }
+    refreshIcon()
+    trace(paused ? "Paused" : "Resumed")
+  }
+
+  @objc private func moveWindow(_ sender: NSMenuItem) {
+    guard let moveID else { return }
+    desktop(sender.tag, move: true, expected: moveID)
+  }
+
+  @objc private func toggleWindow(_ sender: NSMenuItem) {
+    guard let w = captured, !paused, !busy else { return }
+    perform(.toggle, expected: w.ref)
+  }
+
+  private struct Edit {
+    let rule: PlacementRule
+    let remove: Bool
+  }
+
+  @objc private func editRule(_ sender: NSMenuItem) {
+    guard let edit = sender.representedObject as? Edit, rulesReadable, !busy, !paused else {
+      return
+    }
+    saveRule(edit.rule, remove: edit.remove)
+  }
+
+  private func saveRule(_ target: PlacementRule, remove: Bool) {
+    guard rulesReadable, !state.savingRule else { return }
+    var edited = rules
+    let name = WindowName(app: target.app, bundle: target.key, title: target.title ?? "")
+    edited.set(remove ? nil : target.placement, for: name, byTitle: target.title != nil)
+    guard edited != rules else { return }
+    let next = edited
+    state.savingRule = true
+    state.ruleError = nil
+    queue.async {
+      do { try next.save() } catch {
+        DispatchQueue.main.async {
+          self.state.savingRule = false
+          self.state.ruleError = error.localizedDescription
+          self.report("Could not save rules", error: true)
+        }
+        return
+      }
+      DispatchQueue.main.async {
+        self.state.rules = next
+        self.state.savingRule = false
+        if let service = self.tiler {
+          self.queue.async { service.setRules(next, affected: target) }
+        }
+        self.report(remove ? "Rule removed" : "Rule saved")
+        self.schedule()
+      }
+    }
+  }
+
+  @objc private func allowAccess(_ sender: NSMenuItem) {
+    requestAccess()
+  }
+
+  @discardableResult
+  private func add(
+    _ title: String, _ action: Selector? = nil, in list: NSMenu, enabled: Bool = true,
+    submenu: NSMenu? = nil
+  ) -> NSMenuItem {
+    let entry = list.addItem(withTitle: title, action: action, keyEquivalent: "")
+    entry.target = self
+    entry.isEnabled = enabled && (action != nil || submenu != nil)
+    entry.submenu = submenu
+    return entry
+  }
+
+  private func short(_ text: String) -> String {
+    let line = text.replacingOccurrences(of: "\n", with: " ")
+    return line.count > 52 ? String(line.prefix(51)) + "…" : line
+  }
+
+  private func choices(for w: TileWindow, byTitle: Bool) -> NSMenu {
+    let list = NSMenu()
+    list.autoenablesItems = false
+    let selected = rules.rule(for: w.name, byTitle: byTitle)?.placement
+    if byTitle {
+      add(short(w.name.title), in: list)
+      list.addItem(.separator())
+    }
+    let appDefault = WindowName(app: w.name.app, bundle: w.name.bundle, title: "").defaultPlacement
+    let inherited =
+      byTitle
+      ? rules.rule(for: w.name, byTitle: false)?.placement ?? w.name.defaultPlacement : appDefault
+    let fallback =
+      (byTitle ? "Use app setting" : "Use default") + " · " + inherited.rawValue.capitalized
+    let options: [(String, Placement?)] = [
+      (fallback, nil), ("Always float", .float), ("Always tile", .tile),
+    ]
+    for (text, value) in options {
+      let entry = add(text, #selector(editRule(_:)), in: list)
+      entry.state = selected == value ? .on : .off
+      entry.representedObject = Edit(
+        rule: PlacementRule(
+          app: w.name.app, key: w.name.key,
+          title: byTitle ? w.name.title : nil, placement: value ?? inherited), remove: value == nil)
+    }
+    return list
+  }
+
+  private func savedRules() -> NSMenu {
+    let saved = NSMenu()
+    saved.autoenablesItems = false
+    for rule in rules.entries.sorted(by: {
+      $0.app.localizedCaseInsensitiveCompare($1.app) == .orderedAscending
+    }) {
+      let name = rule.app + (rule.title.map { " · " + short($0) } ?? "")
+      let list = NSMenu()
+      list.autoenablesItems = false
+      let remove = add("Remove rule", #selector(editRule(_:)), in: list)
+      remove.representedObject = Edit(rule: rule, remove: true)
+      let entry = add(name + " · " + rule.placement.rawValue.capitalized, in: saved, submenu: list)
+      entry.toolTip = rule.title
+    }
+    return saved
+  }
+
+  // The initial menu is always local. WindowServer, AX, the tiling worker and
+  // other processes can all stall independently. Fill existing rows in place
+  // when their data arrives so the menu never jumps under the pointer.
+  private struct WindowRows {
+    let context: NSMenuItem
+    let move: NSMenuItem
+    let toggle: NSMenuItem
+    let app: NSMenuItem
+    let title: NSMenuItem
+  }
+
+  func menuDidClose(_ menu: NSMenu) {
+    menuGeneration += 1
+    menuLookup?.cancel()
+    menuLookup = nil
+    loadingMenu = false
+    // AppKit may deliver the selected action after the menu closes.
+  }
+
+  func menuNeedsUpdate(_ list: NSMenu) {
+    menuGeneration += 1
+    menuLookup?.cancel()
+    let generation = menuGeneration
+    loadingMenu = false
+    captured = nil
+    moveID = nil
+    list.removeAllItems()
+    list.autoenablesItems = false
+    let front = NSWorkspace.shared.frontmostApplication
+    let ready = !paused && !busy && !needsAccess && rulesReadable
+    add(paused ? "Paused" : busy ? "Working…" : status, in: list)
+    if !unavailable.isEmpty {
+      let description =
+        unavailable.count > 5
+        ? "\(unavailable.count) shortcuts in use"
+        : "Unavailable  " + unavailable.joined(separator: "  ")
+      add(description, in: list).toolTip = unavailable.joined(separator: "  ")
+    }
+    list.addItem(.separator())
+    let name = front?.localizedName ?? "App"
+    let rows = WindowRows(
+      context: add(front?.localizedName ?? "No visible window", in: list),
+      move: add("Move focused window to", in: list, enabled: false, submenu: NSMenu()),
+      toggle: add("Toggle floating", #selector(toggleWindow(_:)), in: list, enabled: false),
+      app: add("All \(name) windows", in: list, enabled: false, submenu: NSMenu()),
+      title: add("This window title", in: list, enabled: false, submenu: NSMenu()))
+    if ready, let front, front.activationPolicy == .regular {
+      loadingMenu = true
+      loadWindow(front, rows: rows, generation: generation)
+    }
+    if !rules.entries.isEmpty {
+      add(
+        "Saved rules (\(rules.entries.count))", in: list, enabled: ready && rulesReadable,
+        submenu: savedRules())
+    }
+    list.addItem(.separator())
+    for layout in TileLayout.allCases {
+      let option = add(layout.rawValue, #selector(switchMode(_:)), in: list, enabled: ready)
+      option.representedObject = layout
+      option.state = layout == preferences.layout ? .on : .off
+      option.toolTip =
+        layout == .fib
+        ? "Fill the corners clockwise from the top left"
+        : "Split the focused tile along its long edge"
+    }
+    if needsAccess {
+      add("Allow Accessibility…", #selector(allowAccess(_:)), in: list)
+    }
+    add(paused ? "Resume Wahoo" : "Pause Wahoo", #selector(pause(_:)), in: list, enabled: !busy)
+    list.addItem(.separator())
+    let settings = add("Settings…", #selector(showSettings(_:)), in: list)
+    settings.keyEquivalent = ","
+    settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
+    let quit = add("Quit Wahoo", #selector(NSApplication.terminate(_:)), in: list)
+    quit.keyEquivalent = "q"
+    quit.target = NSApp
+  }
+
+  // Deliver while AppKit is tracking an open menu, including nested menus.
+  private func updateRows(_ generation: Int, _ update: @escaping () -> Void) {
+    RunLoop.main.perform(inModes: [.default, .eventTracking, .modalPanel]) { [weak self] in
+      guard let self, self.menuGeneration == generation else { return }
+      update()
+    }
+  }
+
+  private func loadWindow(_ front: NSRunningApplication, rows: WindowRows, generation: Int) {
+    let service = tiler
+    let lookup = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      let spaces = nativeDesktops()
+      let current = desktopWindows(front.processIdentifier)?.first(where: { $0.onscreen })
+      let source = spaces.first(where: { $0.id == current?.spaces.first })
+      let context = describeFrontWindow(front, window: current, spaces: spaces)
+      self.updateRows(generation) {
+        rows.context.title = context
+        guard let current, let source, source.ordinary, current.spaces.count == 1 else { return }
+        self.moveID = current.id
+        let destinations = NSMenu()
+        destinations.autoenablesItems = false
+        for d in spaces where d.ordinary && d.number <= 9 && d.display == source.display {
+          let option = self.add(
+            "Desktop \(d.number)", #selector(Controls.moveWindow(_:)), in: destinations,
+            enabled: d.id != source.id)
+          option.tag = d.number
+          option.state = d.id == source.id ? .on : .off
+        }
+        rows.move.submenu = destinations
+        rows.move.isEnabled = !destinations.items.isEmpty
+      }
+      guard let current, source?.ordinary == true,
+        let w = frontWindow(front, window: current, access: WindowAccess()), w.resizable
+      else {
+        self.updateRows(generation) { self.loadingMenu = false }
+        return
+      }
+      self.updateRows(generation) {
+        self.captured = w
+        if self.rulesReadable && !self.state.savingRule {
+          rows.app.submenu = self.choices(for: w, byTitle: false)
+          rows.app.isEnabled = true
+          rows.title.submenu = self.choices(for: w, byTitle: true)
+          rows.title.isEnabled = !w.name.title.isEmpty
+          rows.title.toolTip = w.name.title
+        }
+      }
+      let apply: (Bool?) -> Void = { floating in
+        self.updateRows(generation) {
+          self.loadingMenu = false
+          if let floating {
+            rows.toggle.title = floating ? "Tile this window" : "Float this window"
+            rows.toggle.isEnabled = true
+          }
+        }
+      }
+      if let service {
+        self.queue.async { apply(service.current(w.ref).map { $0 == .float }) }
+      } else {
+        self.updateRows(generation) { apply(self.rules.placement(for: w.name) == .float) }
+      }
+    }
+    menuLookup = lookup
+    menuQueue.async(execute: lookup)
+  }
+}

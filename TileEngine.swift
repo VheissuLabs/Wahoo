@@ -1,0 +1,493 @@
+import CoreGraphics
+import Foundation
+
+struct WindowRef: Hashable {
+  let id: ID
+  let pid: Int32
+}
+
+struct BoardKey: Hashable {
+  let display: String
+  let space: UInt64
+}
+
+struct TileWindow: Equatable {
+  let id: ID
+  let pid: Int32
+  var ref: WindowRef { WindowRef(id: id, pid: pid) }
+  let name: WindowName
+  let board: BoardKey
+  var frame: CGRect
+  let resizable: Bool
+  var visible: Bool
+}
+
+struct TileSnapshot {
+  var areas: [BoardKey: CGRect]
+  var windows: [TileWindow]
+  var owners: [ID: Int32]
+  var focused: ID?
+  var incomplete: Set<BoardKey> = []
+  var displays: [String: CGRect] = [:]
+  var byID: [ID: TileWindow] { Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) }) }
+
+  // Count visible standard windows before placement rules filter out floaters.
+  // Other Spaces and minimized windows never make this desktop look busy.
+  var windowsWithNeighbors: Set<WindowRef> {
+    let desktops = Dictionary(grouping: windows.filter(\.visible), by: \.board.space)
+    return Set(desktops.values.filter { $0.count > 1 }.flatMap { $0.map(\.ref) })
+  }
+}
+
+extension CGRect {
+  func near(_ other: CGRect, tolerance: CGFloat = 1) -> Bool {
+    abs(minX - other.minX) <= tolerance && abs(minY - other.minY) <= tolerance
+      && abs(width - other.width) <= tolerance && abs(height - other.height) <= tolerance
+  }
+  func clamped(to area: CGRect) -> CGRect {
+    let w = min(width, area.width)
+    let h = min(height, area.height)
+    return CGRect(
+      x: max(area.minX, min(minX, area.maxX - w)), y: max(area.minY, min(minY, area.maxY - h)),
+      width: w, height: h)
+  }
+}
+
+// Each native Space owns its own focus and topology. Keep recent layouts
+// while minimized or temporarily floating leaves are absent.
+struct Board {
+  var tree: Tree?
+  var focus: ID?
+  var area: CGRect = .zero
+  private var history: [Tree] = []
+  // Tree traversal is left-to-right. A separate arrival order keeps clockwise
+  // positions stable across focus changes, minimize, floating, and moves.
+  private var arrivals: [ID] = []
+  private var thirdOnLeft = false
+  private var gap = defaultGap
+
+  mutating func recover(_ previous: Tree) {
+    tree = previous
+    thirdOnLeft = previous.trio?.stackOnLeft == true
+  }
+
+  mutating func resetSplits() {
+    thirdOnLeft = false
+    tree = nil
+    history.removeAll()
+  }
+
+  mutating func update(
+    _ ids: [ID], in rect: CGRect, existing: Set<ID>, limits: [ID: CGSize], layout: TileLayout,
+    gap: CGFloat = defaultGap
+  ) {
+    self.gap = gap
+    let active = Set(ids)
+    if !arrivals.prefix(3).allSatisfy(existing.contains) { thirdOnLeft = false }
+    arrivals.removeAll { !existing.contains($0) }
+    var seen = Set(arrivals)
+    arrivals += ids.filter { seen.insert($0).inserted }
+    let ordered = arrivals.filter(active.contains)
+    history.removeAll { !Set($0.ids).isSubset(of: existing) }
+    let old = tree?.prune(existing)
+    let rotated = !area.isEmpty && Axis(area) != Axis(rect)
+    if rotated { history.removeAll() }
+    var base = rotated ? nil : old
+    if let old, !rotated, Set(old.ids) != active {
+      history.removeAll { Set($0.ids) == Set(old.ids) }
+      history.insert(old, at: 0)
+      if history.count > 12 { history.removeLast() }
+    }
+    if Set(base?.ids ?? []) != active,
+      let previous = history.first(where: { Set($0.ids) == active })
+    {
+      base = previous
+    }
+    if layout == .fib, let grid = Tree.fib(ordered, preserving: base, thirdOnLeft: thirdOnLeft),
+      grid.fits(rect, limits, gap: gap)
+    {
+      tree = grid
+    } else {
+      let order =
+        (old?.ids.filter(active.contains) ?? [])
+        + ordered.filter { !(old?.ids.contains($0) ?? false) }
+      tree = Tree.update(base, windows: order, focus: focus, in: rect, limits: limits, gap: gap)
+    }
+    area = rect
+    if let focus, !existing.contains(focus) { self.focus = nil }
+  }
+
+  mutating func moveToStack(_ id: ID, below: Bool, limits: [ID: CGSize]) -> CGRect? {
+    guard let trio = tree?.trio, id == trio.top || id == trio.bottom else { return nil }
+    let next = trio.moving(id, below: below)
+    guard let moved = next.trio, let frame = next.frames(area, limits: limits, gap: gap)[id]
+    else { return nil }
+    let slots = arrivals.indices.filter { trio.order.contains(arrivals[$0]) }
+    guard slots.count == 3 else { return nil }
+    for (slot, window) in zip(slots, moved.order) { arrivals[slot] = window }
+    tree = next
+    thirdOnLeft = moved.stackOnLeft
+    history.removeAll()
+    return frame
+  }
+
+  mutating func swap(_ id: ID, _ other: ID, limits: [ID: CGSize]) {
+    guard let next = tree?.swapped(id, other), next.fits(area, limits, gap: gap) else { return }
+    tree = next
+    if let a = arrivals.firstIndex(of: id), let b = arrivals.firstIndex(of: other) {
+      arrivals.swapAt(a, b)
+    }
+    history.removeAll()
+  }
+  mutating func resize(_ id: ID, from old: CGRect, to rect: CGRect, limits: [ID: CGSize]) {
+    tree = tree?.resized(id, from: old, to: rect, in: area, limits: limits, gap: gap)
+    history.removeAll()
+  }
+}
+
+struct TileEngine {
+  private(set) var layout: TileLayout
+  var rules = Rules()
+
+  var gap: CGFloat
+  init(layout: TileLayout = .dwindle, gap: CGFloat = defaultGap) {
+    self.layout = layout
+    self.gap = gap
+  }
+
+  mutating func select(_ layout: TileLayout) {
+    guard layout != self.layout else { return }
+    self.layout = layout
+    for key in Array(boards.keys) { boards[key]?.resetSplits() }
+    targets.removeAll()
+  }
+  private(set) var boards = [BoardKey: Board]()
+  private(set) var targets = [ID: CGRect]()
+  private(set) var limits = [ID: CGSize]()
+  private var owners = [ID: Int32]()
+  private var manual = [ID: Placement]()
+  private var restore = [ID: CGRect]()
+  private var returning = [ID: CGRect]()
+
+  mutating func finishedRestoring(_ id: ID) { returning[id] = nil }
+
+  func placement(_ w: TileWindow) -> Placement {
+    w.resizable ? (manual[w.id] ?? rules.placement(for: w.name)) : .float
+  }
+
+  mutating func toggle(_ w: TileWindow) {
+    guard w.resizable else { return }
+    manual[w.id] = placement(w) == .float ? .tile : .float
+  }
+
+  mutating func setRules(_ new: Rules, windows: [TileWindow], affected: PlacementRule) {
+    rules = new
+    for w in windows where affected.matches(w.name) { manual.removeValue(forKey: w.id) }
+  }
+
+  mutating func learnMinimum(_ id: ID, actual: CGRect, requested: CGRect) {
+    var size = limits[id] ?? minimumTile
+    if actual.width > requested.width + 2 { size.width = max(size.width, actual.width) }
+    if actual.height > requested.height + 2 { size.height = max(size.height, actual.height) }
+    limits[id] = size
+  }
+
+  mutating func resize(_ w: TileWindow) {
+    guard let old = targets[w.id], old.size != w.frame.size else { return }
+    boards[w.board]?.resize(w.id, from: old, to: w.frame, limits: limits)
+  }
+
+  func neighbour(_ w: TileWindow, direction: Direction, windows: [TileWindow], swap: Bool) -> ID? {
+    let tiled = targets[w.id] != nil
+    if swap && !tiled { return nil }
+    var managed = [ID: CGRect]()
+    var all = [ID: CGRect]()
+    for other in windows where other.visible && other.id != w.id {
+      if swap && other.board != w.board { continue }
+      all[other.id] = other.frame
+      if let rect = targets[other.id] { managed[other.id] = rect }
+    }
+    if tiled, let best = direction.neighbour(of: w.frame, in: managed) { return best }
+    return swap ? nil : direction.neighbour(of: w.frame, in: all)
+  }
+
+  mutating func swap(_ w: TileWindow, with id: ID) {
+    guard let tree = boards[w.board]?.tree, tree.ids.contains(w.id), tree.ids.contains(id) else {
+      return
+    }
+    boards[w.board]?.swap(w.id, id, limits: limits)
+  }
+
+  // Compute every known desktop in one pass, including the source of a
+  // just-completed move. Never guess at a layout for a partial AX snapshot.
+  mutating func arrange(_ snapshot: TileSnapshot) -> [ID: CGRect] {
+    let live = Set(
+      snapshot.owners.compactMap { id, pid in owners[id] == nil || owners[id] == pid ? id : nil })
+    for id in Set(owners.keys).subtracting(live) {
+      manual[id] = nil
+      restore[id] = nil
+      returning[id] = nil
+      limits[id] = nil
+      targets[id] = nil
+    }
+    owners = snapshot.owners
+    let groups = Dictionary(grouping: snapshot.windows, by: \.board)
+    var next = [ID: CGRect]()
+    var changes = [ID: CGRect]()
+    for (key, area) in snapshot.areas {
+      let windows = groups[key] ?? []
+      if snapshot.incomplete.contains(key) {
+        for w in windows where live.contains(w.id) { next[w.id] = targets[w.id] }
+        continue
+      }
+      let tiles = windows.filter { placement($0) == .tile }
+      var board = boards[key] ?? Board()
+      // Retain a clean BSP layout on launch. Otherwise use a stable
+      // order independent of the current window stacking order.
+      var order = tiles.map(\.id).sorted()
+      if boards[key] == nil && tiles.count > 1 {
+        let initial = Dictionary(uniqueKeysWithValues: tiles.map { ($0.id, $0.frame) })
+        let bounds = initial.values.reduce(CGRect.null) { $0.union($1) }
+        if bounds.near(area, tolerance: 2), let recovered = Tree.recover(initial, gap: gap) {
+          if let existing = recovered.clockwiseOrder { order = existing }
+          if layout == .dwindle || recovered.clockwiseOrder != nil { board.recover(recovered) }
+        }
+      }
+      board.update(order, in: area, existing: live, limits: limits, layout: layout, gap: gap)
+      if let id = snapshot.focused, board.tree?.ids.contains(id) == true { board.focus = id }
+      boards[key] = board
+      let frames = board.tree?.frames(area, limits: limits, gap: gap) ?? [:]
+      for w in windows {
+        if let frame = frames[w.id] {
+          returning[w.id] = nil
+          if restore[w.id] == nil { restore[w.id] = w.frame }
+          next[w.id] = frame
+          if !frame.near(w.frame) { changes[w.id] = frame }
+        } else if w.resizable && placement(w) == .float {
+          if let original = restore.removeValue(forKey: w.id) {
+            var restored = original.clamped(to: area)
+            if restored.near(w.frame) && restored.near(area, tolerance: 3) {
+              restored = area.insetBy(dx: floor(area.width * 0.15), dy: floor(area.height * 0.15))
+            }
+            returning[w.id] = restored
+          }
+          if let destination = returning[w.id] {
+            if destination.near(w.frame) {
+              returning[w.id] = nil
+            } else {
+              changes[w.id] = destination
+            }
+          }
+        }
+      }
+    }
+    boards = boards.filter { snapshot.areas[$0.key] != nil }
+    targets = next
+    return changes
+  }
+}
+
+enum DragBehavior: String, CaseIterable {
+  case swap = "Swap tiles"
+  case float = "Float window"
+  case snapBack = "Snap back"
+
+  func withOption(_ option: Bool) -> Self {
+    guard option else { return self }
+    return self == .float ? .swap : .float
+  }
+}
+
+// Mouse points and WindowServer frames share a top-left origin. Compare a real
+// frame change with the last plan so dragging text and files is harmless.
+struct WindowDrag {
+  let start: CGPoint
+  let end: CGPoint
+  let behavior: DragBehavior
+  let resize: Bool
+  var option = false
+
+  // Include the edge padding and a small band of the usable desktop. Stop at
+  // the physical display boundary, even if a second screen touches this one.
+  func edge(on board: BoardKey, in snapshot: TileSnapshot) -> (left: Bool, zone: CGRect)? {
+    guard option, let area = snapshot.areas[board] else { return nil }
+    let screen = snapshot.displays[board.display] ?? area.insetBy(dx: -40, dy: -40)
+    guard screen.contains(end) else { return nil }
+    let left = end.x < area.midX
+    let x = left ? screen.minX : area.maxX - 32
+    let maxX = left ? area.minX + 32 : screen.maxX
+    let zone = CGRect(x: x, y: screen.minY, width: maxX - x, height: screen.height)
+    return zone.contains(end) ? (left, zone) : nil
+  }
+}
+
+struct DropTarget: Equatable {
+  let frame: CGRect
+  // For an edge drop the pointer may be in the screen margin, outside the tile.
+  let zone: CGRect
+}
+
+extension TileEngine {
+  // The hover preview and the final mouse-up use the same decision. Preview
+  // computes the proposed board on a copy and never changes the live layout.
+  private enum Drop {
+    case resize(TileWindow)
+    case float(TileWindow)
+    case rearrange(BoardKey, Board, DropTarget)
+    case retile(TileWindow, Board, DropTarget)
+  }
+
+  private func drop(_ drag: WindowDrag, from before: TileSnapshot, to after: TileSnapshot) -> Drop?
+  {
+    let previous = before.byID
+    if drag.option, let result = edgeDrop(drag, from: before, to: after, previous: previous) {
+      return result
+    }
+    let candidates = after.windows.filter { w in
+      guard w.visible, w.resizable, let tile = targets[w.id],
+        let prior = previous[w.id], prior.ref == w.ref, prior.visible,
+        prior.board == w.board, before.areas[w.board] == after.areas[w.board],
+        !before.incomplete.contains(w.board), !after.incomplete.contains(w.board),
+        !tile.near(w.frame, tolerance: 2),
+        tile.insetBy(dx: -8, dy: -8).contains(drag.start)
+      else { return false }
+      // WindowServer can report the pre-swap frame until the next scan.
+      // Accept a rapid second drag only if the pointer motion accounts for
+      // the new position relative to the tile we just requested.
+      let translated = tile.offsetBy(dx: drag.end.x - drag.start.x, dy: drag.end.y - drag.start.y)
+      return placement(w) == .tile
+        && (prior.frame.near(tile) || translated.near(w.frame, tolerance: 3))
+    }
+    guard candidates.count == 1, let w = candidates.first, let old = targets[w.id] else {
+      return nil
+    }
+    let resized = abs(old.width - w.frame.width) > 2 || abs(old.height - w.frame.height) > 2
+    if resized {
+      return drag.resize ? .resize(w) : nil
+    }
+    guard abs(drag.start.x - drag.end.x) > 2 || abs(drag.start.y - drag.end.y) > 2 else {
+      return nil
+    }
+    switch drag.behavior {
+    case .snapBack: return nil
+    case .float:
+      return .float(w)
+    case .swap:
+      guard
+        let other = after.windows.first(where: { candidate in
+          candidate.board == w.board && candidate.id != w.id && candidate.visible
+            && previous[candidate.id]?.ref == candidate.ref && placement(candidate) == .tile
+            && targets[candidate.id]?.contains(drag.end) == true
+        }), let frame = targets[other.id], var board = boards[w.board],
+        let oldTree = board.tree, oldTree.ids.contains(w.id), oldTree.ids.contains(other.id)
+      else { return nil }
+      var zone = frame
+      if layout == .fib, oldTree.trio?.tall == other.id {
+        // Reserve the center for the existing swap gesture. The preview
+        // expires immediately when the pointer crosses between thirds.
+        let band = frame.height / 3
+        zone = frame.insetBy(dx: 0, dy: band)
+        if !zone.contains(drag.end) {
+          let below = drag.end.y >= zone.maxY
+          zone = frame.divided(atDistance: band, from: below ? .maxYEdge : .minYEdge).slice
+          guard let slot = board.moveToStack(w.id, below: below, limits: limits) else { return nil }
+          return .rearrange(w.board, board, DropTarget(frame: slot, zone: zone))
+        }
+      }
+      board.swap(w.id, other.id, limits: limits)
+      guard board.tree != oldTree,
+        let slot = board.tree?.frames(board.area, limits: limits, gap: gap)[w.id]
+      else { return nil }
+      return .rearrange(w.board, board, DropTarget(frame: slot, zone: zone))
+    }
+  }
+
+  // Try the ordinary layout with the floater reinserted, then exchange it
+  // with the slot next to the pointer. This preserves the desktop's other
+  // dividers, including custom sizes and the order of Fib's four corners.
+  private func edgeDrop(
+    _ drag: WindowDrag, from before: TileSnapshot, to after: TileSnapshot,
+    previous: [ID: TileWindow]
+  ) -> Drop? {
+    guard abs(drag.start.x - drag.end.x) > 2 || abs(drag.start.y - drag.end.y) > 2 else {
+      return nil
+    }
+    let moved = after.windows.filter { w in
+      guard w.visible, w.resizable, placement(w) == .float, let prior = previous[w.id],
+        prior.visible, prior.ref == w.ref, prior.board == w.board, prior.frame.contains(drag.start),
+        before.areas[w.board] == after.areas[w.board],
+        !before.incomplete.contains(w.board), !after.incomplete.contains(w.board),
+        abs(prior.frame.minX - w.frame.minX) > 2 || abs(prior.frame.minY - w.frame.minY) > 2
+      else { return false }
+      // macOS may resize a window when the mouse reaches an edge. Accept
+      // that only for a title-bar grab, never for an Option-resize handle.
+      if abs(prior.frame.width - w.frame.width) > 2 || abs(prior.frame.height - w.frame.height) > 2
+      {
+        return prior.frame.insetBy(dx: 6, dy: 3).contains(drag.start)
+          && drag.start.y < prior.frame.minY + 64
+      }
+      return true
+    }
+    guard moved.count == 1, let w = moved.first, let prior = previous[w.id],
+      let area = after.areas[w.board], let edge = drag.edge(on: w.board, in: after)
+    else { return nil }
+    let ids = after.windows.filter {
+      $0.board == w.board && ($0.id == w.id || placement($0) == .tile)
+    }
+    .map(\.id).sorted()
+    var board = boards[w.board] ?? Board()
+    board.update(
+      ids, in: area, existing: Set(after.owners.keys), limits: limits, layout: layout, gap: gap)
+    guard let tree = board.tree, Set(tree.ids) == Set(ids) else { return nil }
+    let frames = tree.frames(area, limits: limits, gap: gap)
+    let column = frames.filter { _, rect in
+      edge.left ? rect.minX == area.minX : rect.maxX == area.maxX
+    }.sorted { $0.value.minY < $1.value.minY }
+    for (index, slot) in column.enumerated() {
+      let top = index == 0 ? edge.zone.minY : slot.value.minY - gap / 2
+      let bottom = index == column.count - 1 ? edge.zone.maxY : slot.value.maxY + gap / 2
+      let zone = CGRect(x: edge.zone.minX, y: top, width: edge.zone.width, height: bottom - top)
+      guard zone.contains(drag.end) else { continue }
+      if slot.key != w.id {
+        board.swap(w.id, slot.key, limits: limits)
+        guard board.tree != tree else { return nil }
+      }
+      guard let frame = board.tree?.frames(area, limits: limits, gap: gap)[w.id] else { return nil }
+      return .retile(prior, board, DropTarget(frame: frame, zone: zone))
+    }
+    return nil
+  }
+
+  func dropTarget(_ drag: WindowDrag, from before: TileSnapshot, to after: TileSnapshot)
+    -> DropTarget?
+  {
+    switch drop(drag, from: before, to: after) {
+    case .rearrange(_, _, let target), .retile(_, _, let target): return target
+    default: return nil
+    }
+  }
+
+  @discardableResult
+  mutating func finishDrag(_ drag: WindowDrag, from before: TileSnapshot, to after: TileSnapshot)
+    -> Bool
+  {
+    guard let change = drop(drag, from: before, to: after) else { return false }
+    switch change {
+    case .resize(let w):
+      resize(w)
+    case .float(let w):
+      manual[w.id] = .float
+      // A drag expresses a new location. Don't restore the old floating frame.
+      restore[w.id] = nil
+      returning[w.id] = nil
+    case .rearrange(let key, let board, _):
+      boards[key] = board
+    case .retile(let prior, let board, _):
+      manual[prior.id] = .tile
+      restore[prior.id] = prior.frame
+      returning[prior.id] = nil
+      boards[prior.board] = board
+    }
+    return true
+  }
+}

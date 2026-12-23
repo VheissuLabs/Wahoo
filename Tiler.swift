@@ -1,0 +1,214 @@
+import Cocoa
+
+// Every scan, command and Space move runs on the same serial queue. AppKit
+// supplies screen geometry on its main thread before dispatching work here.
+final class Tiler {
+  private let access: WindowAccess
+  private let onlyPIDs: Set<Int32>?
+  private(set) var engine: TileEngine
+  private var lastInventory: Inventory?
+  private(set) var lastInspection = Date.distantPast
+  private var lastSnapshot: TileSnapshot?
+  var windowsWithNeighbors: Set<WindowRef> { lastSnapshot?.windowsWithNeighbors ?? [] }
+  private var misses = [ID: Miss]()
+  private var pending = false
+  private struct Miss {
+    let request: CGRect
+    let actual: CGRect
+    let count: Int
+  }
+
+  init(
+    access: WindowAccess, rules: Rules, layout: TileLayout = .fib, gap: CGFloat = defaultGap,
+    onlyPIDs: Set<Int32>? = nil
+  ) {
+    engine = TileEngine(layout: layout, gap: gap)
+    self.access = access
+    self.onlyPIDs = onlyPIDs
+    engine.rules = rules
+  }
+
+  // Read-only preflight for the live fixtures.
+  func prepare(_ screens: [Region]) -> String? {
+    guard AXIsProcessTrusted() else {
+      return "Allow Wahoo Accessibility"
+    }
+    guard let inventory = Inventory(screens: screens, onlyPIDs: onlyPIDs),
+      let snapshot = inventory.snapshot(access)
+    else { return "Cannot read windows" }
+    guard snapshot.incomplete.isDisjoint(with: inventory.active) else {
+      return "Cannot read all visible windows"
+    }
+    _ = engine.arrange(snapshot)
+    lastSnapshot = snapshot
+    return nil
+  }
+
+  func stop() { access.release() }
+
+  func invalidateDisplays() {
+    lastInventory = nil
+    lastSnapshot = nil
+    misses.removeAll()
+  }
+
+  func select(_ layout: TileLayout, gap: CGFloat? = nil) {
+    engine.select(layout)
+    if let gap { engine.gap = gap }
+    lastInventory = nil
+    misses.removeAll()
+  }
+
+  func setRules(_ new: Rules, affected: PlacementRule) {
+    engine.setRules(new, windows: lastSnapshot?.windows ?? [], affected: affected)
+    misses.removeAll()
+  }
+
+  func current(_ ref: WindowRef) -> Placement? {
+    guard let w = lastSnapshot?.windows.first(where: { $0.ref == ref }) else { return nil }
+    return engine.placement(w)
+  }
+
+  // Read just the potential source and destination frames. Hover never
+  // requests AX inspection, writes positions or changes the saved baseline.
+  func dropTarget(_ drag: WindowDrag) -> DropTarget? {
+    guard let before = lastSnapshot else { return nil }
+    func live(_ window: TileWindow) -> TileWindow? {
+      guard let frame = visibleFrame(of: window.ref),
+        nativeMembership(window.id) == [window.board.space]
+      else { return nil }
+      var updated = window
+      updated.frame = frame
+      return updated
+    }
+    if drag.option {
+      // A floating window has no tile to hit-test. Match its original frame
+      // and project the entire affected desktop using the cached neighbors.
+      var current = before
+      var changed = false
+      for i in before.windows.indices {
+        let w = before.windows[i]
+        guard w.visible, w.resizable, w.frame.contains(drag.start), engine.placement(w) == .float,
+          drag.edge(on: w.board, in: before) != nil, let updated = live(w),
+          !updated.frame.near(w.frame, tolerance: 2)
+        else { continue }
+        current.windows[i] = updated
+        changed = true
+      }
+      if changed { return engine.dropTarget(drag, from: before, to: current) }
+    }
+    guard drag.behavior == .swap,
+      let destination = before.windows.first(where: {
+        $0.visible && engine.targets[$0.id]?.contains(drag.end) == true
+      }), !before.incomplete.contains(destination.board)
+    else { return nil }
+    let sources = before.windows.filter {
+      $0.visible && $0.board == destination.board && $0.id != destination.id
+        && engine.targets[$0.id]?.insetBy(dx: -8, dy: -8).contains(drag.start) == true
+    }
+    guard !sources.isEmpty else { return nil }
+
+    var current = before
+    current.windows = sources.compactMap(live)
+    guard !current.windows.isEmpty, let other = live(destination) else { return nil }
+    current.windows.append(other)
+    return engine.dropTarget(drag, from: before, to: current)
+  }
+
+  @discardableResult
+  func scan(
+    _ screens: [Region], force: Bool = false, drag: WindowDrag? = nil, action: LayoutAction? = nil,
+    expected: WindowRef? = nil
+  ) -> String? {
+    guard onlyPIDs != nil || NSEvent.pressedMouseButtons == 0 else { return nil }
+    guard let inventory = Inventory(screens: screens, onlyPIDs: onlyPIDs) else {
+      return "Waiting for desktops"
+    }
+    if inventory.active.isEmpty && onlyPIDs == nil { return nil }
+    if action == nil && !force && drag == nil && !pending && inventory == lastInventory
+      && Date().timeIntervalSince(lastInspection) < 5
+    {
+      return nil
+    }
+    guard let snapshot = inventory.snapshot(access) else { return "Cannot read windows" }
+    let windows = snapshot.byID
+    if let drag, let before = lastSnapshot,
+      engine.finishDrag(drag, from: before, to: snapshot)
+    {
+      misses.removeAll()
+    }
+    lastInspection = Date()
+    lastInventory = inventory
+    lastSnapshot = snapshot
+    var plan = engine.arrange(snapshot)
+    if let action {
+      guard let id = snapshot.focused, let w = windows[id], w.visible,
+        !snapshot.incomplete.contains(w.board),
+        expected == nil || w.ref == expected
+      else { return "Focused window changed" }
+      switch action {
+      case .focus(let direction):
+        if let id = engine.neighbour(
+          w, direction: direction, windows: snapshot.windows, swap: false),
+          let other = windows[id]
+        {
+          access.focus(other.ref)
+        }
+      case .swap(let direction):
+        if let id = engine.neighbour(w, direction: direction, windows: snapshot.windows, swap: true)
+        {
+          engine.swap(w, with: id)
+          plan = engine.arrange(snapshot)
+        }
+      case .toggle:
+        guard w.resizable else { return "Window has a fixed size" }
+        engine.toggle(w)
+        plan = engine.arrange(snapshot)
+      }
+    }
+    pending = false
+    misses = misses.filter { plan[$0.key] != nil }
+    var requests = [PlacementRequest]()
+    for (id, rect) in plan {
+      guard let w = windows[id], w.resizable, nativeMembership(id) == [w.board.space] else {
+        continue
+      }
+      if let old = misses[id], old.count >= 3, old.request == rect, old.actual.near(w.frame) {
+        continue
+      }
+      requests.append(PlacementRequest(w.ref, rect))
+    }
+    guard !requests.isEmpty else { return nil }
+    guard onlyPIDs != nil || NSEvent.pressedMouseButtons == 0 else {
+      pending = true
+      return nil
+    }
+    access.place(requests)
+    // Verify against WindowServer even on inactive Spaces. Bound retries and
+    // learn app-imposed minimum sizes instead of fighting a fixed edge forever.
+    guard let observed = Inventory(screens: screens, onlyPIDs: onlyPIDs) else {
+      pending = true
+      return nil
+    }
+    let rows = Dictionary(uniqueKeysWithValues: observed.rows.map { ($0.ref.id, $0) })
+    for r in requests {
+      guard let row = rows[r.id], row.ref.pid == r.pid, row.board == windows[r.id]?.board else {
+        continue
+      }
+      if row.frame.near(r.frame) {
+        misses[r.id] = nil
+        engine.finishedRestoring(r.id)
+        continue
+      }
+      let old = misses[r.id]
+      let same = old?.request == r.frame && old?.actual.near(row.frame) == true
+      let count = same ? (old?.count ?? 0) + 1 : 1
+      misses[r.id] = Miss(request: r.frame, actual: row.frame, count: count)
+      if count == 2 && engine.targets[r.id] != nil && row.frame.origin == r.frame.origin {
+        engine.learnMinimum(r.id, actual: row.frame, requested: r.frame)
+      }
+      if count < 3 { pending = true } else { engine.finishedRestoring(r.id) }
+    }
+    return nil
+  }
+}

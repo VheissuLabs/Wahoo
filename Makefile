@@ -1,0 +1,69 @@
+app?=Wahoo.app
+signing_identity?=$(shell cat .signing-identity 2>/dev/null || echo -)
+local_bundle_id?=$(shell cat .local-bundle-id 2>/dev/null)
+bin=$(app)/Contents/MacOS/Wahoo
+flags=-module-cache-path .cache -swift-version 5
+.PHONY: all test
+all: $(bin)
+Bridge.o: Bridge.m Bridge.h
+	clang -fobjc-arc -Wall -c Bridge.m -o $@
+.cache/Wahoo.icns: Tools/Icon.swift
+	mkdir -p .cache
+	swift $(flags) Tools/Icon.swift .cache/Wahoo.iconset
+	iconutil -c icns -o $@ .cache/Wahoo.iconset
+$(bin): *.swift .cache/Wahoo.icns Bridge.o Bridge.h Info.plist Makefile $(wildcard .signing-identity .local-bundle-id)
+	mkdir -p $(@D)
+	cp Info.plist $(app)/Contents/
+ifneq ($(strip $(local_bundle_id)),)
+	@plutil -replace CFBundleIdentifier -string "$(local_bundle_id)" $(app)/Contents/Info.plist
+endif
+	mkdir -p $(app)/Contents/Resources
+	cp .cache/Wahoo.icns $(app)/Contents/Resources/
+	swiftc $(flags) -import-objc-header Bridge.h *.swift Bridge.o -o $@
+	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
+test: Bridge.o test-controls test-settings
+	mkdir -p .cache
+	swiftc $(flags) Layout.swift Rules.swift TileEngine.swift Spaces.swift DisplayChanges.swift Tests/main.swift -o .tests
+	./.tests
+	clang -I. -fobjc-arc -Wall -framework AppKit -framework Carbon -framework ApplicationServices Tests/Hotkeys.m Bridge.o -o .cache/hotkey-tests
+	.cache/hotkey-tests
+
+.PHONY: test-live
+test-live: Bridge.o
+	mkdir -p .cache
+	swiftc $(flags) -import-objc-header Bridge.h Layout.swift Spaces.swift Tests/LiveSpaces.swift Bridge.o -o .cache/live-spaces
+	.cache/live-spaces
+
+core=$(filter-out main.swift Controls.swift,$(wildcard *.swift))
+engine=$(filter-out %Settings.swift SettingsWindow.swift Preferences.swift,$(core))
+liveapp=.cache/LiveTiler.app/Contents
+livebin=$(liveapp)/MacOS/LiveTiler
+$(livebin): $(engine) Bridge.o Bridge.h Info.plist Tests/LiveTiler.swift Makefile
+	mkdir -p $(@D)
+	sed -e 's/Wahoo/LiveTiler/g' -e 's/com.vheissulabs.wahoo/com.vheissulabs.livetiler/g' Info.plist > $(liveapp)/Info.plist
+	swiftc $(flags) -import-objc-header Bridge.h $(engine) Tests/LiveTiler.swift Bridge.o -o $@
+
+.PHONY: test-tiler
+test-tiler: $(livebin)
+	$(livebin)
+
+.PHONY: test-controls
+test-controls: .cache/native-controls
+	.cache/native-controls
+.cache/native-controls: $(core) Controls.swift Bridge.h Bridge.o Tests/NativeControls.swift Makefile
+	mkdir -p .cache
+	swiftc $(flags) -import-objc-header Bridge.h $(core) Controls.swift Tests/NativeControls.swift Bridge.o -o $@
+
+.PHONY: test-settings
+test-settings: .cache/settings-tests
+	.cache/settings-tests
+.cache/settings-tests: $(core) Bridge.h Bridge.o Tests/Settings.swift Makefile
+	mkdir -p .cache
+	swiftc $(flags) -import-objc-header Bridge.h $(core) Tests/Settings.swift Bridge.o -o $@
+
+.PHONY: test-settings-live
+.cache/settings-probe: Tests/SettingsProbe.swift Makefile
+	mkdir -p .cache
+	swiftc $(flags) Tests/SettingsProbe.swift -o $@
+test-settings-live: .cache/settings-tests .cache/settings-probe
+	.cache/settings-tests --interact

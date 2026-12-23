@@ -1,0 +1,436 @@
+import Cocoa
+
+func trace(_ message: String) { print(message) }
+enum Failure: Error, CustomStringConvertible {
+  case test(String)
+  var description: String {
+    switch self {
+    case .test(let msg): return msg
+    }
+  }
+}
+func requireTest(_ ok: Bool, _ reason: String) throws {
+  if !ok { throw Failure.test(reason) }
+}
+
+@main enum LiveTiler {
+  static func main() {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    app.finishLaunching()
+    if CommandLine.arguments.contains("--fixture") {
+      let window = NSWindow(
+        contentRect: NSRect(x: 120, y: 122, width: 320, height: 140),
+        styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+      window.title = "Wahoo disposable test \(getpid())"
+      window.isReleasedWhenClosed = false
+      window.orderBack(nil)
+      signal(SIGUSR1, SIG_IGN)
+      let close = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+      close.setEventHandler { window.close() }
+      close.resume()
+      print(window.windowNumber)
+      fflush(stdout)
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 45))
+      close.cancel()
+      window.close()
+      return
+    }
+    do { try test() } catch {
+      print("Isolated live tiling failed. \(error)")
+      exit(1)
+    }
+  }
+
+  struct Fixture {
+    let process: Process
+    let ref: WindowRef
+    init() throws {
+      let child = Process()
+      let pipe = Pipe()
+      child.executableURL = Bundle.main.executableURL!
+      child.arguments = ["--fixture"]
+      child.standardOutput = pipe
+      try child.run()
+      let output = pipe.fileHandleForReading.availableData
+      guard
+        let id = ID(
+          String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)),
+        id > 0
+      else {
+        child.terminate()
+        throw Failure.test("No fixture ID")
+      }
+      process = child
+      ref = WindowRef(id: id, pid: child.processIdentifier)
+    }
+    func stop() {
+      if process.isRunning { process.terminate() }
+      process.waitUntilExit()
+    }
+    func move(to space: UInt64) throws {
+      guard process.isRunning, desktopWindows(ref.pid)?.map(\.id) == [ref.id] else {
+        throw Failure.test("Unexpected test window")
+      }
+      if let error = relocateSingleWindow(
+        space, assign: { assignProcessSpace(ref.pid, $0) },
+        arrived: { nativeMembership(ref.id) == [space] })
+      {
+        throw Failure.test(error)
+      }
+    }
+  }
+
+  static func test() throws {
+    let desktops = nativeDesktops()
+    guard let source = desktops.first(where: { $0.display == 0 && $0.active && $0.ordinary }),
+      let first = desktops.last(where: { $0.display == 0 && !$0.active && $0.ordinary }),
+      let screen = Region.screens().first
+    else { throw Failure.test("Requires two ordinary desktops") }
+    let second =
+      desktops.first(where: { $0.display == 0 && $0.ordinary && !$0.active && $0.id != first.id })
+      ?? source
+    let area = CGRect(x: screen.area.minX + 64, y: screen.area.minY + 64, width: 864, height: 526)
+    let screens = [Region(display: screen.display, bounds: screen.bounds, area: area)]
+    let a = try Fixture()
+    defer { a.stop() }
+    let b = try Fixture()
+    defer { b.stop() }
+    let ids: Set<Int32> = [a.ref.pid, b.ref.pid]
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
+    func inventory() throws -> Inventory {
+      guard let inventory = Inventory(screens: screens, onlyPIDs: ids), inventory.rows.count == 2,
+        Set(inventory.rows.map(\.ref)) == [a.ref, b.ref]
+      else { throw Failure.test("Cannot inventory both fixture windows") }
+      return inventory
+    }
+    let original = try inventory()
+    do {
+      let access = WindowAccess()
+      defer { access.release() }
+      try requireTest(AXIsProcessTrusted(), "Test host needs Accessibility")
+      guard let baseline = original.snapshot(access), baseline.windows.count == 2,
+        baseline.windows.allSatisfy({ $0.resizable })
+      else { throw Failure.test("AX did not identify both fixtures") }
+      // Move just the two fixture windows behind the user's windows. Feed the
+      // release locations into the same code used by the menu app, then read
+      // the resulting geometry from WindowServer.
+      do {
+        let pointer = Tiler(access: access, rules: Rules(), layout: .fib, onlyPIDs: ids)
+        func scan(_ drag: WindowDrag? = nil) throws {
+          if let message = pointer.scan(screens, force: true, drag: drag) {
+            throw Failure.test(message)
+          }
+          RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.09))
+        }
+        func actual(_ ref: WindowRef) throws -> CGRect {
+          guard let row = try inventory().rows.first(where: { $0.ref == ref && $0.visible }) else {
+            throw Failure.test("Mouse fixture missing")
+          }
+          return row.frame
+        }
+        func settled(_ ref: WindowRef, at frame: CGRect) throws -> CGRect {
+          let timeout = Date(timeIntervalSinceNow: 1.35)
+          var result = try actual(ref)
+          while !result.near(frame) && Date() < timeout {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.04))
+            result = try actual(ref)
+          }
+          try requireTest(
+            result.near(frame), "Fixture expected \(frame) but WindowServer returned \(result)")
+          return result
+        }
+        try scan()
+        try scan()
+        let originalA = try actual(a.ref)
+        let originalB = try actual(b.ref)
+        let moved = originalA.offsetBy(dx: originalB.midX - originalA.midX, dy: 30)
+        func release(_ from: CGRect, _ to: CGRect, _ behavior: DragBehavior) throws {
+          access.place([PlacementRequest(a.ref, to)])
+          RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.06))
+          _ = try settled(a.ref, at: to)
+          let drag = WindowDrag(
+            start: CGPoint(x: from.midX, y: from.minY + 12),
+            end: CGPoint(x: to.midX, y: to.minY + 12), behavior: behavior, resize: true)
+          let previous = pointer.engine.targets
+          let highlight = pointer.dropTarget(drag)?.frame
+          try requireTest(
+            highlight == (behavior == .swap ? originalB : nil), "Incorrect live drop outline")
+          let untouched = try actual(a.ref)
+          try requireTest(
+            pointer.engine.targets == previous && untouched.near(to), "Hover changed placement")
+          try scan(drag)
+        }
+        let textDrag = WindowDrag(
+          start: CGPoint(x: originalA.midX, y: originalA.midY),
+          end: CGPoint(x: originalB.midX, y: originalB.midY), behavior: .swap, resize: false)
+        try requireTest(
+          pointer.dropTarget(textDrag) == nil, "A stationary window triggered a drop outline")
+        // Model a selection and then move the disposable window. Leave real
+        // keyboard focus, pointer and foreground app untouched throughout.
+        do {
+          let panel = WindowOutline()
+          panel.alphaValue = 0
+          let focus = FocusIndicator(panel: panel)
+          let preview = DropPreview(panel: panel)
+          defer {
+            preview.cancel()
+            focus.cancel()
+            panel.close()
+          }
+          let focused = FocusTarget(ref: a.ref, frame: originalA)
+          focus.update(color: .systemBlue, front: { a.ref.pid }, resolve: { _ in focused })
+          RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.12))
+          try requireTest(focus.current == focused && panel.isVisible, "Fixture focus ring missing")
+          let cursor = DragPointer(point: textDrag.end, option: false, down: true)
+          preview.begin(
+            at: textDrag.start, behavior: .swap, color: .systemBlue,
+            queue: DispatchQueue(label: "Wahoo.tests.selection"), pointer: { cursor },
+            focus: focus, resolve: { _ in nil }, released: { _ in })
+          RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+          try requireTest(
+            panel.isVisible && focus.current == focused && preview.highlighted == nil,
+            "Selecting text hid the focus outline")
+          access.place([PlacementRequest(a.ref, moved)])
+          _ = try settled(a.ref, at: moved)
+          let timeout = Date(timeIntervalSinceNow: 1)
+          while panel.isVisible && Date() < timeout {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02))
+          }
+          try requireTest(
+            !panel.isVisible && focus.current == nil, "Moving window left a stale ring")
+          print("Live selection drag kept the focus outline and window movement cleared it")
+        }
+        try release(originalA, moved, .swap)
+        let swappedA = try settled(a.ref, at: originalB)
+        let swappedB = try settled(b.ref, at: originalA)
+        try requireTest(
+          swappedA.near(originalB) && swappedB.near(originalA),
+          "WindowServer didn't receive the swap")
+        let drop = swappedA.offsetBy(dx: -100, dy: 45)
+        try release(swappedA, drop, .float)
+        try scan()
+        let finalA = try settled(a.ref, at: drop)
+        let finalB = try settled(b.ref, at: area)
+        try requireTest(
+          finalA.near(drop) && finalB.near(area),
+          "Floating drop or neighboring tile failed. Expected \(drop), \(area) and got \(finalA), \(finalB)"
+        )
+        let edgePosition = CGRect(
+          x: area.minX + 2, y: area.minY + 35, width: drop.width, height: drop.height)
+        access.place([PlacementRequest(a.ref, edgePosition)])
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.09))
+        var edge = WindowDrag(
+          start: CGPoint(x: drop.minX + 18, y: drop.minY + 14),
+          end: CGPoint(x: edgePosition.minX + 18, y: edgePosition.minY + 14), behavior: .float,
+          resize: true)
+        let firstTile = originalA.minX < originalB.minX ? originalA : originalB
+        let secondTile = originalA.minX < originalB.minX ? originalB : originalA
+        try requireTest(pointer.dropTarget(edge) == nil, "Plain floating drag showed an outline")
+        edge.option = true
+        try requireTest(pointer.dropTarget(edge)?.frame == firstTile, "Edge snap preview missing")
+        let hoverFrame = try actual(b.ref)
+        try requireTest(
+          hoverFrame.near(area), "Neighbor moved during hover. Expected \(area), got \(hoverFrame)")
+        try scan(edge)
+        try scan()
+        let snapped = try settled(a.ref, at: firstTile)
+        let neighbor = try settled(b.ref, at: secondTile)
+        try requireTest(
+          snapped.near(firstTile) && neighbor.near(secondTile),
+          "Option edge snap differed from preview")
+        print("Live read-only hover, swap, float and Option edge snap back passed")
+        // Move a real bottom-right fixture into the lower third of the tall
+        // left tile. The hover must show its future half without disturbing
+        // either neighbor. A second drag restores the default three tiles.
+        let third = try Fixture()
+        defer { third.stop() }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        let refs = [a.ref, b.ref, third.ref]
+        let trio = Tiler(
+          access: access, rules: Rules(), layout: .fib, onlyPIDs: Set(refs.map(\.pid)))
+        func settleTrio(_ drag: WindowDrag? = nil) throws {
+          for attempt in 0..<8 {
+            if let error = trio.scan(screens, force: true, drag: attempt == 0 ? drag : nil) {
+              throw Failure.test(error)
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
+            if refs.allSatisfy({ ref in
+              guard let frame = visibleFrame(of: ref), let expected = trio.engine.targets[ref.id]
+              else { return false }
+              return frame.near(expected)
+            }) {
+              return
+            }
+          }
+          throw Failure.test("Three-window layout did not settle")
+        }
+        try settleTrio()
+        let initial = trio.engine.targets
+        guard
+          let moving = refs.first(where: {
+            initial[$0.id]?.maxX == area.maxX && initial[$0.id]?.minY != area.minY
+          }),
+          let tall = refs.first(where: { initial[$0.id]?.height == area.height }),
+          let sibling = refs.first(where: { $0 != tall && $0 != moving }),
+          let bottomRight = initial[moving.id], let left = initial[tall.id]
+        else { throw Failure.test("Expected initial three-window Fib layout") }
+        let bottomLeft = CGRect(
+          x: left.minX, y: bottomRight.minY, width: left.width, height: bottomRight.height)
+        func stack(from: CGRect, to: CGRect) throws {
+          let fromPoint = CGPoint(x: from.midX, y: from.minY + 14)
+          let toPoint = CGPoint(x: to.midX, y: to.midY)
+          let drag = WindowDrag(start: fromPoint, end: toPoint, behavior: .swap, resize: true)
+          let moved = from.offsetBy(dx: toPoint.x - fromPoint.x, dy: toPoint.y - fromPoint.y)
+          let previous = trio.engine.targets
+          access.place([PlacementRequest(moving, moved)])
+          RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
+          try requireTest(trio.dropTarget(drag)?.frame == to, "Incorrect live corner preview")
+          try requireTest(trio.engine.targets == previous, "Corner preview changed the layout")
+          try settleTrio(drag)
+          try requireTest(visibleFrame(of: moving) == to, "Corner drop differed from preview")
+        }
+        try stack(from: bottomRight, to: bottomLeft)
+        try requireTest(
+          visibleFrame(of: sibling)?.height == area.height
+            && visibleFrame(of: tall)?.maxY == bottomLeft.minY - defaultGap,
+          "Opposite tile did not expand or left tiles overlapped")
+        try stack(from: bottomLeft, to: bottomRight)
+        try requireTest(trio.engine.targets == initial, "Reverse drop did not restore Fib")
+        print(
+          "Live three-window Fib corner preview, left stack, full-height right and reverse drag passed"
+        )
+      }
+      let worker = Tiler(access: access, rules: Rules(), onlyPIDs: ids)
+      if let issue = worker.prepare(screens) { throw Failure.test(issue) }
+      try a.move(to: first.id)
+      try b.move(to: first.id)
+      func checkLayout(_ count: Int) throws {
+        for _ in 0..<14 {
+          if let msg = worker.scan(screens, force: true) { throw Failure.test(msg) }
+          RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+          let rows = try inventory().rows
+          let match = rows.allSatisfy { row in
+            guard let requested = worker.engine.targets[row.ref.id] else { return false }
+            return row.frame.near(requested)
+          }
+          if match && worker.engine.targets.count == count { return }
+        }
+        let rows = try inventory().rows
+        throw Failure.test(
+          "Requested \(worker.engine.targets), got \(rows.map { ($0.ref.id,$0.frame) })")
+      }
+      try checkLayout(2)
+      let halves = try inventory().rows.map(\.frame)
+      try requireTest(
+        !halves[0].intersects(halves[1]) && halves[0].union(halves[1]).near(area),
+        "Expected two clean tiles")
+      _ = access.inspect([b.ref])
+      try b.move(to: second.id)
+      try checkLayout(2)
+      let after = try inventory().rows
+      try requireTest(after.allSatisfy { $0.frame.near(area) }, "Inactive source did not expand")
+      try requireTest(
+        after.contains { $0.ref == a.ref && !$0.visible && $0.board.space == first.id },
+        "Source was not inactive")
+      try b.move(to: first.id)
+      try checkLayout(2)
+      try b.move(to: second.id)
+      try checkLayout(2)
+      let survivor = try inventory().rows.first { $0.ref == a.ref }
+      try requireTest(
+        survivor?.frame.near(area) == true && survivor?.visible == false,
+        "Repeated move left the source half tiled")
+      print("Live reflow of the inactive desktop passed")
+
+      // Send four real windows to the same inactive desktop in order. Read
+      // the resulting rectangles back from WindowServer, not from the plan.
+      let c = try Fixture()
+      defer { c.stop() }
+      let d = try Fixture()
+      defer { d.stop() }
+      let sequence = [a, b, c, d]
+      let only = Set(sequence.map { $0.ref.pid })
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.22))
+      let fib = Tiler(access: access, rules: Rules(), layout: .fib, onlyPIDs: only)
+      if let message = fib.prepare(screens) { throw Failure.test(message) }
+      try c.move(to: second.id)
+      try d.move(to: second.id)
+      let x = area.minX
+      let y = area.minY
+      let left = CGRect(x: x, y: y, width: 428, height: 526)
+      let right = CGRect(x: x + 436, y: y, width: 428, height: 526)
+      let tl = CGRect(x: x, y: y, width: 428, height: 259)
+      let tr = CGRect(x: x + 436, y: y, width: 428, height: 259)
+      let br = CGRect(x: x + 436, y: y + 267, width: 428, height: 259)
+      let bl = CGRect(x: x, y: y + 267, width: 428, height: 259)
+      func checkFibFrames(_ expected: [CGRect]) throws {
+        var actual = [ID: CGRect]()
+        for _ in 0..<6 {
+          if let msg = fib.scan(screens, force: true) { throw Failure.test(msg) }
+          RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
+          guard let state = Inventory(screens: screens, onlyPIDs: only) else { continue }
+          let rows = state.rows.filter { $0.board.space == first.id && !$0.visible }
+          actual = Dictionary(uniqueKeysWithValues: rows.map { ($0.ref.id, $0.frame) })
+          if actual.count == expected.count
+            && expected.indices.allSatisfy({
+              actual[sequence[$0].ref.id]?.near(expected[$0]) == true
+            })
+          {
+            return
+          }
+        }
+        throw Failure.test("Expected clockwise \(expected), got \(actual)")
+      }
+      try checkFibFrames([area])
+      try b.move(to: first.id)
+      try checkFibFrames([left, right])
+      try c.move(to: first.id)
+      try checkFibFrames([left, tr, br])
+      try d.move(to: first.id)
+      try checkFibFrames([tl, tr, br, bl])
+      try d.move(to: second.id)
+      try checkFibFrames([left, tr, br])
+      try d.move(to: first.id)
+      try checkFibFrames([tl, tr, br, bl])
+      fib.select(.dwindle)
+      if let msg = fib.scan(screens, force: true) { throw Failure.test(msg) }
+      fib.select(.fib)
+      try checkFibFrames([tl, tr, br, bl])
+      print(
+        "Live clockwise Fib passed at 1 → 2 → 3 → 4 → 3 → 4 windows and after switching layouts")
+      // Subscribe through the same native observer used by the menu app.
+      // Trigger only the fixture's own close handler on its inactive desktop.
+      let events = WindowEvents()
+      final class Receipt { var arrived = false }
+      let receipt = Receipt()
+      let token = NotificationCenter.default.addObserver(
+        forName: WindowEvents.changed, object: nil, queue: .main
+      ) { _ in
+        receipt.arrived = true
+      }
+      defer {
+        events.update([])
+        NotificationCenter.default.removeObserver(token)
+      }
+      events.update([d.ref.pid])
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+      receipt.arrived = false
+      guard d.process.isRunning, kill(d.ref.pid, SIGUSR1) == 0 else {
+        throw Failure.test("Test fixture exited early")
+      }
+      let deadline = Date(timeIntervalSinceNow: 1.5)
+      while !receipt.arrived && Date() < deadline {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
+      }
+      try requireTest(receipt.arrived, "Native window close notification did not arrive")
+      try checkFibFrames([left, tr, br])
+      print("Native Accessibility notification and reflow after an offscreen close passed")
+      try requireTest(nativeDesktops() == desktops, "Active desktop changed")
+      print(
+        "Live Accessibility Dwindle split, inactive source reflow and return passed"
+      )
+    }
+  }
+
+}
