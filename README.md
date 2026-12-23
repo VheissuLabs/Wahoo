@@ -26,6 +26,8 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
+> This branch includes unreleased changes. For the published download, use the [0.1.1 guide](https://github.com/VheissuLabs/Wahoo/tree/v0.1.1#readme).
+
 ## Install
 
 The universal download targets **macOS 14 or later** on Apple silicon and Intel. It is signed with Developer ID and notarized by Apple. The release includes SHA-256 checksums.
@@ -44,9 +46,10 @@ Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.
 
 ### First launch
 
-1. Quit any other tiling manager, then open Wahoo from Applications. Look for the four tiles in the menu bar.
+1. Quit any other tiling manager, then open Wahoo from Applications. On a fresh install, **Setup** opens with a checklist. You can return to it under **Settings → Setup** in the four-tile menu.
 2. Allow Wahoo under **System Settings → Privacy & Security → Accessibility**. If it is missing, use **+** and select the copy in Applications. The orange **Accessibility** button in Wahoo Settings shows the exact app path. Wahoo picks up approval automatically.
 3. For desktop switching and moving, open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Enable **Switch to Desktop** for each desktop you use and keep the matching Control–number shortcut. Add desktops in Mission Control as needed.
+4. Choose **Check Again** in Setup. It checks the ordinary desktops you have, up to Desktop 9. **Review Shortcuts** lets you resolve registration conflicts and reclaim keys used by other apps.
 
 Wahoo leaves your desktops in their existing order. Open the four-tile menu and choose **Settings…** to adjust layouts, mouse controls, shortcuts or app rules.
 

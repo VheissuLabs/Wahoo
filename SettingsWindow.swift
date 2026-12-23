@@ -78,6 +78,7 @@ enum SettingsPage: String, CaseIterable {
   case keys = "Shortcuts"
   case raycast = "Raycast"
   case general = "General"
+  case setup = "Setup"
 
   var symbol: String {
     switch self {
@@ -86,6 +87,7 @@ enum SettingsPage: String, CaseIterable {
     case .keys: "keyboard"
     case .raycast: "command"
     case .general: "gearshape"
+    case .setup: "checklist"
     }
   }
 }
@@ -117,6 +119,8 @@ struct SettingsRoot: View {
         case .keys: ShortcutSettings(model: model)
         case .raycast: RaycastSettings(model: model)
         case .general: GeneralSettings(model: model)
+        case .setup:
+          SetupSettings(model: model) { page = $0 }
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

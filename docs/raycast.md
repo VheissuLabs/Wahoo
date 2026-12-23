@@ -35,6 +35,8 @@ Wahoo’s letter and arrow keys both invoke directional focus. Each direction ne
 
 ## Choose who owns each key
 
+For Raycast to handle all your hotkeys, choose **Shortcuts → Presets → Raycast** and review the changes before applying them. The preset releases Wahoo’s shortcuts without changing the local command permission. Follow the setup steps above to enable commands.
+
 For Raycast to handle ⇧⌘5, open **Wahoo → Settings → Shortcuts → Move window and follow** and turn off just **Desktop 5**. In Raycast, assign the freed hotkey to **Move Window to Desktop 5**. You can also turn off an entire shortcut group. Keep Wahoo running and leave Control–5 assigned to Mission Control.
 
 In a dotfile, the equivalent is

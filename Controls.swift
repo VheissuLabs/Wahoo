@@ -58,6 +58,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.delegate = self
     item.menu = menu
     item.button?.setAccessibilityLabel("Wahoo")
+    let firstLaunch = !FileManager.default.fileExists(atPath: config.url.path)
     loadConfiguration(initial: true)
     configWatcher = ConfigurationWatcher(url: config.url) { [weak self] in
       guard let self, self.config.changedOnDisk || self.state.configError != nil else { return }
@@ -86,7 +87,13 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     } else {
       state.needsAccess = true
       report("Allow Wahoo Accessibility")
-      DispatchQueue.main.async { self.requestAccess(explain: true) }
+      watchForAccess()
+    }
+    if firstLaunch || needsAccess {
+      DispatchQueue.main.async {
+        self.settingsWindow = SettingsWindow(model: self.state, page: .setup)
+        self.showSettings(nil)
+      }
     }
   }
 
@@ -149,14 +156,30 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func requestAccess(explain: Bool = false) {
+  private func requestAccess() {
     if AXIsProcessTrusted() {
       startControls()
       return
     }
-    if explain { _ = AccessPrompt.show() } else { AccessPrompt.openSettings() }
+    AccessPrompt.openSettings()
+    watchForAccess()
+  }
+
+  private func watchForAccess() {
     permissionTimer?.invalidate()
     permissionTimer = AccessPrompt.waitForApproval { [weak self] in self?.startControls() }
+  }
+
+  private func checkAccess() {
+    guard !needsAccess, !AXIsProcessTrusted() else { return }
+    state.needsAccess = true
+    keyboard.close()
+    state.activeKeys = 0
+    state.conflicts = []
+    cancelDrag()
+    windowEvents.update([])
+    report("Allow Wahoo Accessibility")
+    watchForAccess()
   }
 
   private func startControls() {
@@ -174,6 +197,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         access: WindowAccess(), rules: rules, layout: preferences.layout,
         gap: CGFloat(preferences.gap))
       startWatching()
+    } else {
+      windowEvents.watchRegularApps()
     }
     report("Wahoo · \(preferences.layout.rawValue)")
     registerKeys()
@@ -257,7 +282,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
           if name == NSWorkspace.didTerminateApplicationNotification && !self.unavailable.isEmpty {
             self.registerKeys()
           }
-          if self.tiler != nil
+          if self.tiler != nil && !self.needsAccess
             && (name == NSWorkspace.didLaunchApplicationNotification
               || name == NSWorkspace.didTerminateApplicationNotification
               || name == NSWorkspace.didActivateApplicationNotification)
@@ -500,6 +525,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func startWatching() {
     windowEvents.watchRegularApps()
     timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in
+      self?.checkAccess()
       self?.schedule(force: false)
     }
     timer?.tolerance = 0.05
@@ -530,7 +556,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func mousePressed(at point: CGPoint) {
-    guard !paused, !busy, !recovering, !topology.settling, let service = tiler else { return }
+    guard !paused, !needsAccess, !busy, !recovering, !topology.settling, let service = tiler else {
+      return
+    }
     mouseDown = point
     guard preferences.outlineOpacity > 0,
       preferences.showDropOutline || preferences.showFocusOutline
@@ -574,13 +602,14 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func schedule(force: Bool = true) {
-    guard tiler != nil, !paused, !topology.settling, !recovering else { return }
+    guard tiler != nil, !needsAccess, !paused, !topology.settling, !recovering else { return }
     forceScan = forceScan || force
     guard !busy, !schedulePending, !scanRunning else { return }
     schedulePending = true
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) {
       self.schedulePending = false
-      guard let service = self.tiler, !self.paused, !self.busy, !self.scanRunning,
+      guard let service = self.tiler, !self.needsAccess, !self.paused, !self.busy,
+        !self.scanRunning,
         !self.topology.settling, !self.recovering,
         NSEvent.pressedMouseButtons == 0
       else { return }

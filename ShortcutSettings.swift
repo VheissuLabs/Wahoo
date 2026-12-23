@@ -1,5 +1,74 @@
 import SwiftUI
 
+// A preset is a one-time edit to ordinary shortcut fields. There is no
+// hidden mode to override later UI or dotfile changes.
+enum ShortcutPreset: String, CaseIterable, Identifiable {
+  case wahoo = "Wahoo"
+  case vim = "Vim"
+  case raycast = "Raycast"
+  var id: Self { self }
+
+  var summary: String {
+    switch self {
+    case .wahoo:
+      "Use Command with numbers for desktops, Option with H/J/K/L or arrows for focus, and Shift for moves and swaps."
+    case .vim:
+      "Use Option with H/J/K/L for focus and add Shift to swap. Leave arrow keys free. Use Control–Option with numbers for desktops and add Shift to move windows."
+    case .raycast:
+      "Release all Wahoo shortcuts. Assign hotkeys in Raycast and enable commands separately in Wahoo’s Raycast pane. Tiling and mouse controls stay available."
+    }
+  }
+
+  func applying(to original: Preferences) -> Preferences {
+    var next = original
+    next.shortcuts = [:]
+    next.disabledKeys = []
+    switch self {
+    case .wahoo: break
+    case .vim:
+      next.disabledKeys = Set(ShortcutGroup.arrows.keys.map(\.id))
+      for key in Hotkey.all {
+        if case .desktop(_, let move) = key.command {
+          let flags = controlKey | optionKey | (move ? shiftKey : 0)
+          next.bind(key, to: KeyChord(code: key.code, flags: flags))
+        }
+      }
+    case .raycast:
+      next.disabledKeys = Set(Hotkey.all.map(\.id))
+    }
+    return next
+  }
+}
+
+struct PresetPreview: View {
+  @ObservedObject var model: SettingsModel
+  let preset: ShortcutPreset
+  let dismiss: () -> Void
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Use the \(preset.rawValue) preset?").font(.headline)
+      Text(preset.summary)
+      Text(
+        "This replaces custom and disabled shortcuts. It leaves your other settings and rules alone."
+      )
+      .foregroundStyle(.secondary)
+      if let error = model.configError {
+        Text(error).foregroundStyle(.orange)
+      }
+      HStack {
+        Spacer()
+        Button("Cancel", action: dismiss).keyboardShortcut(.cancelAction)
+        Button("Apply Preset") {
+          model.preferences = preset.applying(to: model.preferences)
+          if model.configError == nil { dismiss() }
+        }.keyboardShortcut(.defaultAction).disabled(model.configError != nil)
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(width: 370).padding(22)
+  }
+}
+
 enum ShortcutGroup: String, CaseIterable {
   case desktop = "Switch desktops"
   case move = "Move window and follow"
@@ -49,21 +118,25 @@ struct ShortcutSettings: View {
   @ObservedObject var model: SettingsModel
   @State private var expanded: Set<ShortcutGroup> = []
   @State private var editing: Hotkey?
+  @State private var preset: ShortcutPreset?
   private var disabled: Set<String> { model.preferences.disabledKeys }
   private var missing: [Int] {
-    (1...9).filter { !model.desktopKeys.contains($0) }
+    model.missingDesktopKeys
   }
   var body: some View {
     PaneHeader("Shortcuts") {
       Text(model.paused ? "Paused" : "\(model.activeKeys) of \(Hotkey.all.count) active")
         .foregroundStyle(.secondary).monospacedDigit()
-      if !model.preferences.shortcuts.isEmpty {
+      Menu("Presets") {
+        ForEach(ShortcutPreset.allCases) { choice in
+          Button(choice.rawValue + "…") { preset = choice }
+        }
+        Divider()
         Button("Reset Keys") { model.preferences.shortcuts = [:] }
-          .help("Restore all default key combinations without enabling disabled shortcuts")
-      }
-      if !disabled.isEmpty {
+          .disabled(model.preferences.shortcuts.isEmpty)
         Button("Enable All") { model.preferences.disabledKeys = [] }
-      }
+          .disabled(disabled.isEmpty)
+      }.fixedSize()
     }
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
@@ -87,23 +160,22 @@ struct ShortcutSettings: View {
         PreferenceBox {
           PreferenceRow(
             "Mission Control",
-            missing.isEmpty
-              ? "Control–1 through Control–9 are enabled."
-              : "Enable Switch to Desktop for \(missing.map(String.init).joined(separator: ", ")) under Keyboard Shortcuts → Mission Control."
+            model.desktopNumbers.isEmpty
+              ? "Switch to an ordinary desktop to check your keys."
+              : missing.isEmpty
+                ? "Control–number is ready for your current desktops."
+                : "Enable Switch to Desktop for \(missing.map(String.init).joined(separator: ", ")) under Keyboard Shortcuts → Mission Control."
           ) {
-            Button("Keyboard Settings…") {
-              if let url = URL(
-                string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")
-              {
-                NSWorkspace.shared.open(url)
-              }
-            }
+            Button("Keyboard Settings…", action: SetupSettings.openKeyboardSettings)
           }
         }
       }.padding(.horizontal, 28).padding(.bottom, 24)
     }
     .sheet(item: $editing) { key in
       ShortcutRecorder(model: model, key: key) { editing = nil }
+    }
+    .sheet(item: $preset) { choice in
+      PresetPreview(model: model, preset: choice) { preset = nil }
     }
   }
 

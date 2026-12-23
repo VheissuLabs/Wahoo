@@ -17,6 +17,7 @@ func trace(_ message: String) { print(message) }
     }
     try checkConfiguration()
     checkShortcutGroups()
+    try checkPresets()
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
@@ -25,6 +26,7 @@ func trace(_ message: String) { print(message) }
     try checkOutline(output)
     checkFocus()
     try checkIssues(output: output, interactive: interactive)
+    try checkSetup(interactive: interactive)
     if interactive { try checkRecorder() }
     let model = SettingsModel(Preferences())
     if interactive { model.preferences.outlineColor = .systemTeal }
@@ -33,6 +35,11 @@ func trace(_ message: String) { print(message) }
       model?.rules.set(remove ? nil : rule.placement, for: name, byTitle: rule.title != nil)
     }
     model.activeKeys = Hotkey.all.count
+    model.desktopNumbers = [1, 2, 5]
+    model.desktopKeys = [1, 3, 4, 6, 7, 8, 9]
+    precondition(model.missingDesktopKeys == [2, 5])
+    var retries = 0
+    model.retry = { retries += 1 }
     model.checkDesktopKeys()
     let appearances: [NSAppearance.Name] = output == nil ? [.aqua] : [.aqua, .darkAqua]
     for appearance in appearances {
@@ -81,6 +88,8 @@ func trace(_ message: String) { print(message) }
               model.preferences.disabledKeys == Set(ShortcutGroup.desktop.keys.map(\.id)))
           case .general:
             precondition(model.preferences.showNumber && model.preferences.layout == .fib)
+          case .setup:
+            precondition(retries == 1)
           }
         }
         window.close()
@@ -211,6 +220,83 @@ func trace(_ message: String) { print(message) }
     let names = ShortcutGroup.allCases.flatMap(\.keys).map(\.name)
     precondition(names.count == 33 && Set(names) == Set(Hotkey.all.map(\.name)))
     print("All shortcuts are represented in Settings")
+  }
+
+  @MainActor static func checkSetup(interactive: Bool) throws {
+    let model = SettingsModel()
+    model.needsAccess = true
+    var requests = 0
+    model.requestAccess = { requests += 1 }
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 576, height: 540),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    window.title = "Wahoo Settings Fixture"
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    let holder = NSHostingView(rootView: AnyView(SetupSettings(model: model) { _ in }))
+    holder.sizingOptions = []
+    window.contentView = holder
+    window.orderBack(nil)
+    defer { window.close() }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.15))
+    if interactive {
+      try runProbe("SetupAccess")
+      precondition(requests == 1)
+    }
+    model.needsAccess = false
+    model.conflicts = ["⌘⇧5"]
+    model.desktopNumbers = [1, 2, 5]
+    model.desktopKeys = [1, 2]
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    var dismissed = 0
+    for name in ["Cancel", "Preset"] {
+      holder.rootView = AnyView(PresetPreview(model: model, preset: .vim) { dismissed += 1 })
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+      if interactive {
+        try runProbe(name)
+        precondition(
+          model.preferences
+            == (name == "Cancel" ? Preferences() : ShortcutPreset.vim.applying(to: Preferences())))
+      }
+    }
+    precondition(!window.isKeyWindow && dismissed == (interactive ? 2 : 0))
+    print("Setup access, conflicts, missing desktops and preset review passed")
+  }
+
+  static func checkPresets() throws {
+    var custom = Preferences()
+    custom.raycastCommands = true
+    custom.openAtLogin = true
+    custom.gap = 19
+    custom.layout = .dwindle
+    custom.disabledKeys = ["move.5"]
+    custom.shortcuts = ["move.5": KeyChord("ctrl+cmd+u")!]
+    for preset in ShortcutPreset.allCases {
+      let prefs = preset.applying(to: custom)
+      var original = prefs
+      original.shortcuts = custom.shortcuts
+      original.disabledKeys = custom.disabledKeys
+      precondition(original == custom && preset.applying(to: prefs) == prefs)
+      let decoded = try Configuration.decode(Configuration(preferences: prefs).encoded())
+      precondition(decoded.preferences == prefs)
+      let keyboard = Keyboard(unbind: { _ in })
+      let errors = keyboard.register(disabled: prefs.disabledKeys, shortcuts: prefs.shortcuts) {
+        _, _, _ in 0
+      }
+      precondition(errors.isEmpty)
+      switch preset {
+      case .wahoo:
+        precondition(prefs.shortcuts.isEmpty && keyboard.count == 33)
+      case .vim:
+        precondition(prefs.shortcuts["move.5"]?.text == "ctrl+option+shift+5")
+        precondition(prefs.shortcuts["desktop.1"]?.text == "ctrl+option+1")
+        precondition(
+          keyboard.count == 29 && prefs.disabledKeys == Set(ShortcutGroup.arrows.keys.map(\.id)))
+      case .raycast:
+        precondition(keyboard.count == 0 && !preset.applying(to: Preferences()).raycastCommands)
+      }
+    }
+    print("Wahoo, Vim and Raycast presets, effective keys and preserved settings passed")
   }
 
   @MainActor static func checkOutline(_ output: URL?) throws {

@@ -16,7 +16,19 @@ Open the four-tile menu and choose **Settings → Shortcuts**. Click the name of
 
 Wahoo listens for the new combination only inside its recorder. **Escape** or **Cancel** leaves the previous binding alone. If you switch away while recording, the recorder closes. **Restore Default** previews the original combination for that action. Choose **Save** to keep it.
 
-**Reset Keys** restores the defaults for all 33 actions. It keeps disabled shortcuts turned off. **Enable All** turns them back on and preserves your custom keys.
+## Start from a preset
+
+Choose **Shortcuts → Presets**. Review the proposed behavior, then select **Apply Preset**. A preset replaces your custom and disabled keys in one edit. It leaves rules, layout and the Raycast permission unchanged. You can edit any key afterward.
+
+| Preset | Desktop keys | Focus and swap |
+| --- | --- | --- |
+| **Wahoo** | Command–number to switch, add Shift to move | Option–H/J/K/L or Option–arrows to focus. Option–Shift–H/J/K/L to swap |
+| **Vim** | Control–Option–number to switch, add Shift to move | Same letter keys. Releases the arrows and leaves Command–number free |
+| **Raycast** | Releases all Wahoo bindings | Tiling and mouse controls continue. [Enable commands](raycast.md) separately |
+
+The Wahoo and Vim presets share the same corner and floating keys. Presets use the existing `shortcuts` and `disabledKeys` fields in your [dotfile](configuration.md).
+
+In the same menu, **Reset Keys** restores the default combinations while keeping disabled shortcuts off. **Enable All** turns bindings back on and preserves your custom keys.
 
 ## Make the left column a stack
 

@@ -68,6 +68,8 @@ case "Shortcuts":
     }
   }
 case "Record": press("AXButton", "Save")
+case "SetupAccess": press("AXButton", "setup.access")
+case "Preset": press("AXButton", "Apply Preset")
 case "Issue": press("AXButton", "status.issue")
 case "Access": press("AXButton", "issue.access")
 case "Reload": press("AXButton", "issue.reload")
@@ -76,6 +78,10 @@ case "Restore":
   press("AXButton", "Restore Default")
   press("AXButton", "Save")
 case "Raycast": press("AXCheckBox", "Enable Raycast commands")
+case "Setup":
+  press("AXButton", "setup.check")
+  press("AXButton", "setup.shortcuts")
+  press("AXButton", "expand.Focus a window")
 case "General":
   press("AXCheckBox", "Show desktop number")
   press("AXButton", "page.Layout")

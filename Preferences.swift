@@ -131,6 +131,10 @@ final class SettingsModel: ObservableObject {
   @Published var activeKeys = 0
   @Published var conflicts: [String] = []
   @Published var desktopKeys = Set<Int>()
+  @Published var desktopNumbers = Set<Int>()
+  var missingDesktopKeys: [Int] {
+    desktopNumbers.subtracting(desktopKeys).sorted()
+  }
   var preferencesChanged: ((Preferences, Preferences) -> Void)?
   var setRule: ((PlacementRule, Bool) -> Void)?
   var togglePause: (() -> Void)?
@@ -140,6 +144,8 @@ final class SettingsModel: ObservableObject {
   init(_ preferences: Preferences = Preferences()) { self.preferences = preferences }
 
   func checkDesktopKeys() {
+    desktopNumbers = Set(
+      nativeDesktops().filter { $0.ordinary && (1...9).contains($0.number) }.map(\.number))
     desktopKeys = Set((1...9).filter { desktopKey($0) != nil })
   }
 }

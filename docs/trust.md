@@ -1,6 +1,6 @@
 # Before you give Wahoo Accessibility access
 
-Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide describes what the [0.1.1 app](https://github.com/VheissuLabs/Wahoo/tree/v0.1.1) does with it and where you can check the implementation.
+Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide follows the source in this branch. For an installed release, use the guide at its tag, such as [0.1.1](https://github.com/VheissuLabs/Wahoo/blob/v0.1.1/docs/trust.md).
 
 **Wahoo runs locally.** The app has no account, analytics, crash uploader or built-in update check. It does not send your window titles, shortcuts, settings or logs to VheissuLabs. It can manage windows offline with System Integrity Protection enabled. Downloads, Homebrew, macOS security checks and optional tools such as Raycast have their own network behavior.
 
