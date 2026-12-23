@@ -86,7 +86,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     } else {
       state.needsAccess = true
       report("Allow Wahoo Accessibility")
-      DispatchQueue.main.async { self.requestAccess() }
+      DispatchQueue.main.async { self.requestAccess(explain: true) }
     }
   }
 
@@ -149,20 +149,26 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func requestAccess() {
+  private func requestAccess(explain: Bool = false) {
     if AXIsProcessTrusted() {
       startControls()
       return
     }
-    _ = AccessPrompt.show()
+    if explain { _ = AccessPrompt.show() } else { AccessPrompt.openSettings() }
     permissionTimer?.invalidate()
     permissionTimer = AccessPrompt.waitForApproval { [weak self] in self?.startControls() }
   }
 
   private func startControls() {
-    guard AXIsProcessTrusted(), rulesReadable else { return }
+    guard AXIsProcessTrusted() else { return }
     permissionTimer?.invalidate()
     state.needsAccess = false
+    // Permission and a readable configuration are independent. Once access
+    // is granted, reveal any remaining file error instead of asking again.
+    guard rulesReadable else {
+      report("Check config.json in Settings → General", error: true)
+      return
+    }
     if tiler == nil {
       tiler = Tiler(
         access: WindowAccess(), rules: rules, layout: preferences.layout,
@@ -706,8 +712,12 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     schedule()
   }
 
-  @objc private func allowAccess(_ sender: NSMenuItem) {
-    requestAccess()
+  @objc private func reviewIssue(_ sender: NSMenuItem) {
+    showSettings(sender)
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.state.issue != nil else { return }
+      self.state.showingIssue = true
+    }
   }
 
   @discardableResult
@@ -805,14 +815,12 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let ready = !paused && !busy && !needsAccess && rulesReadable
     // The window row below already names the current desktop. Show a
     // separate header only for an action in progress or a problem.
-    if paused {
+    if let issue = state.issue {
+      add(issue.title + "…", #selector(reviewIssue(_:)), in: list)
+    } else if paused {
       add("Paused", in: list)
     } else if busy {
       add("Working…", in: list)
-    } else if needsAccess {
-      add("Allow Wahoo Accessibility", in: list)
-    } else if state.configError != nil {
-      add("Check config.json in Settings → General", in: list)
     } else if let pendingError {
       add(pendingError, in: list)
     }
@@ -850,10 +858,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ? "Fill the corners clockwise from the top left"
         : "Split the focused tile along its long edge"
     }
-    if needsAccess {
-      add("Allow Accessibility…", #selector(allowAccess(_:)), in: list)
-    }
-    add(paused ? "Resume Wahoo" : "Pause Wahoo", #selector(pause(_:)), in: list, enabled: !busy)
+    add(
+      paused ? "Resume Wahoo" : "Pause Wahoo", #selector(pause(_:)), in: list,
+      enabled: !busy && !needsAccess && rulesReadable)
     list.addItem(.separator())
     let settings = add("Settings…", #selector(showSettings(_:)), in: list)
     settings.keyEquivalent = ","

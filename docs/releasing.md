@@ -4,6 +4,8 @@ Use a Mac with Xcode, a Developer ID Application identity and an Apple notarizat
 
 Update the feature guide in the same commit as any behavior change. Run `make reference` when defaults, shortcut IDs or command names change. Review the generated diff. The test suite checks those files against the app and decodes the JSON examples in the README and guides.
 
+Review [the permissions guide](trust.md) against the release code whenever a change affects access, stored data, local commands, networking, or what happens on another app's behalf.
+
 Update both version fields in `Info.plist` and the download links in the README. Run the tests on an ordinary desktop with another desktop available.
 
 ```sh
@@ -25,7 +27,7 @@ Tools/release.sh all
 
 You can also run each stage separately.
 
-1. `build` compiles a universal app for the minimum macOS version in the plist. It signs with the hardened runtime and a secure timestamp. The local development bundle identifier and signing overrides are ignored.
+1. `build` compiles a universal app for the minimum macOS version in the plist. It copies the [MIT License](../LICENSE) into `Contents/Resources/LICENSE` before signing with the hardened runtime and a secure timestamp. Verification compares the bundled license with the repository copy at each stage. The local development bundle identifier and signing overrides are ignored.
 2. `archive` submits the app to Apple, staples its ticket, checks Gatekeeper and creates a ZIP containing the stapled app.
 3. `image` makes a Finder disk image, signs it, obtains its own notarization ticket and writes `dist/SHA256SUMS`.
 

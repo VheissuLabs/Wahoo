@@ -200,7 +200,15 @@ func trace(_ message: String) { print(message) }
     controls.state.configError = "Bad config"
     controls.menuNeedsUpdate(menu)
     precondition(menu.items[0].title.contains("config.json") && menu.items[1].isSeparatorItem)
+    precondition(menu.items[0].isEnabled && menu.items[0].action != nil)
     controls.menuDidClose(menu)
+    controls.state.needsAccess = true
+    controls.menuNeedsUpdate(menu)
+    let access = menu.items.filter { $0.title.contains("Accessibility") }
+    precondition(access.count == 1 && access[0].isEnabled && access[0].action != nil)
+    precondition(menu.item(withTitle: "Pause Wahoo")?.isEnabled == false)
+    controls.menuDidClose(menu)
+    print("Actionable menu errors, permission priority and duplicate warning checks passed")
     print("In-place menu updates, closed-menu cancellation and menu-tracking run loop passed")
   }
 }

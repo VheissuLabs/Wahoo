@@ -14,13 +14,18 @@ enum AccessPrompt {
     NSApp.activate()
     alert.window.level = .floating
     guard alert.runModal() == .alertFirstButtonReturn else { return false }
+    openSettings()
+    return true
+  }
+
+  // Callers that already explain the permission can go straight to macOS.
+  static func openSettings() {
     if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary),
       let settings = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
     {
       NSWorkspace.shared.open(settings)
     }
-    return true
   }
 
   static func waitForApproval(_ ready: @escaping () -> Void) -> Timer {

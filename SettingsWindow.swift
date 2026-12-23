@@ -123,6 +123,9 @@ struct SettingsRoot: View {
       .background(Color(nsColor: .windowBackgroundColor))
     }
     .ignoresSafeArea()
+    .onChange(of: model.issue) {
+      if model.issue == nil { model.showingIssue = false }
+    }
   }
 
   private var sidebar: some View {
@@ -172,25 +175,31 @@ struct SettingsRoot: View {
       }
       Spacer()
       Divider().padding(.horizontal, 6)
-      HStack(spacing: 8) {
-        let issue = model.needsAccess || !model.rulesReadable || model.configError != nil
-        Circle().fill(issue ? Color.orange : model.paused ? Color.secondary : Color.green)
-          .frame(width: 8, height: 8)
-        Text(issue ? "Needs attention" : model.paused ? "Paused" : "Active")
-          .font(.callout.weight(.medium)).foregroundStyle(.secondary)
-        Spacer()
-        Button {
-          model.togglePause?()
-        } label: {
-          Image(systemName: model.paused ? "play.fill" : "pause.fill")
-            .font(.caption).frame(width: 24, height: 24)
-            .background(.primary.opacity(0.08), in: Circle())
+      if let issue = model.issue {
+        IssueButton(issue: issue) { model.showingIssue = true }
+          .popover(isPresented: $model.showingIssue, arrowEdge: .trailing) {
+            IssueDetails(model: model)
+          }
+      } else {
+        HStack(spacing: 8) {
+          Circle().fill(model.paused ? Color.secondary : Color.green)
+            .frame(width: 8, height: 8)
+          Text(model.paused ? "Paused" : "Active")
+            .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+          Spacer()
+          Button {
+            model.togglePause?()
+          } label: {
+            Image(systemName: model.paused ? "play.fill" : "pause.fill")
+              .font(.caption).frame(width: 24, height: 24)
+              .background(.primary.opacity(0.08), in: Circle())
+          }
+          .buttonStyle(.plain)
+          .help(model.paused ? "Resume Wahoo" : "Pause Wahoo and release its shortcuts")
+          .accessibilityLabel(model.paused ? "Resume Wahoo" : "Pause Wahoo")
         }
-        .buttonStyle(.plain).disabled(issue)
-        .help(model.paused ? "Resume Wahoo" : "Pause Wahoo and release its shortcuts")
-        .accessibilityLabel(model.paused ? "Resume Wahoo" : "Pause Wahoo")
+        .padding(.horizontal, 9).padding(.top, 9)
       }
-      .padding(.horizontal, 9).padding(.top, 9)
     }
     .padding(.horizontal, 12).padding(.top, 50).padding(.bottom, 18)
     .frame(width: 184)

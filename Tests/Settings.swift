@@ -24,6 +24,7 @@ func trace(_ message: String) { print(message) }
       interactive ? nil : CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath: $0) }
     try checkOutline(output)
     checkFocus()
+    try checkIssues(output: output, interactive: interactive)
     if interactive { try checkRecorder() }
     let model = SettingsModel(Preferences())
     if interactive { model.preferences.outlineColor = .systemTeal }
@@ -100,6 +101,61 @@ func trace(_ message: String) { print(message) }
       print("Probe failed on \(page) with \(probe.terminationStatus)")
       exit(1)
     }
+  }
+
+  // Exercise the actual controls with fake callbacks, without opening System
+  // Settings, displaying a popover over other apps, or editing a real config.
+  @MainActor static func checkIssues(output: URL?, interactive: Bool) throws {
+    let model = SettingsModel()
+    precondition(model.issue == nil)
+    model.needsAccess = true
+    model.rulesReadable = false
+    model.configError = "Use 0–100 for outlineOpacity."
+    var requests = 0
+    var reloads = 0
+    model.requestAccess = { requests += 1 }
+    model.reloadConfig = { reloads += 1 }
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 410, height: 370),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    window.title = "Wahoo Settings Fixture"
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.appearance = NSAppearance(named: .aqua)
+    let view = NSHostingView(rootView: AnyView(EmptyView()))
+    window.contentView = view
+    window.orderBack(nil)
+    defer { window.close() }
+    for issue in [SettingsModel.Issue.accessibility, .configuration] {
+      precondition(model.issue == issue)
+      model.showingIssue = false
+      view.rootView = AnyView(
+        VStack {
+          IssueButton(issue: issue) { model.showingIssue = true }.frame(width: 160)
+          IssueDetails(model: model, appURL: URL(fileURLWithPath: "/Applications/Wahoo.app"))
+        }.padding(10).background(Color(nsColor: .windowBackgroundColor)))
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.16))
+      if let output {
+        view.layoutSubtreeIfNeeded()
+        let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: image)
+        try image.representation(using: .png, properties: [:])!.write(
+          to: output.appendingPathComponent("\(issue)-help.png"))
+      }
+      if interactive {
+        try runProbe("Issue")
+        precondition(model.showingIssue)
+        try runProbe(issue == .accessibility ? "Access" : "Reload")
+        precondition(requests == 1 && reloads == (issue == .accessibility ? 0 : 1))
+        precondition(!window.isKeyWindow)
+      }
+      model.needsAccess = false
+    }
+    model.rulesReadable = true
+    precondition(model.issue == .configuration)
+    model.configError = nil
+    precondition(model.issue == nil)
+    print("Accessibility and config warnings, simultaneous errors and recovery passed")
   }
 
   // Render the recorder alone so it never opens a modal sheet over the

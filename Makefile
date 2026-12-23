@@ -11,14 +11,14 @@ Bridge.o: Bridge.m Bridge.h
 	mkdir -p .cache
 	swift $(flags) Tools/Icon.swift .cache/Wahoo.iconset
 	iconutil -c icns -o $@ .cache/Wahoo.iconset
-$(bin): *.swift .cache/Wahoo.icns Bridge.o Bridge.h Info.plist Makefile Tools/raycast.sh docs/wahoo.png $(wildcard .signing-identity .local-bundle-id)
+$(bin): *.swift .cache/Wahoo.icns Bridge.o Bridge.h Info.plist Makefile LICENSE Tools/raycast.sh docs/wahoo.png $(wildcard .signing-identity .local-bundle-id)
 	mkdir -p $(@D)
 	cp Info.plist $(app)/Contents/
 ifneq ($(strip $(local_bundle_id)),)
 	@plutil -replace CFBundleIdentifier -string "$(local_bundle_id)" $(app)/Contents/Info.plist
 endif
 	mkdir -p $(app)/Contents/Resources
-	cp .cache/Wahoo.icns $(app)/Contents/Resources/
+	cp .cache/Wahoo.icns LICENSE $(app)/Contents/Resources/
 	swiftc $(flags) -import-objc-header Bridge.h *.swift Bridge.o -o $@
 	Tools/raycast.sh "$(app)"
 	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
@@ -57,6 +57,7 @@ test-controls: .cache/native-controls
 
 .PHONY: test-actions
 test-actions: $(bin) .cache/native-controls
+	cmp LICENSE "$(app)/Contents/Resources/LICENSE"
 	.cache/native-controls --test-scripts "$(app)"
 
 .PHONY: test-settings

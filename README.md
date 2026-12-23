@@ -7,12 +7,15 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.0/Wahoo-0.1.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.0/Wahoo-0.1.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.1/Wahoo-0.1.1.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.1/Wahoo-0.1.1.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
+  · <a href="LICENSE">MIT License</a>
 </p>
 
 Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to another desktop and the windows you left behind fill the space. You can still swipe between desktops, use Mission Control and leave chat apps floating. Wahoo runs on its own with System Integrity Protection enabled.
+
+**Before you grant Accessibility access**, [see what Wahoo reads, changes and saves](docs/trust.md). Window management runs locally. Wahoo has no analytics or account requirement.
 
 <p align="center">
   <picture>
@@ -37,12 +40,12 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.0/Wahoo-0.1.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.0/Wahoo-0.1.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.1/Wahoo-0.1.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.1/Wahoo-0.1.1.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 ### First launch
 
 1. Quit any other tiling manager, then open Wahoo from Applications. Look for the four tiles in the menu bar.
-2. Allow Wahoo under **System Settings → Privacy & Security → Accessibility**. If it is missing, use **+** and select the copy in Applications. Wahoo picks up approval automatically.
+2. Allow Wahoo under **System Settings → Privacy & Security → Accessibility**. If it is missing, use **+** and select the copy in Applications. The orange **Accessibility** button in Wahoo Settings shows the exact app path. Wahoo picks up approval automatically.
 3. For desktop switching and moving, open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Enable **Switch to Desktop** for each desktop you use and keep the matching Control–number shortcut. Add desktops in Mission Control as needed.
 
 Wahoo leaves your desktops in their existing order. Open the four-tile menu and choose **Settings…** to adjust layouts, mouse controls, shortcuts or app rules.
@@ -168,3 +171,7 @@ The preview compares proposed and actual frames without moving windows. The last
 [Troubleshoot a move, shortcut or layout](docs/troubleshooting.md) or [report an issue](https://github.com/VheissuLabs/Wahoo/issues/new) with your macOS version, display arrangement, Wahoo layout and the steps that reproduce the problem. Remove private window titles and paths from any diagnostics you choose to share.
 
 Maintainers can follow the [release guide](docs/releasing.md) to sign, package and verify a universal build.
+
+## License
+
+Copyright (c) 2026 VheissuLabs. Wahoo is available under the [MIT License](LICENSE). You can use, modify and redistribute it, including commercially. Keep the copyright and permission notices with copies or substantial portions of Wahoo. The app includes the full text in `Contents/Resources/LICENSE`.

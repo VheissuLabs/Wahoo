@@ -6,6 +6,18 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 Wahoo lives in the menu bar. Look for a four-tile icon or open Wahoo again to show Settings. A warning triangle can mean Wahoo needs Accessibility access or a configuration edit needs attention.
 
+Click the orange button at the bottom of the Settings sidebar, or choose the warning at the top of the menu.
+
+<p>
+  <img src="accessibility-help.png" width="390" alt="Accessibility warning with the exact Wahoo app path and a button to open Accessibility Settings">
+  <img src="configuration-help.png" width="390" alt="Config error with a specific example about outline opacity, the file path and Reload">
+</p>
+
+- **Accessibility** shows which copy needs permission. Choose **Show App** to reveal it, then **Open Accessibility Settings**. If you switched from a development build to Homebrew, check that you enabled the copy in Applications. [What this permission does](trust.md)
+- **Config error** shows the error, the file path and whether Wahoo is still using the last working settings. Choose **Show File**, fix the file and save. **Reload** retries immediately.
+
+If both problems occur, grant access first. Wahoo then shows the file error. In 0.1.0, the sidebar said **Needs attention**. Open **General** there or update Wahoo to see the clickable explanation.
+
 1. Keep one copy of Wahoo running. Quit any other tiler that may be arranging the same windows.
 2. In **System Settings → Privacy & Security → Accessibility**, enable the copy of Wahoo you use. If necessary, use **+** to select it in Applications. Wahoo watches for approval.
 3. Under **Wahoo → Settings → General**, look for a problem in **Configuration**. A malformed file at startup leaves tiling idle until you repair it.

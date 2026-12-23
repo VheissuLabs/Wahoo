@@ -113,6 +113,21 @@ final class SettingsModel: ObservableObject {
   @Published var rulesReadable = true
   @Published var paused = false
   @Published var needsAccess = false
+  @Published var showingIssue = false
+  enum Issue {
+    case accessibility, configuration
+    var label: String {
+      self == .accessibility ? "Accessibility" : "Config error"
+    }
+    var title: String {
+      self == .accessibility ? "Accessibility access required" : "Check config.json"
+    }
+  }
+  var issue: Issue? {
+    if needsAccess { return .accessibility }
+    if !rulesReadable || configError != nil { return .configuration }
+    return nil
+  }
   @Published var activeKeys = 0
   @Published var conflicts: [String] = []
   @Published var desktopKeys = Set<Int>()

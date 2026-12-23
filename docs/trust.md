@@ -1,0 +1,50 @@
+# Before you give Wahoo Accessibility access
+
+Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide describes what the [0.1.1 app](https://github.com/VheissuLabs/Wahoo/tree/v0.1.1) does with it and where you can check the implementation.
+
+**Wahoo runs locally.** The app has no account, analytics, crash uploader or built-in update check. It does not send your window titles, shortcuts, settings or logs to VheissuLabs. It can manage windows offline with System Integrity Protection enabled. Downloads, Homebrew, macOS security checks and optional tools such as Raycast have their own network behavior.
+
+## What Wahoo can see and change
+
+| Feature | What happens on your Mac | Check the code |
+| --- | --- | --- |
+| Tiling and focus | Wahoo reads app names, window titles, identifiers, sizes, positions, visibility, focus and desktop membership. It checks inactive desktops as well, so the space a window leaves can close up. It moves, resizes and focuses windows. | [Inventory](../Inventory.swift) · [Accessibility](../WindowAccess.swift) · [Window events](../WorkspaceEvents.swift) |
+| Desktop moves | Wahoo reads Mission Control shortcuts and Dock assignments. It can briefly assign an app to a Space, send a Control–number shortcut or simulate a title-bar drag and restore the pointer. It uses private macOS interfaces that can change with an OS update. | [Spaces](../NativeSpaces.swift) · [Desktop keys](../DesktopKeys.swift) · [Drag](../Titlebar.swift) · [Private interfaces](../Bridge.m) |
+| Shortcuts | Wahoo registers specific global key combinations with macOS. It has no system-wide typing recorder. When you edit a shortcut, a temporary listener handles key presses delivered to Wahoo while the recorder is open. | [Registration](../KeyBridge.swift) · [Recorder](../ShortcutSettings.swift) |
+| Mouse and outlines | A global mouse monitor observes left-button presses, drags and releases. Wahoo checks pointer position, modifier keys and window frames to decide where to drop a window. It does not take screenshots or record screen contents. | [Mouse handling](../Controls.swift) · [Drop preview](../DropOutline.swift) |
+| Display changes | By default, Wahoo restarts the Dock once when an added display settles. The Dock may briefly disappear. Turn off **General → Refresh the Dock when a display connects** to keep display retiling without the restart. | [Display changes](../DisplayChanges.swift) · [Dock restart](../WorkspaceEvents.swift) |
+| Raycast | Off by default. When enabled, other local processes in your login session can also request the same predefined actions. The command interface accepts an action name and returns a status. **Copy Folder Path** writes the script directory to the clipboard when clicked. | [Actions](../Raycast.swift) · [Settings](../RaycastSettings.swift) · [Scripts](../Tools/raycast.sh) |
+
+## What stays on disk
+
+- **Settings and rules** live in `~/.config/wahoo/config.json` by default. The app reads window titles while running. When you save an exact-title rule, that title becomes part of the file. Titles can contain names of documents, clients or conversations. An app-wide rule avoids saving a title. Check your rules before syncing or publishing dotfiles. [Configuration and migration](configuration.md) · [File handling](../Configuration.swift)
+- **Diagnostics** go to `~/Library/Logs/Wahoo.log`. The app keeps roughly the last 6,000 characters plus the newest entry. Messages can include timestamps, permission status, shortcut counts, window IDs, desktop numbers, display changes and errors. **General → Show Log** reveals it in Finder. [Log writer and diagnostic commands](../main.swift)
+- **Local macOS preferences** include the Settings window frame and login item registration. Earlier builds may also have left preferences or `~/Library/Application Support/Wahoo/rules.json` on disk. Wahoo can import those when it first creates the config. [Settings window](../SettingsWindow.swift) · [Login](../GeneralSettings.swift)
+
+If you report a problem, share only the relevant lines. Review them first. Terminal diagnostics can show app names, active windows and desktop details.
+
+## Stay in control
+
+- **Pause Wahoo** suspends tiling, outlines, shortcut registration and display recovery. The app stays open and retains its permissions and observers.
+- To stop Wahoo completely, choose **Quit Wahoo**. To keep it from reopening at login, turn off **General → Open Wahoo at login** before quitting.
+- To revoke access, open **System Settings → Privacy & Security → Accessibility** and turn off Wahoo. [Apple’s guide to Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
+- Removing the app leaves your configuration and logs on disk. **Show File** reveals the active config. If you use symlinks, check where they lead before deleting anything.
+
+## Check a download
+
+Compare the SHA-256 of the file you downloaded with the matching entry in `SHA256SUMS` on the [same release](https://github.com/VheissuLabs/Wahoo/releases). For example, in the directory containing the disk image, run
+
+```sh
+shasum -a 256 Wahoo-0.1.1.dmg
+```
+
+After copying the app to Applications, you can check its signature and ask macOS to assess it before opening it.
+
+```sh
+codesign --verify --strict --all-architectures /Applications/Wahoo.app
+spctl --assess --type execute --verbose=2 /Applications/Wahoo.app
+```
+
+The distributed build should be accepted as a notarized Developer ID app. The checksum lets you compare your file with the published download. The signature and [Gatekeeper assessment](https://support.apple.com/guide/security/gatekeeper-and-runtime-protection-sec5599b66df/web) check the signed app. These checks do not establish that a binary was built from a particular source commit. To review the implementation yourself, use the matching release tag and the [build instructions](../README.md#building-and-testing).
+
+[Back to Wahoo](../README.md)

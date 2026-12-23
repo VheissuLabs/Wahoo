@@ -19,6 +19,7 @@ mkdir -p "$out" "$work"
 # A signed app is the input to both the ZIP and the Finder disk image.
 verify_app() {
   codesign --verify --strict --all-architectures --verbose=2 "$1"
+  cmp LICENSE "$1/Contents/Resources/LICENSE"
   lipo "$1/Contents/MacOS/Wahoo" -verify_arch arm64
   lipo "$1/Contents/MacOS/Wahoo" -verify_arch x86_64
   [[ $(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist") == "$identifier" ]]
@@ -31,6 +32,7 @@ build() {
   stage=$(mktemp -d "$work/build.XXXXXXXX")
   mkdir -p "$stage/Wahoo.app/Contents/"{MacOS,Resources}
   cp Info.plist "$stage/Wahoo.app/Contents/"
+  cp LICENSE "$stage/Wahoo.app/Contents/Resources/"
   xcrun swift -module-cache-path "$PWD/.cache" Tools/Icon.swift "$stage/Wahoo.iconset"
   iconutil -c icns "$stage/Wahoo.iconset" -o "$stage/Wahoo.app/Contents/Resources/Wahoo.icns"
   for arch in arm64 x86_64; do

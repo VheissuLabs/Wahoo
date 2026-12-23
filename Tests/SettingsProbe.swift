@@ -68,6 +68,9 @@ case "Shortcuts":
     }
   }
 case "Record": press("AXButton", "Save")
+case "Issue": press("AXButton", "status.issue")
+case "Access": press("AXButton", "issue.access")
+case "Reload": press("AXButton", "issue.reload")
 case "Cancel": press("AXButton", "Cancel")
 case "Restore":
   press("AXButton", "Restore Default")
