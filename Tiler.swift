@@ -47,6 +47,7 @@ final class Tiler {
   func stop() { access.release() }
 
   func invalidateDisplays() {
+    engine.resetTransientLayouts()
     lastInventory = nil
     lastSnapshot = nil
     misses.removeAll()
@@ -70,9 +71,29 @@ final class Tiler {
     lastInventory = nil
   }
 
-  func current(_ ref: WindowRef) -> Placement? {
-    guard let w = lastSnapshot?.windows.first(where: { $0.ref == ref }) else { return nil }
-    return engine.placement(w)
+  struct WindowCommands {
+    let placement: Placement
+    var canUndo = false
+    var canMaximize = false
+    var maximized = false
+    var sizes = [TileResize]()
+  }
+
+  func commands(for ref: WindowRef) -> WindowCommands? {
+    guard let lastSnapshot, let w = lastSnapshot.windows.first(where: { $0.ref == ref }),
+      !lastSnapshot.incomplete.contains(w.board)
+    else { return nil }
+    var result = WindowCommands(
+      placement: engine.placement(w),
+      canUndo: engine.canUndo(w.board), maximized: engine.maximized[w.board] == ref)
+    if let board = engine.boards[w.board], engine.targets[ref.id] != nil {
+      result.canMaximize = (board.tree?.ids.count ?? 0) > 1
+      result.sizes = TileResize.allCases.filter { change in
+        var test = board
+        return test.adjust(ref.id, by: change, limits: engine.limits)
+      }
+    }
+    return result
   }
 
   // Read just the potential source and destination frames. Hover never
@@ -152,26 +173,16 @@ final class Tiler {
         !snapshot.incomplete.contains(w.board),
         expected == nil || w.ref == expected
       else { return "Focused window changed" }
-      switch action {
-      case .focus(let direction):
+      if case .focus(let direction) = action {
         if let id = engine.neighbour(
           w, direction: direction, windows: snapshot.windows, swap: false),
           let other = windows[id]
         {
           access.focus(other.ref)
         }
-      case .swap(let direction):
-        if let id = engine.neighbour(w, direction: direction, windows: snapshot.windows, swap: true)
-        {
-          engine.swap(w, with: id)
-          plan = engine.arrange(snapshot)
-        }
-      case .stack(let left):
-        guard engine.stack(w, left: left) else { return "Stacking needs three Fib tiles that fit" }
-        plan = engine.arrange(snapshot)
-      case .toggle:
-        guard w.resizable else { return "Window has a fixed size" }
-        engine.toggle(w)
+      } else {
+        if let error = engine.edit(action, on: w, in: snapshot) { return error }
+        misses.removeAll()
         plan = engine.arrange(snapshot)
       }
     }

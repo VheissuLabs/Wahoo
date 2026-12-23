@@ -28,13 +28,13 @@ enum ShortcutPreset: String, CaseIterable, Identifiable {
     case .vim:
       next.disabledKeys = Set(ShortcutGroup.arrows.keys.map(\.id))
       for key in Hotkey.all {
-        if case .desktop(_, let move) = key.command {
+        if case .desktop(_, let move) = key.command, let code = key.chord?.code {
           let flags = controlKey | optionKey | (move ? shiftKey : 0)
-          next.bind(key, to: KeyChord(code: key.code, flags: flags))
+          next.bind(key, to: KeyChord(code: code, flags: flags))
         }
       }
     case .raycast:
-      next.disabledKeys = Set(Hotkey.all.map(\.id))
+      next.disabledKeys = Set(next.assignedKeys.map(\.id))
     }
     return next
   }
@@ -77,6 +77,8 @@ enum ShortcutGroup: String, CaseIterable {
   case swap = "Swap tiles"
   case stack = "Stack in a lower corner"
   case toggle = "Toggle floating"
+  case resize = "Resize a tile"
+  case changes = "Maximize and undo"
 
   init(_ hotkey: Hotkey) {
     switch hotkey.command {
@@ -84,7 +86,9 @@ enum ShortcutGroup: String, CaseIterable {
     case .layout(.toggle): self = .toggle
     case .layout(.stack): self = .stack
     case .layout(.swap): self = .swap
-    case .layout(.focus): self = (123...126).contains(hotkey.code) ? .arrows : .focus
+    case .layout(.focus): self = hotkey.isArrow ? .arrows : .focus
+    case .layout(.resize): self = .resize
+    case .layout(.maximize), .layout(.undo): self = .changes
     }
   }
   var keys: [Hotkey] { Hotkey.all.filter { ShortcutGroup($0) == self } }
@@ -98,6 +102,7 @@ enum ShortcutGroup: String, CaseIterable {
     case .swap: ["⇧", "⌥", "H", "J", "K", "L"]
     case .toggle: ["⇧", "⌥", "Space"]
     case .stack: ["⌃", "⌥", "⇧", "H", "L"]
+    case .resize, .changes: ["Unassigned"]
     }
   }
 }
@@ -107,6 +112,7 @@ extension Hotkey {
     switch command {
     case .desktop(let number, _): "Desktop \(number)"
     case .layout(.toggle): "Toggle floating"
+    case .layout(.resize), .layout(.maximize), .layout(.undo): name
     case .layout(.stack(let left)): left ? "Bottom left" : "Bottom right"
     case .layout(.focus(let direction)), .layout(.swap(let direction)):
       ["Left", "Down", "Up", "Right"][direction.rawValue]
@@ -125,8 +131,11 @@ struct ShortcutSettings: View {
   }
   var body: some View {
     PaneHeader("Shortcuts") {
-      Text(model.paused ? "Paused" : "\(model.activeKeys) of \(Hotkey.all.count) active")
-        .foregroundStyle(.secondary).monospacedDigit()
+      Text(
+        model.paused
+          ? "Paused" : "\(model.activeKeys) of \(model.preferences.assignedKeys.count) active"
+      )
+      .foregroundStyle(.secondary).monospacedDigit()
       Menu("Presets") {
         ForEach(ShortcutPreset.allCases) { choice in
           Button(choice.rawValue + "…") { preset = choice }
@@ -181,9 +190,11 @@ struct ShortcutSettings: View {
 
   @ViewBuilder private func row(_ group: ShortcutGroup) -> some View {
     let keys = group.keys
-    let enabled = keys.filter { !disabled.contains($0.id) }.count
+    let assigned = keys.filter { model.preferences.binding(for: $0) != nil }
+    let enabled = assigned.filter { !disabled.contains($0.id) }.count
     let customized = keys.contains { model.preferences.shortcuts[$0.id] != nil }
-    let legend = customized ? keys.map { model.preferences.binding(for: $0).label } : group.legend
+    let legend =
+      customized ? keys.compactMap { model.preferences.binding(for: $0)?.label } : group.legend
     let open = expanded.contains(group)
     HStack(spacing: 10) {
       Button {
@@ -210,7 +221,7 @@ struct ShortcutSettings: View {
       }.buttonStyle(.plain)
         .accessibilityLabel(group.rawValue + " " + legend.joined(separator: " "))
         .accessibilityIdentifier("expand." + group.rawValue)
-      toggle(keys, title: group.rawValue)
+      toggle(assigned, title: group.rawValue).disabled(assigned.isEmpty)
     }.frame(height: 50)
     if open {
       if group == .stack {
@@ -218,8 +229,10 @@ struct ShortcutSettings: View {
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 19).padding(.bottom, 6)
       }
-      ForEach(keys, id: \.name) { key in
-        let combination = model.preferences.shortcuts[key.id]?.label ?? key.name
+      ForEach(keys) { key in
+        let binding = model.preferences.binding(for: key)
+        let combination =
+          binding == nil ? "Record…" : model.preferences.shortcuts[key.id]?.label ?? key.name
         HStack(spacing: 14) {
           Text(key.actionLabel).foregroundStyle(.secondary)
           Spacer()
@@ -234,7 +247,8 @@ struct ShortcutSettings: View {
           .accessibilityLabel("Change " + group.rawValue + " " + key.actionLabel)
           .accessibilityValue(combination)
           .help("Click to record a new shortcut")
-          toggle([key], title: group.rawValue + " " + key.actionLabel).controlSize(.small)
+          toggle(binding == nil ? [] : [key], title: group.rawValue + " " + key.actionLabel)
+            .controlSize(.small).disabled(binding == nil)
         }.padding(.leading, 19).frame(height: 34)
       }
       Spacer().frame(height: 7)
@@ -263,9 +277,10 @@ struct ShortcutRecorder: View {
   let dismiss: () -> Void
   @State private var monitor: Any?
   @State private var candidate: KeyChord?
+  @State private var clearing = false
   @State private var error: String?
 
-  private var current: KeyChord { model.preferences.binding(for: key) }
+  private var current: KeyChord? { model.preferences.binding(for: key) }
   private var title: String {
     let group = ShortcutGroup(key)
     return group == .toggle ? key.actionLabel : "\(group.rawValue) · \(key.actionLabel)"
@@ -274,7 +289,7 @@ struct ShortcutRecorder: View {
   var body: some View {
     VStack(spacing: 14) {
       Text(title).font(.headline)
-      Text(candidate?.label ?? "Press a shortcut")
+      Text(clearing ? "Unassigned" : (candidate?.label ?? "Press a shortcut"))
         .font(.system(size: 18, weight: .medium, design: .rounded))
         .foregroundStyle(candidate == nil ? Color.secondary : Color.primary)
         .frame(maxWidth: .infinity, minHeight: 56)
@@ -283,21 +298,35 @@ struct ShortcutRecorder: View {
       if let error = error ?? model.configError {
         Text(error).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
       } else {
-        Text("Current \(current.label)   ·   Default \(key.chord.label)")
-          .font(.callout).foregroundStyle(.secondary)
+        Text(
+          "Current \(current?.label ?? "Unassigned")   ·   Default \(key.chord?.label ?? "Unassigned")"
+        )
+        .font(.callout).foregroundStyle(.secondary)
       }
       HStack {
-        Button("Restore Default") { offer(key.chord) }
-          .disabled(current == key.chord && candidate == nil)
+        if let standard = key.chord {
+          Button("Restore Default") { offer(standard) }
+            .disabled(current == standard && candidate == nil)
+        } else {
+          Button("Clear Shortcut") {
+            candidate = nil
+            error = nil
+            clearing = true
+          }.disabled(current == nil)
+        }
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         Button("Save") {
-          guard let candidate else { return }
-          offer(candidate)
+          if let candidate { offer(candidate) }
+          guard clearing || candidate != nil else { return }
           guard error == nil else { return }
-          model.preferences.bind(key, to: candidate)
+          var next = model.preferences
+          if current == nil || clearing { next.disabledKeys.remove(key.id) }
+          next.bind(key, to: candidate)
+          model.preferences = next
           if model.configError == nil { dismiss() }
-        }.keyboardShortcut(.defaultAction).disabled(candidate == nil || candidate == current)
+        }.keyboardShortcut(.defaultAction).disabled(
+          !clearing && (candidate == nil || candidate == current))
       }
     }
     .multilineTextAlignment(.center)
@@ -315,6 +344,7 @@ struct ShortcutRecorder: View {
 
   private func offer(_ value: KeyChord) {
     candidate = nil
+    clearing = false
     if value.usedByMissionControl {
       error = "Leave \(value.label) available for Mission Control."
     } else if let owner = model.preferences.conflict(for: key, with: value) {
@@ -338,6 +368,7 @@ struct ShortcutRecorder: View {
         offer(chord)
       } else {
         candidate = nil
+        clearing = false
         error = "Use Control, Option or Command with a key, or press a function key."
       }
       return nil

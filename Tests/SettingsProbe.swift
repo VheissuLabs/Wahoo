@@ -67,7 +67,10 @@ case "Shortcuts":
       exit(6)
     }
   }
-case "Record": press("AXButton", "Save")
+case "Record", "Assign": press("AXButton", "Save")
+case "Clear":
+  press("AXButton", "Clear Shortcut")
+  press("AXButton", "Save")
 case "SetupAccess": press("AXButton", "setup.access")
 case "Preset": press("AXButton", "Apply Preset")
 case "DesktopLayout": press("AXRadioButton", "Dwindle")

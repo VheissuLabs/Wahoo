@@ -212,6 +212,41 @@ enum Direction: Int, CaseIterable {
   }
 }
 
+enum TileResize: String, CaseIterable {
+  case wider, narrower, taller, shorter
+  var axis: Axis { self == .wider || self == .narrower ? .x : .y }
+  var growing: Bool { self == .wider || self == .taller }
+}
+
+extension Tree {
+  // Prefer the nearest shared divider on the requested axis. An outer
+  // divider is a fallback when the inner split has reached a minimum.
+  func adjusting(
+    _ id: ID, by change: TileResize, step: CGFloat, in area: CGRect,
+    limits: [ID: CGSize], gap: CGFloat
+  ) -> Tree? {
+    guard case .split(let axis, let ratio, let a, let b) = self,
+      let (left, right) = partition(area, limits, gap: gap)
+    else { return nil }
+    let first = a.ids.contains(id)
+    guard first || b.ids.contains(id) else { return nil }
+    if let child = (first ? a : b).adjusting(
+      id, by: change, step: step,
+      in: first ? left : right, limits: limits, gap: gap)
+    {
+      return .split(axis, ratio, first ? child : a, first ? b : child)
+    }
+    guard axis == change.axis else { return nil }
+    let available = axis.length(area.size) - gap
+    let low = axis.length(a.minimum(limits, gap: gap))
+    let high = available - axis.length(b.minimum(limits, gap: gap))
+    let current = axis.length(left.size)
+    let value = min(high, max(low, current + (first == change.growing ? step : -step)))
+    guard abs(current - value) >= 1 else { return nil }
+    return .split(axis, (value + 0.001) / available, a, b)
+  }
+}
+
 // Reconstruct only unambiguous, non-overlapping BSP cuts from a live layout.
 // Keep the positions of existing tiles across restarts.
 extension Tree {

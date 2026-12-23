@@ -1,32 +1,39 @@
 import Cocoa
 
-enum LayoutAction: Equatable {
-  case focus(Direction)
-  case swap(Direction)
-  case stack(left: Bool)
-  case toggle
-}
-
 struct Hotkey: Equatable, Identifiable {
   enum Command: Equatable {
     case desktop(Int, move: Bool)
     case layout(LayoutAction)
   }
-  let code: Int
-  let flags: Int
+  let chord: KeyChord?
   let name: String
   let command: Command
 
-  var chord: KeyChord { KeyChord(code: code, flags: flags) }
+  init(code: Int, flags: Int, name: String, command: Command) {
+    chord = KeyChord(code: code, flags: flags)
+    self.name = name
+    self.command = command
+  }
+
+  init(unassigned name: String, command: Command) {
+    chord = nil
+    self.name = name
+    self.command = command
+  }
+
+  var isArrow: Bool { chord.map { (123...126).contains($0.code) } ?? false }
 
   var id: String {
     switch command {
     case .desktop(let number, let move): return (move ? "move." : "desktop.") + String(number)
     case .layout(.focus(let direction)):
-      return ((123...126).contains(code) ? "arrow." : "focus.") + String(describing: direction)
+      return (isArrow ? "arrow." : "focus.") + String(describing: direction)
     case .layout(.swap(let direction)): return "swap." + String(describing: direction)
     case .layout(.stack(let left)): return left ? "stack.left" : "stack.right"
     case .layout(.toggle): return "toggleFloat"
+    case .layout(.resize(let size)): return "resize." + size.rawValue
+    case .layout(.maximize): return "toggleMaximize"
+    case .layout(.undo): return "undoLayout"
     }
   }
 
@@ -54,6 +61,11 @@ struct Hotkey: Equatable, Identifiable {
     let stack = controlKey | optionKey | shiftKey
     add(4, stack, "⌃⌥⇧H", .layout(.stack(left: true)))
     add(37, stack, "⌃⌥⇧L", .layout(.stack(left: false)))
+    for size in TileResize.allCases {
+      result.append(Hotkey(unassigned: size.rawValue.capitalized, command: .layout(.resize(size))))
+    }
+    result.append(Hotkey(unassigned: "Maximize or restore", command: .layout(.maximize)))
+    result.append(Hotkey(unassigned: "Undo layout change", command: .layout(.undo)))
     return result
   }()
 }
@@ -95,7 +107,7 @@ final class Keyboard {
     }
     var conflicts = [String]()
     for (index, key) in keys.enumerated() where !disabled.contains(key.id) && active[index] == nil {
-      let chord = shortcuts[key.id] ?? key.chord
+      guard let chord = shortcuts[key.id] ?? key.chord else { continue }
       let result = bind(Int32(chord.code), Int32(chord.flags), Int32(index))
       if result == 0 {
         active[index] = chord

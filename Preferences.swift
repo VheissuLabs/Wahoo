@@ -40,13 +40,14 @@ struct Preferences: Equatable {
   var disabledKeys: Set<String> = []
   var shortcuts: [String: KeyChord] = [:]
 
-  func binding(for key: Hotkey) -> KeyChord { shortcuts[key.id] ?? key.chord }
+  func binding(for key: Hotkey) -> KeyChord? { shortcuts[key.id] ?? key.chord }
+  var assignedKeys: [Hotkey] { Hotkey.all.filter { binding(for: $0) != nil } }
 
   func conflict(for key: Hotkey, with chord: KeyChord) -> Hotkey? {
     Hotkey.all.first { $0.id != key.id && binding(for: $0) == chord }
   }
 
-  mutating func bind(_ key: Hotkey, to chord: KeyChord) {
+  mutating func bind(_ key: Hotkey, to chord: KeyChord?) {
     shortcuts[key.id] = chord == key.chord ? nil : chord
   }
 

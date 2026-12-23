@@ -141,7 +141,7 @@ func checkConfiguration() throws {
   try valid.write(to: real, options: .atomic)
   wait { events == 1 }
   precondition(stowed.saved.preferences.gap == 17 && stowed.saved.preferences.layout == .fib)
-  precondition(stowed.saved.preferences.binding(for: lowerLeft).code == 32)
+  precondition(stowed.saved.preferences.binding(for: lowerLeft)?.code == 32)
   let handle = try FileHandle(forWritingTo: real)
   try handle.truncate(atOffset: 0)
   try handle.write(contentsOf: bytes)

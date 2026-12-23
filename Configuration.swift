@@ -126,7 +126,7 @@ struct Configuration: Equatable {
       p.bind(key, to: chord)
     }
     for key in Hotkey.all {
-      if let other = p.conflict(for: key, with: p.binding(for: key)) {
+      if let chord = p.binding(for: key), let other = p.conflict(for: key, with: chord) {
         throw Problem("“\(key.id)” and “\(other.id)” use the same shortcut.")
       }
     }

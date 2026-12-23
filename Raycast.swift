@@ -25,6 +25,9 @@ struct RaycastAction: Equatable {
         title = "Swap Tile \(String(describing: direction).capitalized)"
       case .layout(.stack(let left)): title = "Stack Window at Bottom " + (left ? "Left" : "Right")
       case .layout(.toggle): title = "Toggle Floating Window"
+      case .layout(.resize(let size)): title = "Make Tile " + size.rawValue.capitalized
+      case .layout(.maximize): title = "Maximize or Restore Tile"
+      case .layout(.undo): title = "Undo Layout Change"
       }
       actions.append(Self(id: key.id, title: title, operation: .window(key.command)))
     }

@@ -72,6 +72,22 @@ Use the ID in `shortcuts` or `disabledKeys`. Wahoo and Raycast can both invoke t
 | --- | --- | --- | --- |
 | `toggleFloat` | ⌥⇧Space | `option+shift+space` | Toggle Floating Window |
 
+## Resize a tile
+
+| ID | Default | Shortcut text | Raycast command |
+| --- | --- | --- | --- |
+| `resize.wider` | Unassigned | — | Make Tile Wider |
+| `resize.narrower` | Unassigned | — | Make Tile Narrower |
+| `resize.taller` | Unassigned | — | Make Tile Taller |
+| `resize.shorter` | Unassigned | — | Make Tile Shorter |
+
+## Maximize and undo
+
+| ID | Default | Shortcut text | Raycast command |
+| --- | --- | --- | --- |
+| `toggleMaximize` | Unassigned | — | Maximize or Restore Tile |
+| `undoLayout` | Unassigned | — | Undo Layout Change |
+
 ## More Raycast and command line actions
 
 These actions have no built-in Wahoo key. You can give them hotkeys in Raycast.

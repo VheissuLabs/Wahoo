@@ -712,3 +712,112 @@ checkThreeTileDrops()
 print(
   "Three-tile Fib stacking on both sides, center swaps, custom ratios, relaunch and fourth window passed"
 )
+
+func checkLayoutEdits(_ mode: TileLayout) {
+  let primary = window(1, "One", desktop3, left)
+  let secondary = window(2, "Two", desktop3, right)
+  let third = window(3, "Three", desktop3, right)
+  var scene = snapshot([primary, secondary, slack, editor], 1)
+  var engine = TileEngine(layout: mode)
+  func refresh() {
+    let changes = engine.arrange(scene)
+    for i in scene.windows.indices {
+      if let frame = changes[scene.windows[i].id] { scene.windows[i].frame = frame }
+    }
+    precondition(engine.arrange(scene).isEmpty)
+    precondition(engine.targets[editor.id] == macArea)
+  }
+  func act(_ action: LayoutAction, _ id: ID = 1, works: Bool = true) {
+    scene.focused = id
+    refresh()
+    let error = engine.edit(action, on: scene.byID[id]!, in: scene)
+    precondition((error == nil) == works, "\(action) \(String(describing: error))")
+    refresh()
+  }
+  refresh()
+  let initial = engine.targets
+  act(.undo, works: false)
+  act(.resize(.taller), works: false)
+  act(.resize(.wider))
+  let wider = engine.targets
+  precondition(wider[1]!.width > left.width && wider[2]!.width < right.width)
+  act(.maximize)
+  precondition(engine.targets[1] == macArea && engine.targets[2] == wider[2])
+  act(.maximize)
+  precondition(engine.targets == wider)
+  act(.resize(.narrower))
+  precondition(engine.targets == initial)
+  act(.undo)
+  precondition(engine.targets == wider)
+  act(.undo, works: false)
+  act(.maximize)
+  scene.focused = slack.id
+  refresh()
+  precondition(engine.targets[1] == macArea)
+  scene.focused = 2
+  refresh()
+  precondition(engine.targets == wider)
+  act(.resize(.wider), 2)
+  precondition(engine.targets == initial)
+  act(.swap(.right))
+  precondition(engine.targets[1] == right)
+  act(.undo)
+  precondition(engine.targets == initial)
+  act(.toggle)
+  precondition(engine.targets[2] == macArea && engine.targets[1] == nil)
+  act(.undo)
+  precondition(engine.targets == initial)
+  act(.toggle, slack.id)
+  precondition(engine.targets[slack.id] != nil)
+  act(.undo, slack.id)
+  precondition(engine.targets == initial && scene.byID[slack.id]!.frame == slack.frame)
+  scene.focused = 2
+  refresh()
+  scene.windows.append(third)
+  scene.owners[third.id] = third.pid
+  refresh()
+  let trio = engine.targets
+  act(.resize(.taller), 2)
+  precondition(engine.targets[2]!.height > trio[2]!.height)
+  act(.undo, 2)
+  precondition(engine.targets == trio)
+  if mode == .fib {
+    act(.stack(left: true), 3)
+    precondition(engine.targets[3]!.minX == left.minX)
+    act(.undo, 3)
+    precondition(engine.targets == trio)
+  }
+  let original = scene
+  let start = CGPoint(x: left.midX, y: left.minY + 10)
+  let end = CGPoint(x: right.midX, y: right.minY + 10)
+  scene.windows[0].frame.origin.x = right.origin.x
+  let drag = WindowDrag(start: start, end: end, behavior: .float, resize: false)
+  precondition(engine.finishDrag(drag, from: original, to: scene))
+  refresh()
+  precondition(engine.targets[1] == nil)
+  act(.undo)
+  precondition(engine.targets == trio)
+  act(.resize(.wider))
+  let copy = engine.targets
+  act(.undo, slack.id)
+  precondition(engine.targets == trio)
+  act(.resize(.wider))
+  precondition(engine.targets == copy)
+  scene.owners[2] = 701
+  scene.windows[1] = window(2, "Other owner", desktop3, right, pid: 701)
+  refresh()
+  act(.undo, works: false)
+  act(.maximize)
+  scene.windows.removeAll { $0.id == 3 }
+  scene.owners.removeValue(forKey: 3)
+  refresh()
+  precondition(engine.maximized.isEmpty && !engine.canUndo(desktop3))
+  engine.learnMinimum(2, actual: right, requested: right.insetBy(dx: 100, dy: 0))
+  refresh()
+  act(.resize(.wider), works: false)
+  precondition(engine.targets[2]!.width >= right.width)
+}
+checkLayoutEdits(.fib)
+checkLayoutEdits(.dwindle)
+print(
+  "Keyboard resize, minimums, maximize, focus, mouse and keyboard undo, ID reuse and close passed")

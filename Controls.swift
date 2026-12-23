@@ -227,7 +227,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       disabled: preferences.disabledKeys, shortcuts: preferences.shortcuts)
     state.activeKeys = keyboard.count
     trace(
-      "\(status) · \(keyboard.count)/\(Hotkey.all.count) native shortcuts · \(keyboard.moveCount)/9 move shortcuts"
+      "\(status) · \(keyboard.count)/\(preferences.assignedKeys.count) native shortcuts · \(keyboard.moveCount)/9 move shortcuts"
     )
   }
 
@@ -715,6 +715,28 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     perform(.toggle, expected: w.ref)
   }
 
+  @objc private func arrangeWindow(_ sender: NSMenuItem) {
+    guard let w = captured, let command = sender.representedObject as? LayoutAction else { return }
+    perform(command, expected: w.ref)
+  }
+
+  private func layoutCommands(_ state: Tiler.WindowCommands) -> NSMenu {
+    let list = NSMenu()
+    list.autoenablesItems = false
+    func action(_ title: String, _ command: LayoutAction, _ enabled: Bool) {
+      add(title, #selector(arrangeWindow(_:)), in: list, enabled: enabled).representedObject =
+        command
+    }
+    action(state.maximized ? "Restore tile" : "Maximize tile", .maximize, state.canMaximize)
+    list.addItem(.separator())
+    for size in TileResize.allCases {
+      action("Make tile " + size.rawValue, .resize(size), state.sizes.contains(size))
+    }
+    list.addItem(.separator())
+    action("Undo layout change", .undo, state.canUndo)
+    return list
+  }
+
   private struct Edit {
     let rule: PlacementRule
     let remove: Bool
@@ -829,6 +851,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let context: NSMenuItem
     let move: NSMenuItem
     let toggle: NSMenuItem
+    let arrange: NSMenuItem
     let app: NSMenuItem
     let title: NSMenuItem
   }
@@ -877,6 +900,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       context: add(front?.localizedName ?? "No visible window", in: list),
       move: add("Move focused window to", in: list, enabled: false, submenu: NSMenu()),
       toggle: add("Toggle floating", #selector(toggleWindow(_:)), in: list, enabled: false),
+      arrange: add("Arrange window", in: list, enabled: false, submenu: NSMenu()),
       app: add("All \(name) windows", in: list, enabled: false, submenu: NSMenu()),
       title: add("This window title", in: list, enabled: false, submenu: NSMenu()))
     if ready, let front, front.activationPolicy == .regular {
@@ -958,19 +982,25 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
           rows.title.toolTip = w.name.title
         }
       }
-      let apply: (Bool?) -> Void = { floating in
+      let apply: (Tiler.WindowCommands?) -> Void = { options in
         self.updateRows(generation) {
           self.loadingMenu = false
-          if let floating {
-            rows.toggle.title = floating ? "Tile this window" : "Float this window"
+          if let options {
+            rows.toggle.title =
+              options.placement == .float ? "Tile this window" : "Float this window"
             rows.toggle.isEnabled = true
+            rows.arrange.submenu = self.layoutCommands(options)
+            rows.arrange.isEnabled =
+              options.canMaximize || options.canUndo || !options.sizes.isEmpty
           }
         }
       }
       if let service {
-        self.queue.async { apply(service.current(w.ref).map { $0 == .float }) }
+        self.queue.async { apply(service.commands(for: w.ref)) }
       } else {
-        self.updateRows(generation) { apply(self.rules.placement(for: w.name) == .float) }
+        self.updateRows(generation) {
+          apply(Tiler.WindowCommands(placement: self.rules.placement(for: w.name)))
+        }
       }
     }
     menuLookup = lookup

@@ -35,7 +35,7 @@ func trace(_ message: String) { print(message) }
       let name = WindowName(app: rule.app, bundle: rule.key, title: rule.title ?? "")
       model?.rules.set(remove ? nil : rule.placement, for: name, byTitle: rule.title != nil)
     }
-    model.activeKeys = Hotkey.all.count
+    model.activeKeys = model.preferences.assignedKeys.count
     model.desktopNumbers = [1, 2, 5]
     model.desktopKeys = [1, 3, 4, 6, 7, 8, 9]
     precondition(model.missingDesktopKeys == [2, 5])
@@ -176,7 +176,9 @@ func trace(_ message: String) { print(message) }
     let replacement = KeyChord("ctrl+option+shift+u")!
     var transitions = [Bool]()
     model.recordingChanged = { transitions.append($0) }
-    for step in ["Record", "Cancel", "Restore"] {
+    let optional = Hotkey.all.first { $0.id == "toggleMaximize" }!
+    for step in ["Record", "Cancel", "Restore", "Assign", "Clear"] {
+      let key = ["Assign", "Clear"].contains(step) ? optional : key
       transitions.removeAll()
       let window = NSWindow(
         contentRect: NSRect(x: 0, y: 0, width: 448, height: 254),
@@ -194,13 +196,13 @@ func trace(_ message: String) { print(message) }
       window.orderBack(nil)
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.16))
       precondition(!window.isKeyWindow && transitions == [true])
-      if step != "Restore" {
+      if !["Restore", "Clear"].contains(step) {
         let event = NSEvent.keyEvent(
           with: .keyDown, location: .zero,
           modifierFlags: [.control, .option, .shift], timestamp: 0,
           windowNumber: window.windowNumber, context: nil, characters: "U",
           charactersIgnoringModifiers: "U", isARepeat: false,
-          keyCode: step == "Record" ? 32 : 34)!
+          keyCode: step == "Cancel" ? 34 : 32)!
         NSApp.sendEvent(event)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
       }
@@ -211,7 +213,8 @@ func trace(_ message: String) { print(message) }
       window.close()
       precondition(transitions == [true, false])
       precondition(
-        model.preferences.binding(for: key) == (step == "Restore" ? key.chord : replacement))
+        model.preferences.binding(for: key)
+          == (["Restore", "Clear"].contains(step) ? key.chord : replacement))
     }
     precondition(model.preferences.shortcuts.isEmpty)
     print("Recorder Save, Cancel, Restore Default and registration lifecycle passed")
@@ -219,7 +222,7 @@ func trace(_ message: String) { print(message) }
 
   @MainActor static func checkShortcutGroups() {
     let names = ShortcutGroup.allCases.flatMap(\.keys).map(\.name)
-    precondition(names.count == 33 && Set(names) == Set(Hotkey.all.map(\.name)))
+    precondition(names.count == Hotkey.all.count && Set(names) == Set(Hotkey.all.map(\.name)))
     print("All shortcuts are represented in Settings")
   }
 

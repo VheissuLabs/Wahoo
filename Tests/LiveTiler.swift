@@ -144,6 +144,39 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
         try scan()
         let originalA = try actual(a.ref)
         let originalB = try actual(b.ref)
+        try requireTest(
+          pointer.commands(for: a.ref)?.sizes == [.wider, .narrower], "Incorrect divider choices")
+        // Use a copy of the live engine and supply focus for this fixture
+        // only. Never activate the helper over the user's frontmost app.
+        var actions = pointer.engine
+        func edit(_ action: LayoutAction) throws -> CGRect {
+          guard var scene = try inventory().snapshot(access), let target = scene.byID[a.ref.id],
+            scene.windows.count == 2, target.ref == a.ref
+          else { throw Failure.test("Missing test target") }
+          scene.focused = target.id
+          _ = actions.arrange(scene)
+          if let error = actions.edit(action, on: target, in: scene) { throw Failure.test(error) }
+          let plan = actions.arrange(scene)
+          let placements = [a.ref, b.ref].compactMap { ref in
+            plan[ref.id].map { PlacementRequest(ref, $0) }
+          }
+          try requireTest(placements.count == plan.count, "Unexpected window in fixture")
+          access.place(placements)
+          _ = try settled(b.ref, at: actions.targets[b.ref.id]!)
+          return try settled(a.ref, at: actions.targets[a.ref.id]!)
+        }
+        let wider = try edit(.resize(.wider))
+        try requireTest(wider.width > originalA.width, "Tile did not grow")
+        let zoom = try edit(.maximize)
+        try requireTest(zoom.near(area), "Maximize missed the work area")
+        let unzoom = try edit(.maximize)
+        try requireTest(unzoom.near(wider), "Restore lost divider")
+        _ = try edit(.resize(.narrower))
+        let undone = try edit(.undo)
+        try requireTest(undone.near(wider), "Undo lost divider")
+        let originalAgain = try edit(.resize(.narrower))
+        try requireTest(originalAgain.near(originalA), "Reverse resize failed")
+        print("Live resize, maximize, exact restore and undo on disposable windows passed")
         let moved = originalA.offsetBy(dx: originalB.midX - originalA.midX, dy: 30)
         func release(_ from: CGRect, _ to: CGRect, _ behavior: DragBehavior) throws {
           access.place([PlacementRequest(a.ref, to)])
@@ -202,6 +235,7 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
           print("Live selection drag kept the focus outline and window movement cleared it")
         }
         try release(originalA, moved, .swap)
+        try requireTest(pointer.commands(for: a.ref)?.canUndo == true, "Missing undo after swap")
         let swappedA = try settled(a.ref, at: originalB)
         let swappedB = try settled(b.ref, at: originalA)
         try requireTest(

@@ -71,6 +71,8 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 
 **Pause Wahoo** suspends tiling, outlines and monitor recovery, and releases the shortcuts. **Resume Wahoo** registers your enabled shortcuts and retiles.
 
+**Arrange window** lets you [resize, temporarily maximize or undo a layout change](docs/shortcuts.md#resize-maximize-or-undo) on the focused desktop. These actions also work through Raycast. Assign keys in Shortcuts if you want them.
+
 ## Layout and mouse
 
 **Fib** is the default. Windows arrive clockwise, starting at the top left. Window 3 goes below window 2, then window 4 goes below window 1.
@@ -135,7 +137,7 @@ Wahoo saves layouts, appearance, shortcuts, app rules and other preferences in *
 
 ## Raycast
 
-Turn on **Settings → Raycast → Enable Raycast commands**, copy the folder path and add that script directory to Raycast. Search for **Move Window to Desktop 3**, **Stack Window at Bottom Left**, or any of the other 30 actions. To use Raycast hotkeys, switch off the matching Wahoo shortcuts. [Connect Raycast](docs/raycast.md)
+Turn on **Settings → Raycast → Enable Raycast commands**, copy the folder path and add that script directory to Raycast. Search for **Move Window to Desktop 3**, **Stack Window at Bottom Left** or **Maximize or Restore Tile**. To use Raycast hotkeys, switch off the matching Wahoo shortcuts. [Connect Raycast](docs/raycast.md)
 
 ## General and native Spaces
 

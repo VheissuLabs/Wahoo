@@ -27,7 +27,9 @@ func checkReference(write: Bool = false) throws {
       guard let action = RaycastAction.named(id), action.operation == .window(key.command) else {
         preconditionFailure("Missing action for \(key.id)")
       }
-      lines.append("| `\(key.id)` | \(key.chord.label) | `\(key.chord.text)` | \(action.title) |")
+      let label = key.chord?.label ?? "Unassigned"
+      let text = key.chord.map { "`\($0.text)`" } ?? "—"
+      lines.append("| `\(key.id)` | \(label) | \(text) | \(action.title) |")
       commands.append(action.id)
     }
     lines.append("")

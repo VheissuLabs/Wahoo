@@ -18,6 +18,7 @@ func trace(_ message: String) { print(message) }
     try testInstance()
     testHotkeys()
     testRebinding()
+    try testOptionalKeys()
     testWindowCoverage()
     testMenu()
   }
@@ -39,15 +40,15 @@ func trace(_ message: String) { print(message) }
 
   static func testHotkeys() {
     let keyboard = Keyboard(unbind: { _ in })
-    let list = Hotkey.all
+    let list = Preferences().assignedKeys
     precondition(list.count == 33)
     precondition(Set(list.map(\.id)).count == list.count)
-    precondition(list.allSatisfy { KeyChord($0.chord.text) == $0.chord })
-    precondition(Set(list.map { "\($0.code):\($0.flags)" }).count == list.count)
+    precondition(list.allSatisfy { KeyChord($0.chord!.text) == $0.chord })
+    precondition(Set(list.compactMap(\.chord)).count == list.count)
     var calls = [Int32]()
     let missing = keyboard.register { code, flags, index in
       let b = list[Int(index)]
-      precondition(b.code == Int(code) && b.flags == Int(flags))
+      precondition(b.chord?.code == Int(code) && b.chord?.flags == Int(flags))
       calls.append(index)
       return index == 4 ? -9878 : 0
     }
@@ -83,21 +84,25 @@ func trace(_ message: String) { print(message) }
       let arrow = [123, 125, 126, 124][i]
       precondition(
         list.contains {
-          $0.flags == optionKey && $0.code == code && $0.command == .layout(.focus(d))
+          $0.chord?.flags == optionKey && $0.chord?.code == code && $0.command == .layout(.focus(d))
         })
       precondition(
         list.contains {
-          $0.flags == optionKey && $0.code == arrow && $0.command == .layout(.focus(d))
+          $0.chord?.flags == optionKey && $0.chord?.code == arrow
+            && $0.command == .layout(.focus(d))
         })
       precondition(
         list.contains {
-          $0.flags == optionKey | shiftKey && $0.code == code && $0.command == .layout(.swap(d))
+          $0.chord?.flags == optionKey | shiftKey && $0.chord?.code == code
+            && $0.command == .layout(.swap(d))
         })
-      precondition(!list.contains { $0.flags == optionKey | shiftKey && $0.code == arrow })
+      precondition(
+        !list.contains { $0.chord?.flags == optionKey | shiftKey && $0.chord?.code == arrow })
     }
     precondition(
       list.contains {
-        $0.code == 49 && $0.flags == optionKey | shiftKey && $0.command == .layout(.toggle)
+        $0.chord?.code == 49 && $0.chord?.flags == optionKey | shiftKey
+          && $0.command == .layout(.toggle)
       })
     var disabled = Set(["move.5", "focus.down"])
     precondition(keyboard.register(disabled: disabled) { _, _, _ in preconditionFailure() }.isEmpty)
@@ -118,11 +123,11 @@ func trace(_ message: String) { print(message) }
   }
 
   static func testRebinding() {
-    let list = Hotkey.all
+    let list = Preferences().assignedKeys
     let h = list.firstIndex { $0.id == "stack.left" }!
     let l = list.firstIndex { $0.id == "stack.right" }!
-    precondition(list[h].chord.text == "ctrl+option+shift+h")
-    precondition(list[l].chord.text == "ctrl+option+shift+l")
+    precondition(list[h].chord!.text == "ctrl+option+shift+h")
+    precondition(list[l].chord!.text == "ctrl+option+shift+l")
     let event = NSEvent.keyEvent(
       with: .keyDown, location: .zero, modifierFlags: [.control, .option, .shift],
       timestamp: 0, windowNumber: 0, context: nil, characters: "H",
@@ -151,7 +156,7 @@ func trace(_ message: String) { print(message) }
     }
     precondition(keyboard.register(bind: bind).isEmpty)
     var prefs = Preferences()
-    precondition(prefs.conflict(for: list[h], with: list[l].chord) == list[l])
+    precondition(prefs.conflict(for: list[h], with: list[l].chord!) == list[l])
     let remap = KeyChord("cmd+ctrl+u")!
     prefs.bind(list[h], to: remap)
     precondition(keyboard.register(shortcuts: prefs.shortcuts, bind: bind).isEmpty)
@@ -174,6 +179,46 @@ func trace(_ message: String) { print(message) }
     keyboard.close()
     precondition(registered.isEmpty)
     print("Shortcut recording, selective rebinding, exchanging keys, dispatch and defaults passed")
+  }
+
+  static func testOptionalKeys() throws {
+    var prefs = Preferences()
+    let slots = Hotkey.all.enumerated().filter { $0.element.chord == nil }
+    precondition(!slots.isEmpty && Hotkey.all.count < 64)
+    precondition(Set(Hotkey.all.map(\.id)).count == Hotkey.all.count)
+    var fired = [LayoutAction]()
+    var released = [Int32]()
+    let keyboard = Keyboard { released.append($0) }
+    keyboard.handle = { fired.append($0) }
+    func refresh() {
+      let conflicts = keyboard.register(disabled: prefs.disabledKeys, shortcuts: prefs.shortcuts) {
+        _, _, _ in 0
+      }
+      precondition(conflicts.isEmpty)
+    }
+    refresh()
+    precondition(keyboard.count == 33)
+    for (index, key) in slots {
+      guard case .layout(let action) = key.command else { preconditionFailure() }
+      keyboard.press(index)
+      precondition(fired.isEmpty)
+      prefs.bind(key, to: KeyChord("ctrl+option+cmd+f17")!)
+      refresh()
+      keyboard.press(index)
+      precondition(fired == [action] && keyboard.count == 34)
+      fired.removeAll()
+      prefs.disabledKeys = [key.id]
+      let roundtrip = try Configuration.decode(Configuration(preferences: prefs).encoded())
+      precondition(roundtrip.preferences == prefs)
+      refresh()
+      keyboard.press(index)
+      precondition(fired.isEmpty && keyboard.count == 33 && released.last == Int32(index))
+      prefs.disabledKeys = []
+      prefs.bind(key, to: nil)
+      refresh()
+      precondition(keyboard.count == 33)
+    }
+    print("\(slots.count) optional action bindings, dispatch, disable, clear and round trip passed")
   }
 
   static func testWindowCoverage() {

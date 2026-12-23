@@ -43,7 +43,8 @@ import Cocoa
     ["--force", "--sign", "-", "--timestamp=none", bundle.path])
   let contentsOfScripts = try manager.contentsOfDirectory(atPath: scripts.path)
   let actions = RaycastAction.all
-  precondition(Set(actions.map(\.id)).count == 32)
+  precondition(
+    Set(actions.map(\.id)).count == actions.count && actions.count == Hotkey.all.count - 1)
   precondition(
     Set(contentsOfScripts.filter { $0.hasSuffix(".sh") })
       == Set(actions.map { "wahoo-\($0.id).sh" }))

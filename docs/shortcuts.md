@@ -4,7 +4,7 @@ Open the four-tile menu and choose **Settings → Shortcuts**. Click the name of
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="shortcuts-dark.png">
-  <img src="shortcuts-light.png" alt="Wahoo Shortcuts showing all seven groups, including Stack in a lower corner, and the Mission Control status" width="824">
+  <img src="shortcuts-light.png" alt="Wahoo Shortcuts showing groups of editable keys and the Presets menu" width="824">
 </picture>
 
 ## Change a single shortcut
@@ -46,6 +46,29 @@ Start with three tiled windows in **Fib** and focus 3. Press **⌃⌥⇧H** to p
 The command always targets the focused tile. If the chosen column is already split, it exchanges the focused tile with the bottom slot. Pressing the same shortcut again keeps that tile in place. A fourth window fills the unused corner. Floating chat windows can stay open while you do this.
 
 The mouse equivalent is to drag a stacked tile by its title bar onto the lower third of the tall tile. Dropping on the middle third swaps them. The upper third gives you a top slot.
+
+## Resize, maximize or undo
+
+Open **Arrange window** in the menu bar, use a [Raycast command](raycast.md) or assign your own shortcuts. In **Settings → Shortcuts**, expand **Resize a tile** or **Maximize and undo**. Click **Record…** and save a combination. **Clear Shortcut** followed by **Save** releases it again. These actions start unassigned.
+
+- **Wider**, **Narrower**, **Taller** and **Shorter** move the nearest available divider by 5% of the work area's width or height. A neighboring window can limit the step when it reaches its minimum size.
+- **Maximize or restore** expands a tile within the usable desktop, leaving the other windows in place behind it. Run the command again to bring back the split. Focusing another tile on the same desktop also restores the arrangement. A floating chat window can take focus without ending maximize.
+- **Undo layout change** reverses the latest swap, corner move, resize, float, retile or maximize change on that desktop and display. Each has one undo step in memory. A change to the group of windows, display geometry or layout can clear it. Desktop moves and saved settings are outside this history.
+
+For example, these dotfile bindings use Control–Option–Command with H/L, K/J, M and Z.
+
+```json
+{
+  "shortcuts": {
+    "resize.narrower": "ctrl+option+cmd+h",
+    "resize.wider": "ctrl+option+cmd+l",
+    "resize.taller": "ctrl+option+cmd+k",
+    "resize.shorter": "ctrl+option+cmd+j",
+    "toggleMaximize": "ctrl+option+cmd+m",
+    "undoLayout": "ctrl+option+cmd+z"
+  }
+}
+```
 
 ## Defaults
 

@@ -11,6 +11,16 @@ struct BoardKey: Hashable {
   let space: UInt64
 }
 
+enum LayoutAction: Equatable {
+  case focus(Direction)
+  case swap(Direction)
+  case stack(left: Bool)
+  case toggle
+  case resize(TileResize)
+  case maximize
+  case undo
+}
+
 struct TileWindow: Equatable {
   let id: ID
   let pid: Int32
@@ -147,6 +157,19 @@ struct Board {
     tree = tree?.resized(id, from: old, to: rect, in: area, limits: limits, gap: gap)
     history.removeAll()
   }
+
+  mutating func adjust(_ id: ID, by change: TileResize, limits: [ID: CGSize]) -> Bool {
+    let step = max(1, (change.axis.length(area.size) * 0.05).rounded())
+    guard let tree,
+      let next = tree.adjusting(id, by: change, step: step, in: area, limits: limits, gap: gap),
+      let before = tree.frames(area, limits: limits, gap: gap)[id],
+      let after = next.frames(area, limits: limits, gap: gap)[id],
+      before.size != after.size
+    else { return false }
+    self.tree = next
+    history.removeAll()
+    return true
+  }
 }
 
 struct TileEngine {
@@ -179,6 +202,39 @@ struct TileEngine {
   private var manual = [ID: Placement]()
   private var restore = [ID: CGRect]()
   private var returning = [ID: CGRect]()
+  private(set) var maximized = [BoardKey: WindowRef]()
+  private var undo = [BoardKey: SavedLayout]()
+
+  // Each desktop has a single undo step. Save no names or titles. Only the
+  // exact windows that were on this display and Space can receive the edit.
+  private struct SavedLayout {
+    let board: Board
+    let refs: Set<WindowRef>
+    let manual: [ID: Placement]
+    let restore: [ID: CGRect]
+    let floats: [ID: CGRect]
+    let maximized: WindowRef?
+  }
+
+  private func savedLayout(_ key: BoardKey, in snapshot: TileSnapshot) -> SavedLayout? {
+    guard let board = boards[key], !snapshot.incomplete.contains(key) else { return nil }
+    let windows = snapshot.windows.filter { $0.board == key }
+    let ids = Set(windows.map(\.id))
+    return SavedLayout(
+      board: board, refs: Set(windows.map(\.ref)),
+      manual: manual.filter { ids.contains($0.key) },
+      restore: restore.filter { ids.contains($0.key) },
+      floats: Dictionary(
+        uniqueKeysWithValues: windows.filter { placement($0) == .float }.map { ($0.id, $0.frame) }),
+      maximized: maximized[key])
+  }
+
+  func canUndo(_ key: BoardKey) -> Bool { undo[key] != nil }
+
+  mutating func resetTransientLayouts() {
+    undo.removeAll()
+    maximized.removeAll()
+  }
 
   mutating func finishedRestoring(_ id: ID) { returning[id] = nil }
 
@@ -193,7 +249,11 @@ struct TileEngine {
 
   mutating func setRules(_ new: Rules, windows: [TileWindow], affected: PlacementRule) {
     rules = new
-    for w in windows where affected.matches(w.name) { manual.removeValue(forKey: w.id) }
+    for w in windows where affected.matches(w.name) {
+      manual.removeValue(forKey: w.id)
+      undo[w.board] = nil
+      maximized[w.board] = nil
+    }
   }
 
   mutating func learnMinimum(_ id: ID, actual: CGRect, requested: CGRect) {
@@ -227,6 +287,59 @@ struct TileEngine {
       return
     }
     boards[w.board]?.swap(w.id, id, limits: limits)
+  }
+
+  // Call after arrange has accounted for any external changes. The caller
+  // arranges once more to turn a successful edit into a window placement plan.
+  mutating func edit(_ action: LayoutAction, on w: TileWindow, in snapshot: TileSnapshot) -> String?
+  {
+    let key = w.board
+    guard w.visible, snapshot.byID[w.id]?.ref == w.ref,
+      let previous = savedLayout(key, in: snapshot)
+    else { return "Window layout changed" }
+    switch action {
+    case .undo:
+      guard let saved = undo[key], saved.refs == previous.refs else {
+        return "No layout change to undo"
+      }
+      for ref in saved.refs {
+        if let frame = saved.floats[ref.id], previous.floats[ref.id] == nil {
+          returning[ref.id] = frame
+        } else {
+          returning[ref.id] = nil
+        }
+        manual[ref.id] = saved.manual[ref.id]
+        restore[ref.id] = saved.restore[ref.id]
+      }
+      boards[key] = saved.board
+      maximized[key] = saved.maximized
+      undo[key] = nil
+      return nil
+    case .toggle:
+      guard w.resizable else { return "Window has a fixed size" }
+      toggle(w)
+    case .stack(let left):
+      guard stack(w, left: left) else { return "Stacking needs three Fib tiles that fit" }
+      guard boards[key]?.tree != previous.board.tree else { return nil }
+    case .swap(let direction):
+      guard let other = neighbour(w, direction: direction, windows: snapshot.windows, swap: true)
+      else { return "No tile in that direction" }
+      swap(w, with: other)
+      guard boards[key]?.tree != previous.board.tree else { return "Tiles do not fit" }
+    case .resize(let change):
+      guard boards[key]?.adjust(w.id, by: change, limits: limits) == true else {
+        return "No room to adjust that divider"
+      }
+    case .maximize:
+      guard targets[w.id] != nil, (previous.board.tree?.ids.count ?? 0) > 1 else {
+        return "Maximize needs a tile with a neighbor"
+      }
+      maximized[key] = maximized[key] == w.ref ? nil : w.ref
+    case .focus: return "Focus needs a window target"
+    }
+    if action != .maximize { maximized[key] = nil }
+    undo[key] = previous
+    return nil
   }
 
   // Put the focused tile in the requested lower corner. If that column is
@@ -277,6 +390,17 @@ struct TileEngine {
       }
       let tiles = windows.filter { placement($0) == .tile }
       var board = boards[key] ?? Board()
+      if let saved = undo[key],
+        saved.refs != Set(windows.map(\.ref)) || saved.board.area != area
+          || saved.board.selectedLayout != layout
+      {
+        undo[key] = nil
+      }
+      if board.area != area || board.selectedLayout != layout
+        || Set(board.tree?.ids ?? []) != Set(tiles.map(\.id))
+      {
+        maximized[key] = nil
+      }
       // Retain a clean BSP layout on launch. Otherwise use a stable
       // order independent of the current window stacking order.
       var order = tiles.map(\.id).sorted()
@@ -291,7 +415,16 @@ struct TileEngine {
       board.update(order, in: area, existing: live, limits: limits, layout: layout, gap: gap)
       if let id = snapshot.focused, board.tree?.ids.contains(id) == true { board.focus = id }
       boards[key] = board
-      let frames = board.tree?.frames(area, limits: limits, gap: gap) ?? [:]
+      var frames = board.tree?.frames(area, limits: limits, gap: gap) ?? [:]
+      if let enlarged = maximized[key] {
+        if frames.count > 1 && tiles.contains(where: { $0.ref == enlarged })
+          && !tiles.contains(where: { $0.id == snapshot.focused && $0.ref != enlarged })
+        {
+          frames[enlarged.id] = area
+        } else {
+          maximized[key] = nil
+        }
+      }
       for w in windows {
         if let frame = frames[w.id] {
           returning[w.id] = nil
@@ -317,6 +450,8 @@ struct TileEngine {
       }
     }
     boards = boards.filter { snapshot.areas[$0.key] != nil }
+    undo = undo.filter { snapshot.areas[$0.key] != nil }
+    maximized = maximized.filter { snapshot.areas[$0.key] != nil }
     targets = next
     return changes
   }
@@ -508,9 +643,16 @@ extension TileEngine {
     -> Bool
   {
     guard let change = drop(drag, from: before, to: after) else { return false }
+    let boardKey: BoardKey
+    switch change {
+    case .resize(let w), .float(let w), .retile(let w, _, _): boardKey = w.board
+    case .rearrange(let key, _, _): boardKey = key
+    }
+    let previous = savedLayout(boardKey, in: before)
     switch change {
     case .resize(let w):
       resize(w)
+      if boards[boardKey]?.tree == previous?.board.tree { return false }
     case .float(let w):
       manual[w.id] = .float
       // A drag expresses a new location. Don't restore the old floating frame.
@@ -524,6 +666,8 @@ extension TileEngine {
       returning[prior.id] = nil
       boards[prior.board] = board
     }
+    maximized[boardKey] = nil
+    undo[boardKey] = previous
     return true
   }
 }

@@ -2,7 +2,7 @@
 
 Search for **Move Window to Desktop 4** in Raycast, or give it a Raycast hotkey. The focused window moves to your existing Desktop 4, Wahoo follows it and the tiles you left behind close the gap.
 
-Wahoo includes **32 [Raycast Script Commands](https://github.com/raycast/script-commands#install-script-commands-from-this-repository)** inside the app. You can use them with keyboard shortcuts turned off in Wahoo. Raycast is optional.
+Wahoo includes [Raycast Script Commands](https://github.com/raycast/script-commands#install-script-commands-from-this-repository) inside the app. You can use them with keyboard shortcuts turned off in Wahoo. Raycast is optional.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="raycast-dark.png">
@@ -28,6 +28,9 @@ Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside
 | **Swap Tile Left**, **Down**, **Up** or **Right** | Exchange positions with a neighboring tile |
 | **Stack Window at Bottom Left** or **Right** | Put the focused tile below another in [three-window Fib](shortcuts.md#make-the-left-column-a-stack) |
 | **Toggle Floating Window** | Float or retile the focused window for this session |
+| **Make Tile Wider**, **Narrower**, **Taller** or **Shorter** | Move a shared divider in small steps |
+| **Maximize or Restore Tile** | Fill the work area or return to the previous split |
+| **Undo Layout Change** | Reverse the last local layout edit on this desktop and display |
 | **Use Fib Layout** or **Use Dwindle Layout** | Change the saved layout |
 | **Open Wahoo Settings** | Open the Settings window |
 
