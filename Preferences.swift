@@ -4,8 +4,9 @@ import Combine
 // A command-line layout override lasts for this launch only.
 struct Preferences: Equatable {
   static let spacing = 0...40
-  var layout: TileLayout = .fib
+  var layout: TileLayout = .pinwheel
   var desktopLayouts: [Int: TileLayout] = [:]
+  var primaryPanes: [TileLayout: PrimaryPane] = [:]
   var gap = Int(defaultGap)
   var padding = Int(defaultGap)
   var edgePadding: EdgePadding?
@@ -53,13 +54,19 @@ struct Preferences: Equatable {
     shortcuts[key.id] = chord == key.chord ? nil : chord
   }
 
+  static func layoutOverride(arguments: [String] = CommandLine.arguments) -> TileLayout? {
+    let flags = Set(arguments)
+    return TileLayout.allCases.first {
+      flags.contains("--" + $0.rawValue.lowercased())
+        || ($0 == .pinwheel && flags.contains("--fib"))
+        || ($0 == .dwindle && flags.contains("--tile"))
+    }
+  }
+
   func overridingLayout(arguments: [String] = CommandLine.arguments) -> Self {
     var result = self
-    if arguments.contains("--fib") {
-      result.layout = .fib
-      result.desktopLayouts = [:]
-    } else if arguments.contains("--tile") || arguments.contains("--dwindle") {
-      result.layout = .dwindle
+    if let override = Self.layoutOverride(arguments: arguments) {
+      result.layout = override
       result.desktopLayouts = [:]
     }
     return result
@@ -70,7 +77,7 @@ struct Preferences: Equatable {
     from store: UserDefaults = .standard, arguments: [String] = CommandLine.arguments
   ) -> Self {
     var prefs = Self()
-    if let name = store.string(forKey: "layout"), let layout = TileLayout(rawValue: name) {
+    if let name = store.string(forKey: "layout"), let layout = TileLayout(savedName: name) {
       prefs.layout = layout
     }
     func points(_ key: String) -> Int {

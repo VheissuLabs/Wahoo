@@ -19,8 +19,14 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
     if CommandLine.arguments.contains("--fixture") {
+      var origin = CGPoint(x: 120, y: 122)
+      if CommandLine.arguments.count == 4, let x = Double(CommandLine.arguments[2]),
+        let y = Double(CommandLine.arguments[3])
+      {
+        origin = CGPoint(x: x, y: y)
+      }
       let window = NSWindow(
-        contentRect: NSRect(x: 120, y: 122, width: 320, height: 140),
+        contentRect: NSRect(origin: origin, size: CGSize(width: 320, height: 140)),
         styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
       window.title = "Wahoo disposable test \(getpid())"
       window.isReleasedWhenClosed = false
@@ -36,7 +42,13 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       window.close()
       return
     }
-    do { try test() } catch {
+    do {
+      if CommandLine.arguments.contains("--primary-layouts") {
+        try testPrimaryLayouts()
+      } else {
+        try test()
+      }
+    } catch {
       print("Isolated live tiling failed. \(error)")
       exit(1)
     }
@@ -45,11 +57,12 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
   struct Fixture {
     let process: Process
     let ref: WindowRef
-    init() throws {
+    init(origin: CGPoint? = nil) throws {
       let child = Process()
       let pipe = Pipe()
       child.executableURL = Bundle.main.executableURL!
       child.arguments = ["--fixture"]
+      if let origin { child.arguments = ["--fixture", "\(origin.x)", "\(origin.y)"] }
       child.standardOutput = pipe
       try child.run()
       let output = pipe.fileHandleForReading.availableData
@@ -79,6 +92,114 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
         throw Failure.test(error)
       }
     }
+  }
+
+  // This smaller run can use any ordinary desktop, even when the main
+  // display is in fullscreen. Only the four child processes are eligible.
+  static func testPrimaryLayouts() throws {
+    let desktops = nativeDesktops()
+    let regions = Region.screens()
+    guard desktopSessionAvailable(), AXIsProcessTrusted(), let primary = NSScreen.screens.first,
+      let current = Inventory(screens: regions, onlyPIDs: []),
+      let key = current.active.first(where: {
+        guard let area = current.areas[$0] else { return false }
+        return area.width >= 910 && area.height >= 580
+      }), let room = current.areas[key]
+    else { throw Failure.test("Needs Accessibility and an ordinary desktop at least 910 × 580") }
+    func verifyDesktops(_ phase: String) throws {
+      let now = nativeDesktops()
+      guard now == desktops, !now.isEmpty else {
+        throw Failure.test(
+          "Spaces changed during \(phase). Active before \(desktops.filter(\.active).map(\.id)), after \(now.filter(\.active).map(\.id))."
+        )
+      }
+    }
+    try verifyDesktops("setup")
+    let x = room.minX + 22
+    let y = room.minY + 22
+    let area = CGRect(x: x, y: y, width: 864, height: 526)
+    let screens = regions.map {
+      Region(
+        display: $0.display, bounds: $0.bounds, area: $0.display == key.display ? area : $0.area)
+    }
+    var fixtures = [Fixture]()
+    defer { for fixture in fixtures { fixture.stop() } }
+    let origin = CGPoint(x: x + 30, y: primary.frame.maxY - y - 230)
+    for _ in 0..<4 { fixtures.append(try Fixture(origin: origin)) }
+    let refs = fixtures.map(\.ref).sorted { $0.id < $1.id }
+    let ids = Set(refs.map(\.pid))
+    let access = WindowAccess()
+    defer { access.release() }
+    let manager = Tiler(access: access, rules: Rules(), onlyPIDs: ids)
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+    // A new accessory process can inherit the fullscreen Space even when
+    // its initial rectangle is on the other display. Assign only our child.
+    for fixture in fixtures where nativeMembership(fixture.ref.id) != [key.space] {
+      try verifyDesktops("fixture placement")
+      try fixture.move(to: key.space)
+    }
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+    guard let initial = Inventory(screens: screens, onlyPIDs: ids) else {
+      throw Failure.test("Could not inspect primary layout fixtures")
+    }
+    guard Set(initial.rows.map(\.ref)) == Set(refs),
+      initial.rows.allSatisfy({ $0.board == key && $0.visible })
+    else {
+      let details = refs.map { ref in
+        let row = initial.rows.first { $0.ref == ref }
+        return
+          "Spaces \(nativeMembership(ref.id) ?? []) · \(row?.visible == true ? "visible" : "offscreen") · \(row?.frame ?? .zero)"
+      }
+      throw Failure.test("Expected fixture Space \(key.space) in \(room) · \(details)")
+    }
+    func check(_ mode: TileLayout, _ expected: [CGRect], _ custom: PrimaryPane? = nil) throws {
+      manager.select(mode, primaryPanes: custom.map { [mode: $0] } ?? [:])
+      for _ in 0..<8 {
+        try verifyDesktops(mode.rawValue)
+        if let error = manager.scan(screens, force: true) { throw Failure.test(error) }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.09))
+        guard let rows = Inventory(screens: screens, onlyPIDs: ids)?.rows else { continue }
+        if zip(refs, expected).allSatisfy({ ref, frame in
+          rows.contains { $0.ref == ref && $0.board == key && $0.frame.near(frame) }
+        }) {
+          for (index, ref) in refs.enumerated() {
+            try requireTest(
+              manager.commands(for: ref)?.canMakePrimary == (index != 0),
+              "Unexpected Make primary availability in \(mode.rawValue)")
+          }
+          return
+        }
+      }
+      throw Failure.test("WindowServer did not confirm \(mode.rawValue) frames")
+    }
+    let tall =
+      [CGRect(x: x, y: y, width: 514, height: 526)]
+      + (0..<3).map {
+        CGRect(x: x + 522, y: y + CGFloat($0 * 178), width: 342, height: 170)
+      }
+    let wide =
+      [CGRect(x: x, y: y, width: 864, height: 311)]
+      + (0..<3).map {
+        CGRect(x: x + CGFloat($0 * 291), y: y + 319, width: $0 == 2 ? 282 : 283, height: 207)
+      }
+    try check(.tall, tall)
+    try check(
+      .tall, tall.map { $0.offsetBy(dx: $0.minX == x ? 350 : -522, dy: 0) },
+      PrimaryPane(position: .right, percent: 60))
+    try check(.wide, wide)
+    try check(
+      .wide, wide.map { $0.offsetBy(dx: 0, dy: $0.minY == y ? 215 : -319) },
+      PrimaryPane(position: .bottom, percent: 60))
+    try check(
+      .centered,
+      [
+        CGRect(x: x + 220, y: y, width: 424, height: 526),
+        CGRect(x: x, y: y, width: 212, height: 259),
+        CGRect(x: x + 652, y: y, width: 212, height: 526),
+        CGRect(x: x, y: y + 267, width: 212, height: 259),
+      ])
+    try verifyDesktops("final check")
+    print("Live Tall left/right, Wide top/bottom and Centered passed with four isolated windows")
   }
 
   static func test() throws {
@@ -129,7 +250,7 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       // release locations into the same code used by the menu app, then read
       // the resulting geometry from WindowServer.
       do {
-        let pointer = Tiler(access: access, rules: Rules(), layout: .fib, onlyPIDs: ids)
+        let pointer = Tiler(access: access, rules: Rules(), layout: .pinwheel, onlyPIDs: ids)
         func scan(_ drag: WindowDrag? = nil, regions: [Region] = screens) throws {
           if let message = pointer.scan(regions, force: true, drag: drag) {
             throw Failure.test(message)
@@ -354,7 +475,7 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
         let refs = [a.ref, b.ref, third.ref]
         let trio = Tiler(
-          access: access, rules: Rules(), layout: .fib, onlyPIDs: Set(refs.map(\.pid)))
+          access: access, rules: Rules(), layout: .pinwheel, onlyPIDs: Set(refs.map(\.pid)))
         func settleTrio(_ drag: WindowDrag? = nil) throws {
           for attempt in 0..<8 {
             if let error = trio.scan(screens, force: true, drag: attempt == 0 ? drag : nil) {
@@ -380,7 +501,7 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
           let tall = refs.first(where: { initial[$0.id]?.height == area.height }),
           let sibling = refs.first(where: { $0 != tall && $0 != moving }),
           let bottomRight = initial[moving.id], let left = initial[tall.id]
-        else { throw Failure.test("Expected initial three-window Fib layout") }
+        else { throw Failure.test("Expected initial three-window Pinwheel layout") }
         let bottomLeft = CGRect(
           x: left.minX, y: bottomRight.minY, width: left.width, height: bottomRight.height)
         func stack(from: CGRect, to: CGRect) throws {
@@ -402,9 +523,9 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
             && visibleFrame(of: tall)?.maxY == bottomLeft.minY - defaultGap,
           "Opposite tile did not expand or left tiles overlapped")
         try stack(from: bottomLeft, to: bottomRight)
-        try requireTest(trio.engine.targets == initial, "Reverse drop did not restore Fib")
+        try requireTest(trio.engine.targets == initial, "Reverse drop did not restore Pinwheel")
         print(
-          "Live three-window Fib corner preview, left stack, full-height right and reverse drag passed"
+          "Live three-window Pinwheel corner preview, left stack, full-height right and reverse drag passed"
         )
       }
       let worker = Tiler(access: access, rules: Rules(), onlyPIDs: ids)
@@ -458,8 +579,8 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       let sequence = [a, b, c, d]
       let only = Set(sequence.map { $0.ref.pid })
       RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.22))
-      let fib = Tiler(access: access, rules: Rules(), layout: .fib, onlyPIDs: only)
-      if let message = fib.prepare(screens) { throw Failure.test(message) }
+      let pinwheel = Tiler(access: access, rules: Rules(), layout: .pinwheel, onlyPIDs: only)
+      if let message = pinwheel.prepare(screens) { throw Failure.test(message) }
       try c.move(to: second.id)
       try d.move(to: second.id)
       let x = area.minX
@@ -470,10 +591,10 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       let tr = CGRect(x: x + 436, y: y, width: 428, height: 259)
       let br = CGRect(x: x + 436, y: y + 267, width: 428, height: 259)
       let bl = CGRect(x: x, y: y + 267, width: 428, height: 259)
-      func checkFibFrames(_ expected: [CGRect]) throws {
+      func checkPinwheelFrames(_ expected: [CGRect]) throws {
         var actual = [ID: CGRect]()
         for _ in 0..<6 {
-          if let msg = fib.scan(screens, force: true) { throw Failure.test(msg) }
+          if let msg = pinwheel.scan(screens, force: true) { throw Failure.test(msg) }
           RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.08))
           guard let state = Inventory(screens: screens, onlyPIDs: only) else { continue }
           let rows = state.rows.filter { $0.board.space == first.id && !$0.visible }
@@ -488,23 +609,24 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
         }
         throw Failure.test("Expected clockwise \(expected), got \(actual)")
       }
-      try checkFibFrames([area])
+      try checkPinwheelFrames([area])
       try b.move(to: first.id)
-      try checkFibFrames([left, right])
+      try checkPinwheelFrames([left, right])
       try c.move(to: first.id)
-      try checkFibFrames([left, tr, br])
+      try checkPinwheelFrames([left, tr, br])
       try d.move(to: first.id)
-      try checkFibFrames([tl, tr, br, bl])
+      try checkPinwheelFrames([tl, tr, br, bl])
       try d.move(to: second.id)
-      try checkFibFrames([left, tr, br])
+      try checkPinwheelFrames([left, tr, br])
       try d.move(to: first.id)
-      try checkFibFrames([tl, tr, br, bl])
-      fib.select(.dwindle)
-      if let msg = fib.scan(screens, force: true) { throw Failure.test(msg) }
-      fib.select(.fib)
-      try checkFibFrames([tl, tr, br, bl])
+      try checkPinwheelFrames([tl, tr, br, bl])
+      pinwheel.select(.dwindle)
+      if let msg = pinwheel.scan(screens, force: true) { throw Failure.test(msg) }
+      pinwheel.select(.pinwheel)
+      try checkPinwheelFrames([tl, tr, br, bl])
       print(
-        "Live clockwise Fib passed at 1 → 2 → 3 → 4 → 3 → 4 windows and after switching layouts")
+        "Live clockwise Pinwheel passed at 1 → 2 → 3 → 4 → 3 → 4 windows and after switching layouts"
+      )
       // Subscribe through the same native observer used by the menu app.
       // Trigger only the fixture's own close handler on its inactive desktop.
       let events = WindowEvents()
@@ -530,7 +652,7 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
       }
       try requireTest(receipt.arrived, "Native window close notification did not arrive")
-      try checkFibFrames([left, tr, br])
+      try checkPinwheelFrames([left, tr, br])
       print("Native Accessibility notification and reflow after an offscreen close passed")
       try requireTest(nativeDesktops() == desktops, "Active desktop changed")
       print(

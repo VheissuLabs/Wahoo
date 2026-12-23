@@ -16,6 +16,7 @@ enum LayoutAction: Equatable {
   case swap(Direction)
   case stack(left: Bool)
   case toggle
+  case makePrimary
   case resize(TileResize)
   case maximize
   case undo
@@ -73,9 +74,11 @@ struct Board {
   var focus: ID?
   var area: CGRect = .zero
   private(set) var selectedLayout: TileLayout?
+  private(set) var selectedPane: PrimaryPane?
+  private(set) var primaryID: ID?
   private var history: [Tree] = []
-  // Tree traversal is left-to-right. A separate arrival order keeps clockwise
-  // positions stable across focus changes, minimize, floating, and moves.
+  // Arrival order keeps clockwise positions and primary panes stable across
+  // focus changes, minimize, floating, and moves.
   private var arrivals: [ID] = []
   private var thirdOnLeft = false
   private var gap = defaultGap
@@ -87,16 +90,20 @@ struct Board {
 
   mutating func resetSplits() {
     thirdOnLeft = false
+    primaryID = nil
     tree = nil
     history.removeAll()
   }
 
   mutating func update(
     _ ids: [ID], in rect: CGRect, existing: Set<ID>, limits: [ID: CGSize], layout: TileLayout,
-    gap: CGFloat = defaultGap
+    gap: CGFloat = defaultGap, primaryPanes: [TileLayout: PrimaryPane] = [:]
   ) {
-    if let selectedLayout, selectedLayout != layout { resetSplits() }
+    let pane = layout.pane(in: primaryPanes)
+    if let selectedLayout, selectedLayout != layout || selectedPane != pane { resetSplits() }
+    let sameSize = selectedLayout == nil || (rect.size == area.size && gap == self.gap)
     selectedLayout = layout
+    selectedPane = pane
     self.gap = gap
     let active = Set(ids)
     if !arrivals.prefix(3).allSatisfy(existing.contains) { thirdOnLeft = false }
@@ -107,8 +114,9 @@ struct Board {
     history.removeAll { !Set($0.ids).isSubset(of: existing) }
     let old = tree?.prune(existing)
     let rotated = !area.isEmpty && Axis(area) != Axis(rect)
-    if rotated { history.removeAll() }
+    if rotated || (pane != nil && !sameSize) { history.removeAll() }
     var base = rotated ? nil : old
+    var sameTiles = Set(tree?.ids ?? []) == active
     if let old, !rotated, Set(old.ids) != active {
       history.removeAll { Set($0.ids) == Set(old.ids) }
       history.insert(old, at: 0)
@@ -118,11 +126,25 @@ struct Board {
       let previous = history.first(where: { Set($0.ids) == active })
     {
       base = previous
+      sameTiles = true
     }
-    if layout == .fib, let grid = Tree.fib(ordered, preserving: base, thirdOnLeft: thirdOnLeft),
+    primaryID = nil
+    if layout == .pinwheel,
+      let grid = Tree.pinwheel(ordered, preserving: base, thirdOnLeft: thirdOnLeft),
       grid.fits(rect, limits, gap: gap)
     {
       tree = grid
+    } else if let pane,
+      let plan = pane.tree(ordered, in: rect, gap: gap, limits: limits),
+      plan.fits(rect, limits, gap: gap)
+    {
+      // A pruned Centered tree can mistake an old side column for the
+      // new primary. Compare the intact layout when membership changes.
+      let previous = sameTiles ? base : tree
+      tree = plan.preservingPane(
+        from: sameSize ? previous : nil, sameTiles: sameTiles,
+        centered: layout == .centered)
+      primaryID = ordered.first
     } else {
       let order =
         (old?.ids.filter(active.contains) ?? [])
@@ -152,6 +174,7 @@ struct Board {
     tree = next
     if let a = arrivals.firstIndex(of: id), let b = arrivals.firstIndex(of: other) {
       arrivals.swapAt(a, b)
+      if primaryID == id { primaryID = other } else if primaryID == other { primaryID = id }
     }
     history.removeAll()
   }
@@ -177,21 +200,30 @@ struct Board {
 struct TileEngine {
   private(set) var layout: TileLayout
   private(set) var desktopLayouts: [Int: TileLayout]
+  private(set) var primaryPanes: [TileLayout: PrimaryPane]
+  private let recoverPaneSizes: Bool
   var rules = Rules()
 
   var gap: CGFloat
   init(
     layout: TileLayout = .dwindle, gap: CGFloat = defaultGap,
-    desktopLayouts: [Int: TileLayout] = [:]
+    desktopLayouts: [Int: TileLayout] = [:], primaryPanes: [TileLayout: PrimaryPane] = [:],
+    recoverPaneSizes: Bool = true
   ) {
     self.layout = layout
+    self.recoverPaneSizes = recoverPaneSizes
     self.gap = gap
     self.desktopLayouts = desktopLayouts
+    self.primaryPanes = primaryPanes
   }
 
-  mutating func select(_ layout: TileLayout, desktopLayouts: [Int: TileLayout]? = nil) {
+  mutating func select(
+    _ layout: TileLayout, desktopLayouts: [Int: TileLayout]? = nil,
+    primaryPanes: [TileLayout: PrimaryPane]? = nil
+  ) {
     self.layout = layout
     if let desktopLayouts { self.desktopLayouts = desktopLayouts }
+    if let primaryPanes { self.primaryPanes = primaryPanes }
   }
 
   func layout(for key: BoardKey, in snapshot: TileSnapshot) -> TileLayout {
@@ -353,8 +385,15 @@ struct TileEngine {
       guard w.resizable else { return "Window has a fixed size" }
       toggle(w)
     case .stack(let left):
-      guard stack(w, left: left) else { return "Stacking needs three Fib tiles that fit" }
+      guard stack(w, left: left) else { return "Stacking needs three Pinwheel tiles that fit" }
       guard boards[key]?.tree != previous.board.tree else { return nil }
+    case .makePrimary:
+      guard let primary = previous.board.primaryID, targets[w.id] != nil else {
+        return "Make primary needs a tile in Tall, Wide, or Centered"
+      }
+      guard primary != w.id else { return nil }
+      swap(w, with: primary)
+      guard boards[key]?.tree != previous.board.tree else { return "Tiles do not fit" }
     case .swap(let direction):
       guard let other = neighbour(w, direction: direction, windows: snapshot.windows, swap: true)
       else { return "No tile in that direction" }
@@ -380,7 +419,7 @@ struct TileEngine {
   // tall, reuse the same split as a mouse drop. Otherwise exchange its slots.
   @discardableResult
   mutating func stack(_ w: TileWindow, left: Bool) -> Bool {
-    guard boards[w.board]?.selectedLayout == .fib, w.visible, placement(w) == .tile,
+    guard boards[w.board]?.selectedLayout == .pinwheel, w.visible, placement(w) == .tile,
       targets[w.id] != nil,
       var board = boards[w.board], let trio = board.tree?.trio, trio.order.contains(w.id)
     else { return false }
@@ -418,6 +457,7 @@ struct TileEngine {
     for (key, area) in snapshot.areas {
       let windows = groups[key] ?? []
       let layout = layout(for: key, in: snapshot)
+      let pane = layout.pane(in: primaryPanes)
       if snapshot.incomplete.contains(key) {
         for w in windows where live.contains(w.id) { next[w.id] = targets[w.id] }
         continue
@@ -426,11 +466,11 @@ struct TileEngine {
       var board = boards[key] ?? Board()
       if let saved = undo[key],
         saved.refs != Set(windows.map(\.ref)) || saved.board.area != area
-          || saved.board.selectedLayout != layout
+          || saved.board.selectedLayout != layout || saved.board.selectedPane != pane
       {
         undo[key] = nil
       }
-      if board.area != area || board.selectedLayout != layout
+      if board.area != area || board.selectedLayout != layout || board.selectedPane != pane
         || Set(board.tree?.ids ?? []) != Set(tiles.map(\.id))
       {
         maximized[key] = nil
@@ -441,12 +481,21 @@ struct TileEngine {
       if boards[key] == nil && tiles.count > 1 {
         let initial = Dictionary(uniqueKeysWithValues: tiles.map { ($0.id, $0.frame) })
         let bounds = initial.values.reduce(CGRect.null) { $0.union($1) }
-        if bounds.near(area, tolerance: 2), let recovered = Tree.recover(initial, gap: gap) {
+        if let pane, let recovered = pane.recover(initial, in: area, gap: gap) {
+          order = recovered.order
+          // An explicit --tall, --wide or --centered launch should honor
+          // its pane size even when an old layout has the same shape.
+          if recoverPaneSizes { board.recover(recovered.tree) }
+        } else if pane == nil, bounds.near(area, tolerance: 2),
+          let recovered = Tree.recover(initial, gap: gap)
+        {
           if let existing = recovered.clockwiseOrder { order = existing }
           if layout == .dwindle || recovered.clockwiseOrder != nil { board.recover(recovered) }
         }
       }
-      board.update(order, in: area, existing: live, limits: limits, layout: layout, gap: gap)
+      board.update(
+        order, in: area, existing: live, limits: limits, layout: layout, gap: gap,
+        primaryPanes: primaryPanes)
       if let id = snapshot.focused, board.tree?.ids.contains(id) == true { board.focus = id }
       boards[key] = board
       var frames = board.tree?.frames(area, limits: limits, gap: gap) ?? [:]
@@ -590,7 +639,7 @@ extension TileEngine {
         let oldTree = board.tree, oldTree.ids.contains(w.id), oldTree.ids.contains(other.id)
       else { return nil }
       var zone = frame
-      if layout(for: w.board, in: after) == .fib, oldTree.trio?.tall == other.id {
+      if layout(for: w.board, in: after) == .pinwheel, oldTree.trio?.tall == other.id {
         // Reserve the center for the existing swap gesture. The preview
         // expires immediately when the pointer crosses between thirds.
         let band = frame.height / 3
@@ -612,7 +661,7 @@ extension TileEngine {
 
   // Try the ordinary layout with the floater reinserted, then exchange it
   // with the slot next to the pointer. This preserves the desktop's other
-  // dividers, including custom sizes and the order of Fib's four corners.
+  // dividers, including custom sizes and the order of Pinwheel's four corners.
   private func edgeDrop(
     _ drag: WindowDrag, from before: TileSnapshot, to after: TileSnapshot,
     previous: [ID: TileWindow]
@@ -646,7 +695,7 @@ extension TileEngine {
     var board = boards[w.board] ?? Board()
     board.update(
       ids, in: area, existing: Set(after.owners.keys), limits: limits,
-      layout: layout(for: w.board, in: after), gap: gap)
+      layout: layout(for: w.board, in: after), gap: gap, primaryPanes: primaryPanes)
     guard let tree = board.tree, Set(tree.ids) == Set(ids) else { return nil }
     let frames = tree.frames(area, limits: limits, gap: gap)
     let column = frames.filter { _, rect in

@@ -4,8 +4,7 @@ import Cocoa
 // Arrow bindings share the four focus actions with the letter bindings.
 struct RaycastAction: Equatable {
   enum Operation: Equatable {
-    case window(Hotkey.Command)
-    case layout(TileLayout)
+    case command(Hotkey.Command)
     case settings
   }
   let id: String
@@ -17,6 +16,7 @@ struct RaycastAction: Equatable {
     for key in Hotkey.all where !key.id.hasPrefix("arrow.") {
       let title: String
       switch key.command {
+      case .select(let layout): title = "Use \(layout.rawValue) Layout"
       case .desktop(let number, let move):
         title = (move ? "Move Window to Desktop " : "Switch to Desktop ") + String(number)
       case .layout(.focus(let direction)):
@@ -25,25 +25,23 @@ struct RaycastAction: Equatable {
         title = "Swap Tile \(String(describing: direction).capitalized)"
       case .layout(.stack(let left)): title = "Stack Window at Bottom " + (left ? "Left" : "Right")
       case .layout(.toggle): title = "Toggle Floating Window"
+      case .layout(.makePrimary): title = "Make Window Primary"
       case .layout(.resize(let size)): title = "Make Tile " + size.rawValue.capitalized
       case .layout(.maximize): title = "Maximize or Restore Tile"
       case .layout(.undo): title = "Undo Layout Change"
       case .layout(.display(let step)):
         title = "Move Window to " + step.rawValue.capitalized + " Display"
       }
-      actions.append(Self(id: key.id, title: title, operation: .window(key.command)))
-    }
-    for layout in TileLayout.allCases {
-      actions.append(
-        Self(
-          id: "layout." + layout.rawValue.lowercased(),
-          title: "Use \(layout.rawValue) Layout", operation: .layout(layout)))
+      actions.append(Self(id: key.id, title: title, operation: .command(key.command)))
     }
     actions.append(Self(id: "settings", title: "Open Wahoo Settings", operation: .settings))
     return actions
   }()
 
-  static func named(_ name: String) -> Self? { all.first { $0.id == name } }
+  static func named(_ name: String) -> Self? {
+    let id = name == "layout.fib" ? TileLayout.pinwheel.actionID : name
+    return all.first { $0.id == id }
+  }
 }
 
 // An opt-in, local message port keeps the window work in the running app.

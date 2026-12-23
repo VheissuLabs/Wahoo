@@ -20,7 +20,8 @@ title: ""
 Use pass, fail or skipped for each step.
 
 - Startup and Accessibility
-- Fib with two or three tiles and a floating window
+- Pinwheel (Fib through 0.2.0) with two or three tiles and a floating window
+- Tall, Wide or Centered and Make primary, if available
 - Move between desktops and reflow on return
 - Shortcut, swap and Option-drag
 - Pause and resume

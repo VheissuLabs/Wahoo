@@ -4,6 +4,14 @@ import SwiftUI
 func trace(_ message: String) { print(message) }
 
 @main enum SettingsChecks {
+  // Accessibility can lose an ordinary hidden window during a Space switch.
+  // Keep the probe's own fixtures available without activating them.
+  @MainActor static func prepareFixture(_ window: NSWindow) {
+    window.title = "Wahoo Settings Fixture"
+    window.alphaValue = 0
+    window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+  }
+
   @MainActor static func main() throws {
     if CommandLine.arguments.contains("--write-reference") {
       try checkReference(write: true)
@@ -33,6 +41,7 @@ func trace(_ message: String) { print(message) }
     try checkIssues(output: output, interactive: interactive)
     try checkSummary(output: output, interactive: interactive)
     try checkSetup(interactive: interactive)
+    try checkPanes(interactive: interactive, output: output)
     try checkTransferUI(interactive: interactive, output: output)
     if interactive { try checkRecorder() }
     let model = SettingsModel(Preferences())
@@ -54,10 +63,13 @@ func trace(_ message: String) { print(message) }
       for page in SettingsPage.allCases {
         let owner = SettingsWindow(model: model, page: page, rememberFrame: false)
         let window = owner.window
+        if output != nil && !interactive {
+          if page == .layout { window.setContentSize(NSSize(width: 824, height: 860)) }
+          if page == .keys { window.setContentSize(NSSize(width: 824, height: 700)) }
+        }
         window.appearance = NSAppearance(named: appearance)
         let view = window.contentView!
-        window.alphaValue = 0
-        window.title = "Wahoo Settings Fixture"
+        prepareFixture(window)
         window.orderBack(nil)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.18))
         view.layoutSubtreeIfNeeded()
@@ -127,7 +139,7 @@ func trace(_ message: String) { print(message) }
             precondition(
               model.preferences.disabledKeys == Set(ShortcutGroup.desktop.keys.map(\.id)))
           case .general:
-            precondition(model.preferences.showNumber && model.preferences.layout == .fib)
+            precondition(model.preferences.showNumber && model.preferences.layout == .pinwheel)
           case .setup:
             precondition(retries == 1)
           }
@@ -140,7 +152,6 @@ func trace(_ message: String) { print(message) }
   }
 
   @MainActor static func checkPreviews() {
-    let size = CGSize(width: 224, height: 92)
     var prefs = Preferences()
     let asymmetric = EdgePadding(top: 0, right: 7, bottom: 80, left: 26, unit: .pixels)
     for layout in TileLayout.allCases {
@@ -150,6 +161,9 @@ func trace(_ message: String) { print(message) }
           prefs.gap = gap
           for scale: CGFloat in [1, 2] {
             for count in 1...10 {
+              let size = CGSize(
+                width: layout.pane() == nil ? 224 : 142,
+                height: LayoutPreview.height(layout, count: count))
               let frames = LayoutPreview.frames(
                 layout, count: count, prefs: prefs, size: size, displayScale: scale)
               precondition(frames.count == count, "Missing preview tile in \(layout) at \(count)")
@@ -168,7 +182,65 @@ func trace(_ message: String) { print(message) }
         }
       }
     }
-    print("Fib and Dwindle previews for 1–10 tiles, both display scales and maximum spacing passed")
+    print(
+      "All layout previews for 1–10 tiles, both display scales and maximum spacing passed"
+    )
+  }
+
+  @MainActor static func checkPanes(interactive: Bool, output: URL?) throws {
+    let model = SettingsModel()
+    var changes = 0
+    model.preferencesChanged = { _, _ in changes += 1 }
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 564, height: 540), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    prepareFixture(window)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    func render<Sheet: View>(_ sheet: Sheet, as name: String) throws {
+      let view = NSHostingView(rootView: sheet.background(Color(nsColor: .windowBackgroundColor)))
+      window.contentView = view
+      window.setContentSize(view.fittingSize)
+      window.orderBack(nil)
+      for style in [NSAppearance.Name.aqua, .darkAqua] {
+        window.appearance = NSAppearance(named: style)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.18))
+        if let output, !interactive {
+          let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+          view.cacheDisplay(in: view.bounds, to: image)
+          let file = name + (style == .aqua ? "-light.png" : "-dark.png")
+          try image.representation(using: .png, properties: [:])!.write(
+            to: output.appendingPathComponent(file))
+        }
+      }
+    }
+    let names = interactive ? ["Cancel", "Apply", "Reset"] : ["Preview"]
+    for name in names {
+      var dismissed = false
+      try render(PrimaryPaneSettings(model: model) { dismissed = true }, as: "Panes")
+      if interactive {
+        try runProbe("Panes" + name)
+        precondition(dismissed && !window.isKeyWindow && model.preferences.layout == .pinwheel)
+        switch name {
+        case "Apply":
+          precondition(
+            changes == 1
+              && model.preferences.primaryPanes == [
+                .tall: PrimaryPane(position: .right, percent: 61),
+                .wide: PrimaryPane(position: .bottom, percent: 59),
+                .centered: PrimaryPane(position: .center, percent: 51),
+              ])
+        default:
+          precondition(changes == (name == "Cancel" ? 0 : 2) && model.preferences == Preferences())
+        }
+      }
+    }
+    if output != nil && !interactive {
+      model.layoutDesktops = [1, 2, 3, 4]
+      model.preferences.desktopLayouts = [2: .tall, 3: .wide, 4: .centered]
+      try render(DesktopLayoutSettings(model: model) {}, as: "Desktops")
+    }
+    if interactive { print("Primary pane edits, cancel, single apply and reset passed") }
   }
 
   @MainActor static func runProbe(_ page: String) throws {
@@ -202,9 +274,8 @@ func trace(_ message: String) { print(message) }
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 410, height: 370),
       styleMask: [.titled], backing: .buffered, defer: false)
-    window.title = "Wahoo Settings Fixture"
+    prepareFixture(window)
     window.isReleasedWhenClosed = false
-    window.alphaValue = 0
     window.appearance = NSAppearance(named: .aqua)
     let view = NSHostingView(rootView: AnyView(EmptyView()))
     window.contentView = view
@@ -268,7 +339,7 @@ func trace(_ message: String) { print(message) }
     model.configError = "Invalid file at /Users/private/config.json"
     func sample() -> SupportSummary {
       SupportSummary(
-        model: model, installation: .homebrew, version: "0.2.0",
+        model: model, installation: .homebrew, version: "0.3.0",
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
@@ -277,7 +348,7 @@ func trace(_ message: String) { print(message) }
     precondition(!failed.text.lowercased().contains("private") && !failed.text.contains("/"))
     model.configError = nil
     let summary = sample()
-    precondition(summary.text.contains("0.2.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("0.3.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
     precondition(summary.text.contains("31 of 32 active · conflicts 1"))
     precondition(
       summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))
@@ -295,9 +366,8 @@ func trace(_ message: String) { print(message) }
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 450, height: 350), styleMask: [.titled],
       backing: .buffered, defer: false)
-    window.title = "Wahoo Settings Fixture"
+    prepareFixture(window)
     window.isReleasedWhenClosed = false
-    window.alphaValue = 0
     window.appearance = NSAppearance(named: .aqua)
     let view = NSHostingView(
       rootView: SupportReview(summary: summary, board: board) { closed = true }
@@ -344,8 +414,7 @@ func trace(_ message: String) { print(message) }
         contentRect: NSRect(x: 0, y: 0, width: 448, height: 254),
         styleMask: [.titled], backing: .buffered, defer: false)
       window.isReleasedWhenClosed = false
-      window.alphaValue = 0
-      window.title = "Wahoo Settings Fixture"
+      prepareFixture(window)
       var dismissed = false
       let view = NSHostingView(
         rootView: AnyView(
@@ -394,9 +463,8 @@ func trace(_ message: String) { print(message) }
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 576, height: 540),
       styleMask: [.titled], backing: .buffered, defer: false)
-    window.title = "Wahoo Settings Fixture"
+    prepareFixture(window)
     window.isReleasedWhenClosed = false
-    window.alphaValue = 0
     let holder = NSHostingView(rootView: AnyView(SetupSettings(model: model) { _ in }))
     holder.sizingOptions = []
     window.contentView = holder
@@ -430,7 +498,12 @@ func trace(_ message: String) { print(message) }
     if interactive {
       try runProbe("DesktopLayout")
       precondition(
-        model.preferences.desktopLayouts == [3: .dwindle] && model.preferences.layout == .fib)
+        model.preferences.desktopLayouts == [3: .dwindle] && model.preferences.layout == .pinwheel)
+      for layout in [TileLayout.tall, .wide, .centered] {
+        try runProbe(layout.rawValue)
+        precondition(
+          model.preferences.desktopLayouts == [3: layout] && model.preferences.layout == .pinwheel)
+      }
       try runProbe("LayoutDefaults")
       precondition(model.preferences.desktopLayouts.isEmpty)
     }
@@ -493,9 +566,8 @@ func trace(_ message: String) { print(message) }
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 468, height: 480),
       styleMask: [.titled], backing: .buffered, defer: false)
-    window.title = "Wahoo Settings Fixture"
+    prepareFixture(window)
     window.isReleasedWhenClosed = false
-    window.alphaValue = 0
     let holder = NSHostingView(rootView: AnyView(EmptyView()))
     window.contentView = holder
     window.orderBack(nil)

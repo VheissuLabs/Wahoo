@@ -13,14 +13,62 @@ func checkConfiguration() throws {
   try checkInstallation(in: folder)
 
   let initial = Preferences.load(from: store, arguments: [])
-  let mixed = try Configuration.decode(Data(#"{"desktopLayouts":{"3":"Dwindle","5":"Fib"}}"#.utf8))
-  precondition(mixed.preferences.desktopLayouts == [3: .dwindle, 5: .fib])
-  let mixedCopy = try Configuration.decode(mixed.encoded())
+  let mixed = try Configuration.decode(
+    Data(#"{"layout":"Pinwheel","desktopLayouts":{"3":"Dwindle","5":"Pinwheel"}}"#.utf8))
+  precondition(mixed.preferences.desktopLayouts == [3: .dwindle, 5: .pinwheel])
+  let oldLayout = folder.appendingPathComponent("old-layout.json")
+  let oldBytes = Data(#"{"layout":"Fib","desktopLayouts":{"3":"Dwindle","5":"Fib"}}"#.utf8)
+  try oldBytes.write(to: oldLayout)
+  let oldFile = ConfigurationFile(url: oldLayout)
+  let migrated = try oldFile.read()
+  precondition(migrated == mixed && (try? Data(contentsOf: oldLayout)) == oldBytes)
+  let updated = try migrated.encoded()
+  let fields = try JSONSerialization.jsonObject(with: updated) as! [String: Any]
+  precondition(fields["layout"] as? String == "Pinwheel")
+  precondition(fields["desktopLayouts"] as? [String: String] == ["3": "Dwindle", "5": "Pinwheel"])
+  let mixedCopy = try Configuration.decode(updated)
+  precondition(mixedCopy == mixed)
+  store.set("Fib", forKey: "layout")
+  precondition(Preferences.load(from: store, arguments: []).layout == .pinwheel)
+  var other = mixed.preferences
+  other.layout = .dwindle
+  for flag in ["--pinwheel", "--fib"] {
+    let overridden = other.overridingLayout(arguments: [flag])
+    precondition(overridden.layout == .pinwheel && overridden.desktopLayouts.isEmpty)
+  }
+  print("Pinwheel, legacy Fib settings, per-desktop overrides and both launch flags passed")
+  let primary = try Configuration.decode(
+    Data(
+      """
+      {"layout":"Tall", "desktopLayouts":{"2":"Wide","4":"Centered","7":"Fib"},
+       "primaryPanes":{"Tall":{"position":"right"},"Wide":{"position":"bottom","percent":30},
+                       "Centered":{"percent":70}},
+       "shortcuts":{"layout.tall":"ctrl+option+t","layout.centered":"ctrl+option+c"},
+       "disabledKeys":["layout.wide"]}
+      """.utf8))
+  let panes = primary.preferences.primaryPanes
   precondition(
-    mixedCopy == mixed
-      && mixed.preferences.overridingLayout(arguments: ["--fib"]).desktopLayouts.isEmpty)
+    panes == [
+      .tall: PrimaryPane(position: .right, percent: 60),
+      .wide: PrimaryPane(position: .bottom, percent: 30),
+      .centered: PrimaryPane(position: .center, percent: 70),
+    ])
+  precondition(primary.preferences.desktopLayouts == [2: .wide, 4: .centered, 7: .pinwheel])
+  let primaryCopy = try Configuration.decode(primary.encoded())
+  precondition(primaryCopy == primary)
+  let normalized = try Configuration.decode(Data(#"{"primaryPanes":{"Tall":{"percent":60}}}"#.utf8))
+  precondition(normalized == Configuration())
+  for mode in TileLayout.allCases {
+    let launch = primary.preferences.overridingLayout(arguments: ["--" + mode.rawValue.lowercased()]
+    )
+    precondition(
+      launch.layout == mode && launch.desktopLayouts.isEmpty && launch.primaryPanes == panes)
+  }
+  print("Primary layout defaults, positions, percentages, bindings, flags and overrides passed")
   let legacy = try String(decoding: Configuration().encoded(), as: UTF8.self)
-  precondition(!legacy.contains("desktopLayouts") && !legacy.contains("edgePadding"))
+  precondition(
+    !legacy.contains("desktopLayouts") && !legacy.contains("edgePadding")
+      && !legacy.contains("primaryPanes"))
   let plain = try Configuration.decode(Data(#"{"padding":19}"#.utf8))
   precondition(plain.preferences.screenPadding == .uniform(19))
   let custom = try Configuration.decode(
@@ -34,7 +82,7 @@ func checkConfiguration() throws {
   precondition(reverted == plain)
   let revertedFile = try String(decoding: reverted.encoded(), as: UTF8.self)
   precondition(!revertedFile.contains("edgePadding"))
-  precondition(initial == Preferences() && initial.layout == .fib && initial.drag == .swap)
+  precondition(initial == Preferences() && initial.layout == .pinwheel && initial.drag == .swap)
   precondition(initial.showFocusOutline && initial.showDropOutline && initial.outlineRGB == nil)
   precondition(!initial.hideFocusWhenAlone && initial.outlineOpacity == 100)
   store.set("Dwindle", forKey: "layout")
@@ -69,7 +117,7 @@ func checkConfiguration() throws {
   precondition(imported == loaded && !file.changedOnDisk)
   let again = try file.load(create: true) { preconditionFailure("Imported twice") }
   precondition(again == imported)
-  let runtime = imported.preferences.overridingLayout(arguments: ["--fib"])
+  let runtime = imported.preferences.overridingLayout(arguments: ["--pinwheel"])
   var edited = runtime
   edited.padding = 23
   edited.edgePadding = EdgePadding(top: 10, right: 8, bottom: 12, left: 8, unit: .pixels)
@@ -118,6 +166,15 @@ func checkConfiguration() throws {
   } catch is Configuration.Problem {}
   precondition((try? Data(contentsOf: real)) == bytes)
   let invalid = [
+    #"{"primaryPanes":null}"#, #"{"primaryPanes":[]}"#, #"{"primaryPanes":{"Tall":false}}"#,
+    #"{"primaryPanes":{"Tall":{"position":"top"}}}"#,
+    #"{"primaryPanes":{"Wide":{"position":"right"}}}"#,
+    #"{"primaryPanes":{"Centered":{"position":"left"}}}"#, #"{"primaryPanes":{"Pinwheel":{}}}"#,
+    #"{"primaryPanes":{"Dwindle":{}}}"#, #"{"primaryPanes":{"Toll":{"percent":52}}}"#,
+    #"{"primaryPanes":{"Tall":{"size":60}}}"#, #"{"primaryPanes":{"Wide":{"percent":true}}}"#,
+    #"{"primaryPanes":{"Tall":{"percent":71}}}"#, #"{"primaryPanes":{"Wide":{"percent":29}}}"#,
+    #"{"primaryPanes":{"Tall":{"percent":40.5}}}"#, #"{"primaryPanes":{"Wide":{"percent":"52"}}}"#,
+    #"{"primaryPanes":{"Wide":{"position":null}}}"#, #"{"primaryPanes":{"Tall":{"percent":null}}}"#,
     #"{"edgePadding":null}"#, #"{"edgePadding":[]}"#, #"{"edgePadding":8}"#,
     #"{"edgePadding":{"top":1,"bottom":2,"right":3}}"#,
     #"{"edgePadding":{"top":1,"bottom":2,"right":3,"left":4,"side":5}}"#,
@@ -128,7 +185,7 @@ func checkConfiguration() throws {
     #"{"edgePadding":{"top":1,"bottom":2,"right":3.5,"left":4}}"#,
     #"{"edgePadding":{"top":1,"bottom":2,"right":3,"left":true}}"#,
     #"{"edgePadding":{"top":1,"bottom":"2","right":3,"left":4}}"#,
-    #"{"desktopLayouts":{"01":"Fib"}}"#, #"{"desktopLayouts":{"0":"Fib"}}"#,
+    #"{"desktopLayouts":{"01":"Pinwheel"}}"#, #"{"desktopLayouts":{"0":"Pinwheel"}}"#,
     #"{"desktopLayouts":{"2":"Other"}}"#, #"{"desktopLayouts":null}"#,
     #"{"desktopLayouts":{"1":1}}"#, #"{"desktopLayouts":[]}"#,
     "{", "[]", #"{"version":2}"#, #"{"unknown":42}"#, #"{"layout":"Typo"}"#,
@@ -164,12 +221,16 @@ func checkConfiguration() throws {
   precondition(stowed.saved == imported)
   let valid = Data(
     """
-    {"layout":"Fib","gap":17,"shortcuts":{"stack.left":"ctrl+option+u"},
+    {"layout":"Pinwheel","gap":17,"shortcuts":{"stack.left":"ctrl+option+u"},
+     "desktopLayouts":{"4":"Wide"},"primaryPanes":{"Wide":{"position":"bottom","percent":64}},
      "edgePadding":{"top":18,"right":12,"bottom":26,"left":6,"unit":"px"}}
     """.utf8)
   try valid.write(to: real, options: .atomic)
   wait { events == 1 }
-  precondition(stowed.saved.preferences.gap == 17 && stowed.saved.preferences.layout == .fib)
+  precondition(stowed.saved.preferences.gap == 17 && stowed.saved.preferences.layout == .pinwheel)
+  precondition(stowed.saved.preferences.desktopLayouts == [4: .wide])
+  precondition(
+    stowed.saved.preferences.primaryPanes == [.wide: PrimaryPane(position: .bottom, percent: 64)])
   precondition(
     stowed.saved.preferences.screenPadding
       == EdgePadding(top: 18, right: 12, bottom: 26, left: 6, unit: .pixels))
@@ -201,7 +262,7 @@ func checkConfiguration() throws {
 private func checkInstallation(in folder: URL) throws {
   let files = FileManager.default
   let room = folder.appendingPathComponent("test prefix/Caskroom")
-  let cask = room.appendingPathComponent("wahoo/0.2.0")
+  let cask = room.appendingPathComponent("wahoo/0.3.0")
   let bundle = folder.appendingPathComponent("Applications/Wahoo.app")
   let other = folder.appendingPathComponent("Downloads/Wahoo.app")
   for dir in [cask, bundle, other] {

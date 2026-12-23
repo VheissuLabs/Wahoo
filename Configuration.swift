@@ -17,6 +17,7 @@ struct Configuration: Equatable {
     let version: Int
     let layout: String
     let desktopLayouts: [String: String]?
+    let primaryPanes: [String: PrimaryPane]?
     let gap, padding: Int
     let edgePadding: EdgePadding?
     let drag: String
@@ -37,6 +38,9 @@ struct Configuration: Equatable {
         ? nil
         : Dictionary(
           uniqueKeysWithValues: p.desktopLayouts.map { (String($0.key), $0.value.rawValue) }),
+      primaryPanes: p.primaryPanes.isEmpty
+        ? nil
+        : Dictionary(uniqueKeysWithValues: p.primaryPanes.map { ($0.key.rawValue, $0.value) }),
       gap: p.gap, padding: p.padding, edgePadding: p.edgePadding,
       drag: p.drag.rawValue, dragToResize: p.dragToResize, showFocusOutline: p.showFocusOutline,
       showDropOutline: p.showDropOutline, hideFocusWhenAlone: p.hideFocusWhenAlone,
@@ -59,6 +63,34 @@ struct Configuration: Equatable {
     // Omit empty overrides when writing so an untouched file remains
     // readable by releases that predate these settings.
     fields["desktopLayouts"] = [String: String]()
+    fields["primaryPanes"] = [String: Any]()
+    if let value = input["primaryPanes"] {
+      guard let overrides = value as? [String: Any] else {
+        throw Problem("Use an object with Tall, Wide or Centered in primaryPanes.")
+      }
+      var panes = [String: [String: Any]]()
+      for (name, raw) in overrides {
+        guard let mode = TileLayout(rawValue: name), let defaults = mode.pane(),
+          let settings = raw as? [String: Any],
+          Set(settings.keys).isSubset(of: ["position", "percent"])
+        else {
+          throw Problem(
+            "Check primaryPanes.\(name). Use position and percent for Tall, Wide or Centered.")
+        }
+        guard let side = (settings["position"] ?? defaults.position.rawValue) as? String,
+          let position = PrimaryPane.Position(rawValue: side), mode.positions.contains(position)
+        else {
+          let choices = mode.positions.map(\.rawValue).joined(separator: " or ")
+          throw Problem("Choose \(choices) for primaryPanes.\(name).position.")
+        }
+        guard let amount = (settings["percent"] ?? defaults.percent) as? NSNumber,
+          CFGetTypeID(amount) != CFBooleanGetTypeID(), let percent = amount as? Int,
+          PrimaryPane.range.contains(percent)
+        else { throw Problem("Use a whole number from 30 to 70 for primaryPanes.\(name).percent.") }
+        panes[name] = ["position": side, "percent": percent]
+      }
+      fields["primaryPanes"] = panes
+    }
     if let layouts = input["desktopLayouts"], !(layouts is [String: String]) {
       throw Problem("Use a desktop number and a layout name for each entry in desktopLayouts.")
     }
@@ -80,7 +112,7 @@ struct Configuration: Equatable {
       else { throw Problem("Choose pt or px for edgePadding.unit.") }
       fields["edgePadding"] = values
     }
-    for (key, value) in input where key != "edgePadding" {
+    for (key, value) in input where key != "edgePadding" && key != "primaryPanes" {
       guard fields[key] != nil else { throw Problem("Unknown setting “\(key)”.") }
       fields[key] = value
     }
@@ -93,8 +125,8 @@ struct Configuration: Equatable {
       throw Problem("Check the value of “\(path)” in config.json.")
     }
     guard doc.version == 1 else { throw Problem("Unsupported config version \(doc.version).") }
-    guard let layout = TileLayout(rawValue: doc.layout) else {
-      throw Problem("Choose Fib or Dwindle for layout.")
+    guard let layout = TileLayout(savedName: doc.layout) else {
+      throw Problem("Choose Pinwheel, Dwindle, Tall, Wide or Centered for layout.")
     }
     guard let drag = DragBehavior(rawValue: doc.drag) else {
       throw Problem("Invalid drag behavior in config.json.")
@@ -112,9 +144,14 @@ struct Configuration: Equatable {
     p.layout = layout
     for (key, name) in doc.desktopLayouts ?? [:] {
       guard let number = Int(key), number > 0, String(number) == key,
-        let value = TileLayout(rawValue: name)
-      else { throw Problem("Use a positive desktop number and Fib or Dwindle in desktopLayouts.") }
+        let value = TileLayout(savedName: name)
+      else {
+        throw Problem("Use a positive desktop number and a valid layout in desktopLayouts.")
+      }
       p.desktopLayouts[number] = value
+    }
+    for (name, pane) in doc.primaryPanes ?? [:] {
+      if let mode = TileLayout(rawValue: name), mode.pane() != pane { p.primaryPanes[mode] = pane }
     }
     p.drag = drag
     p.gap = doc.gap

@@ -113,7 +113,8 @@ if CommandLine.arguments.contains("--preview") {
   let preferences = configuration.preferences
   var engine = TileEngine(
     layout: preferences.layout, gap: CGFloat(preferences.gap),
-    desktopLayouts: preferences.desktopLayouts)
+    desktopLayouts: preferences.desktopLayouts, primaryPanes: preferences.primaryPanes,
+    recoverPaneSizes: Preferences.layoutOverride() == nil)
   engine.rules = configuration.rules
   let changes = engine.arrange(snapshot)
   print(

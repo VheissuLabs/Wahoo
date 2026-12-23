@@ -4,6 +4,7 @@ struct Hotkey: Equatable, Identifiable {
   enum Command: Equatable {
     case desktop(Int, move: Bool)
     case layout(LayoutAction)
+    case select(TileLayout)
   }
   let chord: KeyChord?
   let name: String
@@ -25,12 +26,14 @@ struct Hotkey: Equatable, Identifiable {
 
   var id: String {
     switch command {
+    case .select(let layout): return layout.actionID
     case .desktop(let number, let move): return (move ? "move." : "desktop.") + String(number)
     case .layout(.focus(let direction)):
       return (isArrow ? "arrow." : "focus.") + String(describing: direction)
     case .layout(.swap(let direction)): return "swap." + String(describing: direction)
     case .layout(.stack(let left)): return left ? "stack.left" : "stack.right"
     case .layout(.toggle): return "toggleFloat"
+    case .layout(.makePrimary): return "makePrimary"
     case .layout(.resize(let size)): return "resize." + size.rawValue
     case .layout(.maximize): return "toggleMaximize"
     case .layout(.undo): return "undoLayout"
@@ -72,6 +75,10 @@ struct Hotkey: Equatable, Identifiable {
         Hotkey(unassigned: step.rawValue.capitalized + " display", command: .layout(.display(step)))
       )
     }
+    result.append(Hotkey(unassigned: "Make primary", command: .layout(.makePrimary)))
+    for layout in TileLayout.allCases {
+      result.append(Hotkey(unassigned: layout.rawValue, command: .select(layout)))
+    }
     return result
   }()
 }
@@ -82,6 +89,7 @@ final class Keyboard {
   private let unbind: (Int32) -> Void
   var handle: ((LayoutAction) -> Void)?
   var desktop: ((Int, Bool) -> Void)?
+  var select: ((TileLayout) -> Void)?
   var moveCount: Int { active.keys.filter { $0 < 9 }.count }
   var count: Int { active.count }
 
@@ -92,6 +100,7 @@ final class Keyboard {
     switch Hotkey.all[index].command {
     case .desktop(let number, let move): desktop?(number, move)
     case .layout(let action): handle?(action)
+    case .select(let layout): select?(layout)
     }
   }
 

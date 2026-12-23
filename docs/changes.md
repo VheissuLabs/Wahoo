@@ -1,5 +1,19 @@
 # What changed in Wahoo
 
+## 0.3.0
+
+[Download Wahoo 0.3.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Fib is now Pinwheel.** The same clockwise layout fills the four corners and repeats inside each one. Existing [dotfiles](configuration.md#sharing-settings-between-versions), `--fib` launches and `layout.fib` commands still work. In Raycast, look for **Use Pinwheel Layout**.
+
+**Three layouts keep a primary window in view.** Try Tall for a full-height editor, Wide for a full-width browser or Centered for a workspace with tools on both sides. Compare all five layouts with the 1–10 window slider in **Settings → Layout**. Choose **Desktops…** to try one on a single desktop.
+
+- **Adjust panes…** changes the [size and position](configuration.md#primary-panes) for every desktop using that layout. The same settings live in `primaryPanes` in your dotfile.
+- **Arrange window → Make primary** exchanges the focused tile with the primary. **Undo layout change** reverses it.
+- [Assign a shortcut](shortcuts.md#choose-a-layout-or-a-primary-window) or use [Raycast](raycast.md) to make a tile primary or switch the default layout. Existing key bindings stay in place.
+
+**Syncing settings across Macs?** Wahoo reads files from 0.2.0 unchanged. Saving a change writes `"Pinwheel"` in place of `"Fib"`. Upgrade the other Macs before syncing the new name, pane settings or shortcut IDs. [How to share settings between versions](configuration.md#sharing-settings-between-versions)
+
 ## 0.2.0
 
 [Download Wahoo 0.2.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.2.0) or upgrade with `brew upgrade --cask vheissulabs/tap/wahoo`. Open Wahoo again after upgrading. Your existing settings work as they are.

@@ -12,7 +12,7 @@ Open the four-tile menu and choose **Settings → Shortcuts**. Click the name of
 1. Expand **Stack in a lower corner**.
 2. Click the key combination beside **Bottom left**.
 3. Press your preferred shortcut. Try Control–Option–Shift–J.
-4. Choose **Save**. Try it on a desktop with three tiled windows in Fib.
+4. Choose **Save**. Try it on a desktop with three tiled windows in Pinwheel.
 
 Wahoo listens for the new combination only inside its recorder. **Escape** or **Cancel** leaves the previous binding alone. If you switch away while recording, the recorder closes. **Restore Default** previews the original combination for that action. Choose **Save** to keep it.
 
@@ -32,7 +32,7 @@ In the same menu, **Reset Keys** restores the default combinations while keeping
 
 ## Make the left column a stack
 
-Start with three tiled windows in **Fib** and focus 3. Press **⌃⌥⇧H** to put it below 1. Window 2 gets the full right column. Use **⌃⌥⇧L** to put 3 back below 2.
+Start with three tiled windows in **Pinwheel** and focus 3. Press **⌃⌥⇧H** to put it below 1. Window 2 gets the full right column. Use **⌃⌥⇧L** to put 3 back below 2.
 
 ```text
       Default                  ⌃⌥⇧H                   ⌃⌥⇧L
@@ -47,9 +47,27 @@ The command always targets the focused tile. If the chosen column is already spl
 
 The mouse equivalent is to drag a stacked tile by its title bar onto the lower third of the tall tile. Dropping on the middle third swaps them. The upper third gives you a top slot.
 
+## Choose a layout or a primary window
+
+In **Settings → Shortcuts → Choose default layout**, click **Record…** beside any of the five layouts. These keys set the saved default. Desktops with a [specific layout](configuration.md#a-different-layout-on-one-desktop) keep their own choice.
+
+In Tall, Wide or Centered, focus a secondary tile and choose **Arrange window → Make primary** in the menu bar. The two windows exchange places. **Undo layout change** puts them back. You can bind this action in **Shortcuts → Arrange window**. All six actions start unassigned.
+
+For example, try Control–Option–T for Tall, Control–Option–P for Pinwheel and Control–Option–Return to make the focused window primary.
+
+```json
+{
+  "shortcuts": {
+    "layout.tall": "ctrl+option+t",
+    "layout.pinwheel": "ctrl+option+p",
+    "makePrimary": "ctrl+option+return"
+  }
+}
+```
+
 ## Resize, maximize or undo
 
-Open **Arrange window** in the menu bar, use a [Raycast command](raycast.md) or assign your own shortcuts. In **Settings → Shortcuts**, expand **Resize a tile** or **Maximize and undo**. Click **Record…** and save a combination. **Clear Shortcut** followed by **Save** releases it again. These actions start unassigned.
+Open **Arrange window** in the menu bar, use a [Raycast command](raycast.md) or assign your own shortcuts. In **Settings → Shortcuts**, expand **Resize a tile** or **Arrange window**. Click **Record…** and save a combination. **Clear Shortcut** followed by **Save** releases it again. These actions start unassigned.
 
 - **Wider**, **Narrower**, **Taller** and **Shorter** move the nearest available divider by 5% of the work area's width or height. A neighboring window can limit the step when it reaches its minimum size.
 - **Maximize tile** expands a tile within the usable desktop, leaving the other windows in place behind it. Choose **Restore tile** or repeat the shortcut to bring back the split. Focusing another tile on the same desktop also restores the arrangement. A floating chat window can take focus without ending maximize.
@@ -100,7 +118,7 @@ The number follows the desktop label in Mission Control. If a fullscreen app sit
 | ⌥H / J / K / L | Focus left / down / up / right |
 | ⌥← / ↓ / ↑ / → | Focus in the arrow’s direction |
 | ⌥⇧H / J / K / L | Swap with a tile in that direction |
-| ⌃⌥⇧H / L | Put the focused tile at bottom left / right in three-window Fib |
+| ⌃⌥⇧H / L | Put the focused tile at bottom left / right in three-window Pinwheel |
 | ⌥⇧Space | Toggle floating for this window |
 
 The arrows and the letters are separate bindings. You can disable the arrows while keeping H/J/K/L. Option–Shift–arrows remain available for text selection by default.

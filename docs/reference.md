@@ -81,12 +81,13 @@ Use the ID in `shortcuts` or `disabledKeys`. Wahoo and Raycast can both invoke t
 | `resize.taller` | Unassigned | — | Make Tile Taller |
 | `resize.shorter` | Unassigned | — | Make Tile Shorter |
 
-## Maximize and undo
+## Arrange window
 
 | ID | Default | Shortcut text | Raycast command |
 | --- | --- | --- | --- |
 | `toggleMaximize` | Unassigned | — | Maximize or Restore Tile |
 | `undoLayout` | Unassigned | — | Undo Layout Change |
+| `makePrimary` | Unassigned | — | Make Window Primary |
 
 ## Move between displays
 
@@ -95,14 +96,22 @@ Use the ID in `shortcuts` or `disabledKeys`. Wahoo and Raycast can both invoke t
 | `display.previous` | Unassigned | — | Move Window to Previous Display |
 | `display.next` | Unassigned | — | Move Window to Next Display |
 
+## Choose default layout
+
+| ID | Default | Shortcut text | Raycast command |
+| --- | --- | --- | --- |
+| `layout.pinwheel` | Unassigned | — | Use Pinwheel Layout |
+| `layout.dwindle` | Unassigned | — | Use Dwindle Layout |
+| `layout.tall` | Unassigned | — | Use Tall Layout |
+| `layout.wide` | Unassigned | — | Use Wide Layout |
+| `layout.centered` | Unassigned | — | Use Centered Layout |
+
 ## More Raycast and command line actions
 
 These actions have no built-in Wahoo key. You can give them hotkeys in Raycast.
 
 | Action ID | Raycast command |
 | --- | --- |
-| `layout.fib` | Use Fib Layout |
-| `layout.dwindle` | Use Dwindle Layout |
 | `settings` | Open Wahoo Settings |
 
 ## Supported keys

@@ -33,12 +33,15 @@ This separates `config.json` only. The app still acts on real windows and shares
 
 ### Optional live checks
 
-Use two ordinary desktops on the main display. The Settings probe and live tiler need Accessibility permission for the test host. Leave the Mac unlocked and the mouse button released. The tests use their own windows. Avoid changing Spaces during the run.
+The Settings probe and live tiler checks need Accessibility permission for the test host. Leave the Mac unlocked and the mouse button released. The tests use their own windows. Avoid changing Spaces during the run.
+
+`make test-primary` needs one visible ordinary desktop with at least 910 × 580 points of usable space on any display. It compares four disposable windows with the expected frames in Tall, Wide and Centered. `make test-live` and `make test-tiler` need two ordinary desktops on the main display, with one active.
 
 With a second display showing an ordinary desktop, the live tiler also moves a disposable window across displays and back, checks both layouts and verifies the active Spaces did not change. With one display it skips that check.
 
 ```sh
 make test-settings-live
+make test-primary
 make test-live
 make test-tiler
 ```

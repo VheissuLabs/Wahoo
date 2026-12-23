@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.2.0/Wahoo-0.2.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.2.0/Wahoo-0.2.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.0/Wahoo-0.3.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.0/Wahoo-0.3.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -20,13 +20,13 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/layout-dark.png">
-    <img src="docs/layout-light.png" alt="Wahoo Layout settings showing the clockwise Fib and Dwindle layouts, spacing, mouse behavior and outline controls" width="824">
+    <img src="docs/layout-light.png" alt="Wahoo Layout settings comparing four windows in Pinwheel, Dwindle, Tall, Wide and Centered" width="824">
   </picture>
 </p>
 
 [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.2.0](docs/changes.md#020)** · Preview up to ten windows, adjust each screen edge, choose a layout per desktop and move windows between displays. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
+**[New in 0.3.0](docs/changes.md#030)** · Keep one window in view with Tall, Wide or Centered. Choose the size and position of the [primary pane](docs/configuration.md#primary-panes) and swap another tile into it with **Make primary**. Fib is now called Pinwheel. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
 
 ## Install
 
@@ -42,7 +42,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.2.0/Wahoo-0.2.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.2.0/Wahoo-0.2.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.0/Wahoo-0.3.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.3.0/Wahoo-0.3.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -66,7 +66,7 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 | ⇧⌘1–9 | Move the focused window there and follow it |
 | ⌥H / J / K / L or ⌥arrows | Focus left / down / up / right |
 | ⇧⌥H / J / K / L | Swap tiles in that direction |
-| ⌃⌥⇧H / L | Put the focused tile at the bottom left / right with three Fib tiles |
+| ⌃⌥⇧H / L | Put the focused tile at the bottom left / right with three Pinwheel tiles |
 | ⇧⌥Space | Toggle floating for the focused window |
 
 **Every binding is editable.** In **Settings → Shortcuts**, expand a group, click a combination and press the new keys. **Save** applies the change immediately. To change just the new corner bindings, expand **Stack in a lower corner**. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
@@ -77,7 +77,7 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 
 ## Layout and mouse
 
-**Fib** is the default. Windows arrive clockwise, starting at the top left. Window 3 goes below window 2, then window 4 goes below window 1.
+**Pinwheel** is the default. It fills the corners clockwise, then repeats the pattern inside each corner. Window 3 goes below window 2, then window 4 goes below window 1.
 
     ┌───────────┐   ┌─────┬─────┐   ┌─────┬─────┐   ┌─────┬─────┐
     │           │   │     │     │   │     │  2  │   │  1  │  2  │
@@ -85,13 +85,27 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
     │           │   │     │     │   │     │  3  │   │  4  │  3  │
     └───────────┘   └─────┴─────┘   └─────┴─────┘   └─────┴─────┘
 
-A fifth window splits the upper-left tile. Further windows repeat the pattern inside the four corners. **Dwindle** splits the focused tile along its longer edge when possible. Each desktop keeps its own order and splits. Wahoo picks up compatible arrangements on launch.
+Window 5 appears beside 1 in the top left. Windows 6, 7 and 8 do the same in the other corners. Window 9 goes below 5, just as 3 went below 2.
+
+**Dwindle** splits the focused tile along its longer edge when possible. Each desktop keeps its own order and splits. Wahoo picks up compatible arrangements on launch.
+
+### Keep one window in the same place
+
+Choose a layout with a primary pane when you want to keep an editor, browser or video in view as other windows open. The first tile takes the primary pane. Switching focus leaves it there.
+
+| Layout | Where the primary starts | Where the other windows go |
+| --- | --- | --- |
+| **Tall** | Left, 60% of the width | Stacked on the right |
+| **Wide** | Top, 60% of the height | Side by side below |
+| **Centered** | Middle, 50% of the width | Alternating left and right, starting on the left |
+
+Open **Settings → Layout → Adjust panes…** to [change the size or side](docs/configuration.md#primary-panes). With two windows, Centered uses a side-by-side split until the third arrives. To put a different tile in the primary pane, focus it and choose **Arrange window → Make primary** or drag it onto the current primary.
 
 Choose **Layout → Desktops…** to [set a different layout for a desktop](docs/configuration.md#a-different-layout-on-one-desktop). Set it back to **Default** to follow the main layout again.
 
 ### Preview and spacing
 
-Move the **Preview** slider in **Settings → Layout** to compare Fib and Dwindle with 1–10 windows. It starts at four and changes only the illustrations.
+Move the **Preview** slider in **Settings → Layout** to compare all five layouts with 1–10 windows. It starts at four and changes only the illustrations. Click a card to set your default, or [assign a shortcut](docs/shortcuts.md#choose-a-layout-or-a-primary-window).
 
 Under **Spacing**, **Between windows** controls the gap between tiles. **Screen edges → All** uses one margin around the desktop. Choose **Per edge** to set [top, right, bottom and left](docs/configuration.md#screen-edge-padding) independently in points or pixels. The shared margin and window gap both start at 8 points.
 
@@ -116,7 +130,7 @@ Turn on **Hide when alone** to suppress the focus outline on a desktop with just
 ### Mouse controls
 
 - Drag a tile by its title bar and release over the center of another tile to swap them. Drop over a gap to return the window to its slot.
-- With **three Fib tiles**, drag either stacked window to the **top or bottom third of the tall window**. Release when the outline covers the slot you want. For example, drag window 3 to the lower third of window 1 to put 3 below 1 and give window 2 the entire right column. Drag it back to the lower third of 2 to reverse the move. A fourth window fills the open corner.
+- With **three Pinwheel tiles**, drag either stacked window to the **top or bottom third of the tall window**. Release when the outline covers the slot you want. For example, drag window 3 to the lower third of window 1 to put 3 below 1 and give window 2 the entire right column. Drag it back to the lower third of 2 to reverse the move. A fourth window fills the open corner.
 - Hold **Option** as you drop a tile to float it at that position. An ordinary drag moves a floating window freely.
 - To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⇧⌥Space** or choose **Tile this window** in the menu. These actions affect only that window and leave saved app rules intact.
 - Drag an inside edge to resize adjacent tiles together. You can change the drag behavior or turn off divider resizing under **Layout**.
@@ -129,11 +143,13 @@ Under **Window Rules**, change a built-in default or select **Add Rule** to choo
 
 ## Settings in your dotfiles
 
+**Upgrading from 0.2.0?** Wahoo reads your existing `"Fib"` settings. Saving changes writes `"Pinwheel"`. Check the [dotfile compatibility guide](docs/configuration.md#sharing-settings-between-versions) before syncing to an older Mac.
+
 Wahoo saves layouts, appearance, shortcuts, app rules and other preferences in **`~/.config/wahoo/config.json`**. Click **General → Show File** to reveal it. Save a valid edit and Wahoo reloads it automatically. Settings changes write back through symlinks, including GNU Stow links. If a live edit is invalid, Wahoo keeps the last working settings and shows the problem in General.
 
 ```json
 {
-  "layout": "Fib",
+  "layout": "Pinwheel",
   "hideFocusWhenAlone": true,
   "outlineOpacity": 70,
   "shortcuts": { "stack.left": "ctrl+option+shift+j" }
@@ -163,12 +179,13 @@ Build from this directory with Xcode and its command-line tools. The optional lo
     make
     make test test-actions
     make test-settings-live
+    make test-primary
     make test-live
     make test-tiler
 
 `make test` also validates the guide’s JSON examples and the generated references. After changing action names, key bindings or settings defaults, run `make reference` and update the matching guide in the same change.
 
-The tests cover layout geometry, focus changes, drop previews, mouse drops, shortcut ownership, placement rules, preference persistence, menu timing, display changes and rendering Settings. The interactive Settings test uses a hidden window and an in-memory model. The live Space tests use disposable windows and leave the active desktop in place. They need at least two ordinary desktops on the main display. The live tiler and interactive Settings tests also require the test host's Accessibility access.
+The tests cover layout geometry, focus changes, drop previews, mouse drops, shortcut ownership, placement rules, preference persistence, menu timing, display changes and rendering Settings. The interactive Settings test uses a hidden window and an in-memory model. The [live tests](CONTRIBUTING.md#optional-live-checks) use disposable windows and leave the active desktop in place. `test-primary` needs one visible ordinary desktop. `test-live` and `test-tiler` need two ordinary desktops on the main display.
 
 Only one copy manages windows at a time, even when a development build uses a different identifier. Quit the running copy from the four-tile menu before trying another. The diagnostic commands remain available while Wahoo runs.
 
@@ -178,11 +195,11 @@ For read-only diagnostics, run
     Wahoo.app/Contents/MacOS/Wahoo --list-actions
     Wahoo.app/Contents/MacOS/Wahoo --doctor
     Wahoo.app/Contents/MacOS/Wahoo --preview
-    Wahoo.app/Contents/MacOS/Wahoo --preview --dwindle
+    Wahoo.app/Contents/MacOS/Wahoo --preview --tall
     Wahoo.app/Contents/MacOS/Wahoo --check-menu
     open -g -n -W Wahoo.app --args --verify-native
 
-The preview compares proposed and actual frames without moving windows. The last command checks the signed app's own permissions. Diagnostics go to `~/Library/Logs/Wahoo.log`. With Wahoo closed, `--fib` or `--dwindle` overrides the saved layout for a single launch. The older `--tile` flag also selects Dwindle.
+The preview compares proposed and actual frames without moving windows. The last command checks the signed app's own permissions. Diagnostics go to `~/Library/Logs/Wahoo.log`. Use `--pinwheel`, `--dwindle`, `--tall`, `--wide` or `--centered` to override the default and per-desktop layouts for a preview or a single launch. The older flags `--fib` and `--tile` still select Pinwheel and Dwindle respectively.
 
 ## Feedback
 

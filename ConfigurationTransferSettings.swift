@@ -100,6 +100,10 @@ struct ConfigurationReview: View {
         if !settings.desktopLayouts.isEmpty {
           row("Desktop overrides", String(settings.desktopLayouts.count))
         }
+        if !settings.primaryPanes.isEmpty {
+          let names = TileLayout.allCases.filter { settings.primaryPanes[$0] != nil }
+          row("Custom primary panes", names.map(\.rawValue).joined(separator: ", "))
+        }
         row("Open at login", settings.openAtLogin ? "On" : "Off")
         row("Refresh Dock on connect", settings.refreshDock ? "On" : "Off")
         row("Accept local Raycast commands", settings.raycastCommands ? "On" : "Off")

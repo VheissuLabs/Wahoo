@@ -68,7 +68,7 @@ struct RaycastSettings: View {
             Divider()
             PreferenceRow(
               "Arrange windows",
-              "Focus, swap, stack, resize, maximize, undo, toggle floating, select a layout or open Settings."
+              "Focus, swap, stack, resize, maximize, undo, toggle floating, make a tile primary, choose a layout or open Settings."
             ) {
               Image(systemName: "square.grid.2x2").foregroundStyle(Color.accentColor)
             }

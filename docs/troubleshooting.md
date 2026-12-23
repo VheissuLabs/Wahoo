@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## macOS says App Update Required
 
-If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0, 0.1.1 and 0.2.0 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.0 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
 
 1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
 2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
@@ -62,7 +62,14 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 - A window that macOS lists only on an inactive desktop might be a real tile. Wahoo waits for a reliable window list before changing that layout. This alone does not trigger a warning.
 - If an app repeatedly holds a larger width or height against a screen edge, Wahoo adjusts the divider or tries a different split. Hiding an app sidebar can lower its minimum. Drag the inside edge once to teach Wahoo the smaller size.
 - After plugging in a display, give macOS time to settle. Wahoo rechecks the display geometry and retiles. Turn off **General → Refresh the Dock when a display connects** if you prefer to avoid a Dock restart.
-- For a three-window corner move, select **Fib** and check that there are exactly three tiled windows on that desktop and display. Floating windows do not count toward this requirement.
+- For a three-window corner move, select **Pinwheel** and check that there are exactly three tiled windows on that desktop and display. Floating windows do not count toward this requirement.
+
+## The layout looks different from the preview
+
+- **A desktop ignores the new layout.** Check **Settings → Layout → Desktops…**. Choose **Default** for that number to follow the gallery, keyboard and Raycast selections.
+- **Centered looks like two columns.** Open a third tiled window. Wahoo uses both halves for a pair and puts the primary in the middle when the third tile arrives.
+- **A different window should be primary.** Focus the tile you want and choose **Arrange window → Make primary**. This appears for secondary tiles in Tall, Wide and Centered. A floating window must be tiled first.
+- **The primary is smaller than the slider suggests.** The percentage applies after margins and gaps. App minimum sizes can limit it. When a stack cannot fit, Wahoo tries extra columns or rows and then other splits. The gallery illustrates the layout without any app-specific size constraints.
 
 ## A move between displays failed
 

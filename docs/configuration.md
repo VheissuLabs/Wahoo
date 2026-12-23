@@ -18,6 +18,10 @@ Open **General → Configuration**. To try someone else's dotfile, export yours 
 
 ## Sharing settings between versions
 
+**Pinwheel was called Fib through 0.2.0.** Wahoo 0.3.0 accepts `"Fib"` and `"Pinwheel"` in both `layout` and `desktopLayouts`. Opening a file leaves it untouched. Saving a change or exporting a copy writes `"Pinwheel"`. If you share a file with an older Mac, use `"Fib"` in both places before syncing to that Mac.
+
+While any Mac still runs **0.2.0**, stick to `"Fib"` and `"Dwindle"`. Omit `primaryPanes` and leave `makePrimary` and the `layout.*` action IDs out of `shortcuts` and `disabledKeys`. The older app rejects those additions. [Validate the file](#check-an-edit) with the oldest Wahoo you use.
+
 Wahoo 0.2.0 reads the 0.1.1 configuration. Both versions use the same default file. A separate local app identifier still uses the same dotfile unless you supply another configuration directory.
 
 If one Mac still uses 0.1.1, keep these additions out of the shared file until both copies support them.
@@ -41,7 +45,7 @@ A file can contain just the settings you want to change. Missing fields use the 
 ```json
 {
   "version": 1,
-  "layout": "Fib",
+  "layout": "Pinwheel",
   "gap": 8,
   "padding": 12,
   "outlineColor": "#2563EB",
@@ -90,17 +94,22 @@ To leave extra room below the menu bar, try this example in 0.2.0 or later.
 
 All four sides are required. Use `"pt"` for points (the default if `unit` is missing) or `"px"` for display backing pixels. Changing units keeps the numbers. On a 2× display, 36 pixels occupy 18 points. Some apps round their frames to whole points. Wahoo measures from the usable desktop, taking the menu bar and Dock into account.
 
-Saving the file updates Settings and retiles windows across desktops. To return to the saved shared margin, remove `edgePadding` or choose **All**. **Reset** in Spacing restores both the shared margin and the window gap to 8 points. The **Preview** slider only changes how many windows the two illustrations show. It starts at four, accepts 1–10 and stays out of the file.
+Saving the file updates Settings and retiles windows across desktops. To return to the saved shared margin, remove `edgePadding` or choose **All**. **Reset** in Spacing restores both the shared margin and the window gap to 8 points. The **Preview** slider only changes how many windows the gallery shows. It starts at four, accepts 1–10 and stays out of the file.
 
 ## A different layout on one desktop
 
-Choose **Layout → Desktops…** and change a desktop from **Default** to **Fib** or **Dwindle**. The normal Layout cards, menu layout choices and Raycast layout commands set the default. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
+Choose **Layout → Desktops…** and change a desktop from **Default** to **Pinwheel**, **Dwindle**, **Tall**, **Wide** or **Centered**. The gallery, menu layout choices, keyboard shortcuts and Raycast layout commands set the default. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
 
-For example, keep Fib everywhere except Desktop 3.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="desktops-dark.png">
+  <img src="desktops-light.png" alt="Desktop 1 follows the default while desktops 2, 3 and 4 use Tall, Wide and Centered" width="608">
+</picture>
+
+For example, keep Pinwheel everywhere except Desktop 3.
 
 ```json
 {
-  "layout": "Fib",
+  "layout": "Pinwheel",
   "desktopLayouts": { "3": "Dwindle" }
 }
 ```
@@ -108,6 +117,41 @@ For example, keep Fib everywhere except Desktop 3.
 These choices follow the numbered desktops in Mission Control. Opening or closing a fullscreen app leaves the numbers alone. If you reorder ordinary desktops, the preference applies to the new occupant of that number. A saved number with no available desktop remains listed until cleared. Only the layout choice is saved. Window IDs and temporary positions stay out of the file.
 
 Wahoo omits `desktopLayouts` when there are no overrides. If you share a config with a Mac running 0.1.1, upgrade it before adding this field. Earlier versions flag it as unknown.
+
+## Primary panes
+
+To keep your editor on the right while terminals stack on the left, choose **Tall**. In **Settings → Layout → Adjust panes…**, select **Right**, slide **Width** to the size you want and choose **Apply**. The previews update while you adjust the sliders. **Cancel** discards the edits. **Reset to Defaults** followed by **Apply** restores all three panes.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="panes-dark.png">
+  <img src="panes-light.png" alt="Primary panes with position controls for Tall and Wide and separate size sliders for all three layouts" width="564">
+</picture>
+
+The first tiled window gets the primary pane. Focus another tile and choose **Arrange window → Make primary** to swap the two. You can also drag one onto the other. Changing focus alone keeps the arrangement intact.
+
+| Layout | `position` | Default `percent` | Placement |
+| --- | --- | --- | --- |
+| `Tall` | `left` (default) or `right` | 60 | Full height, other tiles stacked beside it |
+| `Wide` | `top` (default) or `bottom` | 60 | Full width, other tiles in a row |
+| `Centered` | `center` | 50 | Two tiles sit side by side. With three or more, the primary sits between two stacks |
+
+Settings apply to all desktops using that layout. This example keeps Pinwheel as the default, switches Desktop 2 to a right-hand editor, gives Desktop 3 a bottom pane and widens the middle of Desktop 4.
+
+```json
+{
+  "layout": "Pinwheel",
+  "desktopLayouts": { "2": "Tall", "3": "Wide", "4": "Centered" },
+  "primaryPanes": {
+    "Tall": { "position": "right", "percent": 62 },
+    "Wide": { "position": "bottom" },
+    "Centered": { "percent": 56 }
+  }
+}
+```
+
+Use whole percentages from 30 to 70. Wahoo applies them to the available width (Tall or Centered) or height (Wide) after padding and gaps. A single tile fills the desktop. App minimum sizes can limit the split or force another row or column. Dragging a divider adjusts that desktop without writing a new percentage to the file.
+
+Both `position` and `percent` are optional. Omitted values use the defaults in the table. Wahoo skips `primaryPanes` when all three panes use their defaults. Changing the file while the pane editor is open updates the desktop. Reopen the editor to work from the new values.
 
 ## Put it in dotfiles
 
@@ -159,8 +203,9 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `version` | `1` | File format version |
-| `layout` | `"Fib"` | `"Fib"` or `"Dwindle"` |
-| `desktopLayouts` | Omitted | Optional map of desktop numbers to `"Fib"` or `"Dwindle"` |
+| `layout` | `"Pinwheel"` | `"Pinwheel"`, `"Dwindle"`, `"Tall"`, `"Wide"` or `"Centered"` |
+| `desktopLayouts` | Omitted | [Map of desktop numbers to layout names](#a-different-layout-on-one-desktop) |
+| `primaryPanes` | Omitted | [Position and size](#primary-panes) for Tall, Wide and Centered |
 | `gap` | `8` | Space between tiles, 0–40 points |
 | `padding` | `8` | Shared margin around the desktop, 0–40 points |
 | `edgePadding` | Omitted | [Four separate margins](#screen-edge-padding), each 0–80 in `pt` or `px`. Takes precedence over `padding` |

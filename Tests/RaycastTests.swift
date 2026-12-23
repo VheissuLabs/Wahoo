@@ -43,13 +43,20 @@ import Cocoa
     ["--force", "--sign", "-", "--timestamp=none", bundle.path])
   let contentsOfScripts = try manager.contentsOfDirectory(atPath: scripts.path)
   let actions = RaycastAction.all
+  func scriptName(_ action: RaycastAction) -> String {
+    action.id == "layout.pinwheel" ? "wahoo-layout.fib.sh" : "wahoo-\(action.id).sh"
+  }
+  let keys = Hotkey.all.filter { !$0.isArrow }
+  precondition(Set(actions.map(\.id)).count == actions.count && actions.count == keys.count + 1)
   precondition(
-    Set(actions.map(\.id)).count == actions.count && actions.count == Hotkey.all.count - 1)
+    actions.contains { $0.id == "makePrimary" && $0.operation == .command(.layout(.makePrimary)) })
   precondition(
     Set(contentsOfScripts.filter { $0.hasSuffix(".sh") })
-      == Set(actions.map { "wahoo-\($0.id).sh" }))
+      == Set(actions.map(scriptName)))
   let list = try execute(executable, ["--list-actions"])
   precondition(list == actions.map { "\($0.id)\t\($0.title)\n" }.joined())
+  precondition(
+    list.contains("layout.pinwheel\tUse Pinwheel Layout\n") && !list.contains("layout.fib"))
   let unknown = try execute(executable, ["--action", "wrong"], status: 2)
   precondition(unknown.contains("--list-actions"))
   var received = [RaycastAction]()
@@ -60,8 +67,11 @@ import Cocoa
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { reply(error) }
   }
   precondition(server != nil)
+  let legacy = try execute(executable, ["--action", "layout.fib"])
+  precondition(legacy.isEmpty && received.map(\.operation) == [.command(.select(.pinwheel))])
+  received.removeAll()
   for action in actions {
-    let url = scripts.appendingPathComponent("wahoo-\(action.id).sh")
+    let url = scripts.appendingPathComponent(scriptName(action))
     let source = try String(contentsOf: url, encoding: .utf8)
     precondition(source.contains("# @raycast.title \(action.title)\n"))
     precondition(source.contains("# @raycast.mode silent\n"))

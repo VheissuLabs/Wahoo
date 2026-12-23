@@ -78,8 +78,9 @@ enum ShortcutGroup: String, CaseIterable {
   case stack = "Stack in a lower corner"
   case toggle = "Toggle floating"
   case resize = "Resize a tile"
-  case changes = "Maximize and undo"
+  case changes = "Arrange window"
   case display = "Move between displays"
+  case layouts = "Choose default layout"
 
   init(_ hotkey: Hotkey) {
     switch hotkey.command {
@@ -89,8 +90,9 @@ enum ShortcutGroup: String, CaseIterable {
     case .layout(.swap): self = .swap
     case .layout(.focus): self = hotkey.isArrow ? .arrows : .focus
     case .layout(.resize): self = .resize
-    case .layout(.maximize), .layout(.undo): self = .changes
+    case .layout(.maximize), .layout(.undo), .layout(.makePrimary): self = .changes
     case .layout(.display): self = .display
+    case .select: self = .layouts
     }
   }
   var keys: [Hotkey] { Hotkey.all.filter { ShortcutGroup($0) == self } }
@@ -104,7 +106,7 @@ enum ShortcutGroup: String, CaseIterable {
     case .swap: ["⇧", "⌥", "H", "J", "K", "L"]
     case .toggle: ["⇧", "⌥", "Space"]
     case .stack: ["⌃", "⌥", "⇧", "H", "L"]
-    case .resize, .changes, .display: ["Unassigned"]
+    case .resize, .changes, .display, .layouts: ["Unassigned"]
     }
   }
 }
@@ -112,9 +114,12 @@ enum ShortcutGroup: String, CaseIterable {
 extension Hotkey {
   fileprivate var actionLabel: String {
     switch command {
+    case .select(let layout): layout.rawValue
     case .desktop(let number, _): "Desktop \(number)"
     case .layout(.toggle): "Toggle floating"
-    case .layout(.resize), .layout(.maximize), .layout(.undo), .layout(.display): name
+    case .layout(.resize), .layout(.maximize), .layout(.undo), .layout(.makePrimary),
+      .layout(.display):
+      name
     case .layout(.stack(let left)): left ? "Bottom left" : "Bottom right"
     case .layout(.focus(let direction)), .layout(.swap(let direction)):
       ["Left", "Down", "Up", "Right"][direction.rawValue]
@@ -226,10 +231,17 @@ struct ShortcutSettings: View {
       toggle(assigned, title: group.rawValue).disabled(assigned.isEmpty)
     }.frame(height: 43)
     if open {
-      if group == .stack {
-        Text("With three Fib tiles, put the focused tile below another window on the chosen side.")
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      if group == .layouts {
+        Text("Desktops with their own layout keep it when you change the default.")
+          .font(.callout).foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 19).padding(.bottom, 6)
+      }
+      if group == .stack {
+        Text(
+          "With three Pinwheel tiles, put the focused tile below another window on the chosen side."
+        )
+        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 19).padding(.bottom, 6)
       }
       ForEach(keys) { key in
         let binding = model.preferences.binding(for: key)

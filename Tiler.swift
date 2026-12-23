@@ -22,10 +22,13 @@ final class Tiler {
   }
 
   init(
-    access: WindowAccess, rules: Rules, layout: TileLayout = .fib, gap: CGFloat = defaultGap,
-    desktopLayouts: [Int: TileLayout] = [:], onlyPIDs: Set<Int32>? = nil
+    access: WindowAccess, rules: Rules, layout: TileLayout = .pinwheel, gap: CGFloat = defaultGap,
+    desktopLayouts: [Int: TileLayout] = [:], primaryPanes: [TileLayout: PrimaryPane] = [:],
+    recoverPaneSizes: Bool = true, onlyPIDs: Set<Int32>? = nil
   ) {
-    engine = TileEngine(layout: layout, gap: gap, desktopLayouts: desktopLayouts)
+    engine = TileEngine(
+      layout: layout, gap: gap, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes,
+      recoverPaneSizes: recoverPaneSizes)
     self.access = access
     self.onlyPIDs = onlyPIDs
     engine.rules = rules
@@ -57,8 +60,11 @@ final class Tiler {
     misses.removeAll()
   }
 
-  func select(_ layout: TileLayout, gap: CGFloat? = nil, desktopLayouts: [Int: TileLayout]? = nil) {
-    engine.select(layout, desktopLayouts: desktopLayouts)
+  func select(
+    _ layout: TileLayout, gap: CGFloat? = nil, desktopLayouts: [Int: TileLayout]? = nil,
+    primaryPanes: [TileLayout: PrimaryPane]? = nil
+  ) {
+    engine.select(layout, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes)
     if let gap { engine.gap = gap }
     lastInventory = nil
     misses.removeAll()
@@ -79,6 +85,7 @@ final class Tiler {
     let placement: Placement
     var canUndo = false
     var canMaximize = false
+    var canMakePrimary = false
     var maximized = false
     var sizes = [TileResize]()
   }
@@ -92,6 +99,7 @@ final class Tiler {
       canUndo: engine.canUndo(w.board), maximized: engine.maximized[w.board] == ref)
     if let board = engine.boards[w.board], engine.targets[ref.id] != nil {
       result.canMaximize = (board.tree?.ids.count ?? 0) > 1
+      if let primary = board.primaryID { result.canMakePrimary = primary != ref.id }
       result.sizes = TileResize.allCases.filter { change in
         var test = board
         return test.adjust(ref.id, by: change, limits: engine.limits)

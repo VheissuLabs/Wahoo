@@ -25,7 +25,7 @@ endif
 	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
 test: Bridge.o test-controls test-settings test-universal
 	mkdir -p .cache
-	swiftc $(flags) Layout.swift Rules.swift TileEngine.swift Spaces.swift DisplayChanges.swift DisplayMove.swift Tests/main.swift -o .tests
+	swiftc $(flags) Layout.swift PrimaryPane.swift Rules.swift TileEngine.swift Spaces.swift DisplayChanges.swift DisplayMove.swift Tests/PrimaryLayouts.swift Tests/main.swift -o .tests
 	./.tests
 	clang -I. -fobjc-arc -Wall -framework AppKit -framework Carbon -framework ApplicationServices Tests/Hotkeys.m Bridge.o -o .cache/hotkey-tests
 	.cache/hotkey-tests
@@ -49,9 +49,11 @@ $(livebin): $(engine) Bridge.o Bridge.h Info.plist Tests/LiveTiler.swift Makefil
 	sed -e 's/Wahoo/LiveTiler/g' -e 's/com.vheissulabs.wahoo/com.vheissulabs.livetiler/g' Info.plist > $(liveapp)/Info.plist
 	swiftc $(flags) -import-objc-header Bridge.h $(engine) Tests/LiveTiler.swift Bridge.o -o $@
 
-.PHONY: test-tiler
+.PHONY: test-tiler test-primary
 test-tiler: $(livebin)
 	$(livebin)
+test-primary: $(livebin)
+	$(livebin) --primary-layouts
 
 .PHONY: test-controls
 test-controls: .cache/native-controls

@@ -252,10 +252,11 @@ func trace(_ message: String) { print(message) }
     let slots = Hotkey.all.enumerated().filter { $0.element.chord == nil }
     precondition(!slots.isEmpty && Hotkey.all.count < 64)
     precondition(Set(Hotkey.all.map(\.id)).count == Hotkey.all.count)
-    var fired = [LayoutAction]()
+    var fired = [Hotkey.Command]()
     var released = [Int32]()
     let keyboard = Keyboard { released.append($0) }
-    keyboard.handle = { fired.append($0) }
+    keyboard.handle = { fired.append(.layout($0)) }
+    keyboard.select = { fired.append(.select($0)) }
     func refresh() {
       let conflicts = keyboard.register(disabled: prefs.disabledKeys, shortcuts: prefs.shortcuts) {
         _, _, _ in 0
@@ -265,13 +266,12 @@ func trace(_ message: String) { print(message) }
     refresh()
     precondition(keyboard.count == 33)
     for (index, key) in slots {
-      guard case .layout(let action) = key.command else { preconditionFailure() }
       keyboard.press(index)
       precondition(fired.isEmpty)
       prefs.bind(key, to: KeyChord("ctrl+option+cmd+f17")!)
       refresh()
       keyboard.press(index)
-      precondition(fired == [action] && keyboard.count == 34)
+      precondition(fired == [key.command] && keyboard.count == 34)
       fired.removeAll()
       prefs.disabledKeys = [key.id]
       let roundtrip = try Configuration.decode(Configuration(preferences: prefs).encoded())

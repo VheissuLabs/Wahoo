@@ -27,15 +27,18 @@ Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside
 | **Switch to Desktop 1** through **9** | Change desktops while leaving windows where they are |
 | **Focus Window Left**, **Down**, **Up** or **Right** | Focus a nearby window |
 | **Swap Tile Left**, **Down**, **Up** or **Right** | Exchange positions with a neighboring tile |
-| **Stack Window at Bottom Left** or **Right** | Put the focused tile below another in [three-window Fib](shortcuts.md#make-the-left-column-a-stack) |
+| **Stack Window at Bottom Left** or **Right** | Put the focused tile below another in [three-window Pinwheel](shortcuts.md#make-the-left-column-a-stack) |
 | **Toggle Floating Window** | Float or retile the focused window for this session |
 | **Make Tile Wider**, **Narrower**, **Taller** or **Shorter** | Move a shared divider in small steps |
 | **Maximize or Restore Tile** | Fill the work area or return to the previous split |
 | **Undo Layout Change** | Reverse the last local layout edit on this desktop and display |
-| **Use Fib Layout** or **Use Dwindle Layout** | Change the saved layout |
+| **Use Pinwheel Layout**, **Use Dwindle Layout**, **Use Tall Layout**, **Use Wide Layout** or **Use Centered Layout** | Change the saved default. [Desktop overrides](configuration.md#a-different-layout-on-one-desktop) stay in place |
+| **Make Window Primary** | Swap the focused tile with the [primary pane](configuration.md#primary-panes) in Tall, Wide or Centered |
 | **Open Wahoo Settings** | Open the Settings window |
 
 Wahoo’s letter and arrow keys both invoke directional focus. Each direction needs only one command in Raycast. See the [full list of command names and IDs](reference.md).
+
+**Use Pinwheel Layout** keeps the original script filename so existing shortcuts can find it. The command ID is now `layout.pinwheel`. Scripts that send `layout.fib` still work.
 
 ## Choose who owns each key
 

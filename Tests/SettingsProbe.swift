@@ -84,6 +84,9 @@ case "Shared": press("AXRadioButton", "All")
 case "PerEdge": press("AXRadioButton", "Per edge")
 case "ResetSpacing": press("AXLink", "spacing.reset")
 case "Layout":
+  for name in ["Tall", "Wide", "Centered", "Pinwheel"] {
+    press("AXButton", name)
+  }
   press("AXButton", "Dwindle")
   press("AXCheckBox", "Resize tiles")
   let wells = nodes(window).filter { read($0, "AXRole") as? String == "AXColorWell" }
@@ -114,6 +117,17 @@ case "Clear":
 case "SetupAccess": press("AXButton", "setup.access")
 case "Preset": press("AXButton", "Apply Preset")
 case "DesktopLayout": press("AXRadioButton", "Dwindle")
+case "Tall", "Wide", "Centered": press("AXRadioButton", page)
+case "PanesCancel", "PanesApply":
+  press("AXRadioButton", "Right")
+  press("AXRadioButton", "Bottom")
+  press("AXSlider", "Tall primary width", action: kAXIncrementAction)
+  press("AXSlider", "Wide primary height", action: kAXDecrementAction)
+  press("AXSlider", "Centered primary width", action: kAXIncrementAction)
+  press("AXButton", page == "PanesCancel" ? "Cancel" : "panes.apply")
+case "PanesReset":
+  press("AXButton", "panes.reset")
+  press("AXButton", "panes.apply")
 case "LayoutDefaults": press("AXButton", "Use Default for All")
 case "Import", "Reset": press("AXButton", "config.confirm")
 case "Issue": press("AXButton", "status.issue")
@@ -134,6 +148,6 @@ case "Setup":
 case "General":
   press("AXCheckBox", "Show desktop number")
   press("AXButton", "page.Layout")
-  press("AXButton", "Fib")
+  press("AXButton", "Pinwheel")
 default: exit(2)
 }

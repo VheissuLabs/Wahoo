@@ -92,7 +92,7 @@ struct SetupSettings: View {
         VStack(alignment: .leading, spacing: 8) {
           SectionLabel("Try your first layout")
           Text(
-            "Open two resizable windows on the same desktop. They should sit side by side. Open a third to split the right column in Fib. Chat apps and Finder float by default."
+            "Open two resizable windows on the same desktop. They should sit side by side. Open a third to split the right column in Pinwheel. Chat apps and Finder float by default."
           )
           .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
           Button("Choose a Layout") { go(.layout) }

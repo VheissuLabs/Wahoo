@@ -24,7 +24,7 @@ func checkReference(write: Bool = false) throws {
     ]
     for key in group.keys {
       let id = group == .arrows ? key.id.replacingOccurrences(of: "arrow.", with: "focus.") : key.id
-      guard let action = RaycastAction.named(id), action.operation == .window(key.command) else {
+      guard let action = RaycastAction.named(id), action.operation == .command(key.command) else {
         preconditionFailure("Missing action for \(key.id)")
       }
       let label = key.chord?.label ?? "Unassigned"

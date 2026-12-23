@@ -92,6 +92,12 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     SettingsWindow.installMainMenu(target: self, action: #selector(showSettings(_:)))
     keyboard.desktop = { [weak self] n, move in self?.desktop(n, move: move) }
     keyboard.handle = { [weak self] action in self?.perform(action) }
+    keyboard.select = { [weak self] layout in
+      guard let self, !self.busy, !self.topology.settling, !self.needsAccess,
+        NSEvent.pressedMouseButtons == 0
+      else { return }
+      self.state.preferences.layout = layout
+    }
     topology.start(screenIDs())
     installObservers()
     if AXIsProcessTrusted() {
@@ -209,7 +215,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if tiler == nil {
       tiler = Tiler(
         access: WindowAccess(), rules: rules, layout: preferences.layout,
-        gap: CGFloat(preferences.gap), desktopLayouts: preferences.desktopLayouts)
+        gap: CGFloat(preferences.gap), desktopLayouts: preferences.desktopLayouts,
+        primaryPanes: preferences.primaryPanes,
+        recoverPaneSizes: Preferences.layoutOverride() == nil)
       startWatching()
     } else {
       windowEvents.watchRegularApps()
@@ -255,11 +263,13 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     guard let service = tiler,
       old.layout != next.layout || old.gap != next.gap || old.screenPadding != next.screenPadding
-        || old.desktopLayouts != next.desktopLayouts
+        || old.desktopLayouts != next.desktopLayouts || old.primaryPanes != next.primaryPanes
     else { return }
     cancelDrag()
     queue.async {
-      service.select(next.layout, gap: CGFloat(next.gap), desktopLayouts: next.desktopLayouts)
+      service.select(
+        next.layout, gap: CGFloat(next.gap), desktopLayouts: next.desktopLayouts,
+        primaryPanes: next.primaryPanes)
     }
     if old.layout != next.layout { report("Wahoo · \(next.layout.rawValue)") }
     schedule()
@@ -463,12 +473,12 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard !busy, !recovering, !topology.settling, !recordingShortcut,
       NSEvent.pressedMouseButtons == 0
     else { return reply("Wahoo is busy. Try again.") }
-    switch action.operation {
-    case .settings: return
-    case .layout(let layout):
+    guard case .command(let command) = action.operation else { return }
+    switch command {
+    case .select(let layout):
       state.preferences.layout = layout
       reply(state.configError)
-    case .window(let command):
+    case .desktop, .layout:
       // Silent Script Commands may arrive before Raycast restores focus.
       // Never guess the target from an unrelated background window.
       let app = NSWorkspace.shared.frontmostApplication
@@ -486,10 +496,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let current = desktopWindows(app.processIdentifier)?.first(where: { $0.onscreen }),
         app.isActive
       else { return reply("No focused window.") }
-      switch command {
-      case .desktop(let number, _):
+      if case .desktop(let number, _) = command {
         desktop(number, move: true, expected: current.id, completion: reply)
-      case .layout(let action):
+      } else if case .layout(let action) = command {
         perform(
           action, expected: WindowRef(id: current.id, pid: app.processIdentifier), completion: reply
         )
@@ -757,6 +766,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       add(title, #selector(arrangeWindow(_:)), in: list, enabled: enabled).representedObject =
         command
     }
+    if state.canMakePrimary { action("Make primary", .makePrimary, true) }
     action(state.maximized ? "Restore tile" : "Maximize tile", .maximize, state.canMaximize)
     list.addItem(.separator())
     for size in TileResize.allCases {
@@ -947,10 +957,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let option = add(layout.rawValue, #selector(switchMode(_:)), in: list, enabled: ready)
       option.representedObject = layout
       option.state = layout == preferences.layout ? .on : .off
-      option.toolTip =
-        layout == .fib
-        ? "Fill the corners clockwise from the top left"
-        : "Split the focused tile along its long edge"
+      option.toolTip = layout.hint(in: preferences.primaryPanes)
     }
     add(
       paused ? "Resume Wahoo" : "Pause Wahoo", #selector(pause(_:)), in: list,

@@ -28,13 +28,23 @@ On an Apple silicon Mac with two physical displays and **Displays have separate 
 
 Separate Spaces across displays have been checked with simulated layouts only. A physical Intel Mac and earlier macOS releases still need separate testing. The script checks exercise a local command receiver outside the Raycast app.
 
+## Evidence for 0.3.0
+
+On Apple silicon running macOS 27.4, four disposable windows on an ordinary desktop matched the expected WindowServer frames in Tall (left and right), Wide (top and bottom) and Centered. The main display had a fullscreen app open. The active Spaces stayed in place on the completed run. The installed app reported the same window frames before and after the check.
+
+With an ordinary desktop active on each display, live tests also covered moving a window between displays and back, retiling an inactive desktop, closing a window offscreen, dragging and resizing tiles, undo, and the three-window Pinwheel split.
+
+The Settings test exercised all five layout cards, desktop overrides, pane adjustments, cancellation and reset. All 44 bundled scripts passed against an isolated receiver outside Raycast. Optimized app builds for arm64 and x86_64 passed static checks with a macOS 14 deployment target. Intel hardware and macOS 14 runtime testing remain open.
+
 ## A five-minute check
 
 1. Note the Wahoo version in General, macOS version, Mac chip, display arrangement and install method. Leave System Integrity Protection enabled. Use two ordinary desktops on the same display.
-2. In Fib, open two disposable, resizable windows. Check both fit side by side. Open a third and check it lands below the second. Finder or Messages should stay floating with the default rules.
+2. In Pinwheel (Fib through 0.2.0), open two disposable, resizable windows. Check both fit side by side. Open a third and check it lands below the second. Finder or Messages should stay floating with the default rules.
 3. Move one tile to the other desktop from the Wahoo menu. Return by swiping. Check the original desktop reflows. Move another tile away and check the remaining tile fills the usable screen.
 4. Move the windows back. Try one shortcut, a title-bar swap and an Option drag to float. Option-drag the floating window to a side edge to tile it again.
 5. Pause Wahoo. Verify the outline disappears and the shortcuts are released. Resume and confirm the tiles return. Check any custom rules and bindings you depend on.
+
+If Tall, Wide or Centered is available, try it on one desktop with three windows. Focus a secondary tile, choose **Arrange window → Make primary**, then **Undo layout change**. Check that the original arrangement returns.
 
 If you have an external display, include whether **Displays have separate Spaces** is on and whether windows reflow after disconnecting and reconnecting it. Wahoo can restart the Dock after a display connects. Turn off **General → Refresh the Dock when a display connects** first if you prefer.
 

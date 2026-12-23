@@ -312,16 +312,24 @@ extension Tree {
 }
 
 enum TileLayout: String, CaseIterable {
-  case fib = "Fib"
+  case pinwheel = "Pinwheel"
   case dwindle = "Dwindle"
+  case tall = "Tall"
+  case wide = "Wide"
+  case centered = "Centered"
+
+  // Older dotfiles, desktop overrides and UserDefaults used the original name.
+  init?(savedName: String) {
+    self.init(rawValue: savedName == "Fib" ? Self.pinwheel.rawValue : savedName)
+  }
 }
 
 extension Tree {
-  // Fib visits the four corners clockwise from top left. The first window
+  // Pinwheel visits the four corners clockwise from top left. The first window
   // takes the whole screen, the second creates columns, the third splits
   // the right column and the fourth splits the left. Repeat within each
   // quadrant on larger desktops. Focus does not choose the next split.
-  static func fib(_ order: [ID], preserving previous: Tree? = nil, thirdOnLeft: Bool = false)
+  static func pinwheel(_ order: [ID], preserving previous: Tree? = nil, thirdOnLeft: Bool = false)
     -> Tree?
   {
     guard let first = order.first else { return nil }
@@ -332,15 +340,15 @@ extension Tree {
     if thirdOnLeft { corners.swapAt(2, 3) }
     func column(_ top: Int, _ bottom: Int) -> Tree {
       // Slots 1 and 2 always exist when making columns.
-      let upper = fib(corners[top]) ?? .tile(order[top])
-      guard let lower = fib(corners[bottom]) else { return upper }
+      let upper = pinwheel(corners[top]) ?? .tile(order[top])
+      guard let lower = pinwheel(corners[bottom]) else { return upper }
       return .split(.y, 0.5, upper, lower)
     }
     let grid = Tree.split(.x, 0.5, column(0, 3), column(1, 2))
     return grid.keepingDividers(from: previous)
   }
 
-  // A three-window Fib board has one full-height tile. Carry the divider
+  // A three-window Pinwheel board has one full-height tile. Carry the divider
   // ratios with the stack when dragging it from one side to the other.
   struct Trio {
     let tall: ID

@@ -109,7 +109,7 @@ do {
   let second = (5...8).map { window(ID($0), "Browser", desktop4, macArea) }
   var mixed = snapshot(first + second, 1)
   mixed.numbers = [desktop3.space: 3, desktop4.space: 4]
-  var tiled = TileEngine(layout: .fib, desktopLayouts: [4: .dwindle])
+  var tiled = TileEngine(layout: .pinwheel, desktopLayouts: [4: .dwindle])
   _ = tiled.arrange(mixed)
   precondition(tiled.targets.count == 8 && tiled.targets[5] == left)
   precondition(tiled.targets[1]!.height < left.height)
@@ -121,11 +121,11 @@ do {
   let changed = tiled.boards[desktop3]!.tree!
   let resized = tiled.targets[1]
   precondition(resized == wide.frame)
-  tiled.select(.fib, desktopLayouts: [:])
+  tiled.select(.pinwheel, desktopLayouts: [:])
   _ = tiled.arrange(mixed)
   precondition(tiled.targets[5]!.height < left.height)
   precondition(tiled.boards[desktop3]?.tree == changed && tiled.targets[1] == resized)
-  tiled.select(.dwindle, desktopLayouts: [3: .fib])
+  tiled.select(.dwindle, desktopLayouts: [3: .pinwheel])
   _ = tiled.arrange(mixed)
   precondition(tiled.targets[5] == left && tiled.targets[1] == resized)
   mixed.windows.removeAll { $0.id == 4 }
@@ -224,7 +224,7 @@ precondition(boardLayout.limits[10] == nil)
 print("Dwindle focus, swap, divider resize, minimum size, temporary floats and ID reuse passed")
 
 do {
-  var fit = TileEngine(layout: .fib)
+  var fit = TileEngine(layout: .pinwheel)
   _ = fit.arrange(two)
   let forced = CGRect(
     x: right.minX - 124, y: right.minY, width: right.width + 124, height: right.height)
@@ -301,89 +301,104 @@ for count in 1...24 {
 }
 print("Layout geometry and reconstruction checks passed")
 
-// Fib fills slots by arrival on this Space, even when the incoming window
+// Pinwheel fills slots by arrival on this Space, even when the incoming window
 // has an older ID, a floating app is focused, or z-order is different.
-func checkFib() {
+func checkPinwheel() {
   let one = window(40, "One", desktop3, area)
   let two = window(30, "Two", desktop3, area)
   let three = window(20, "Three", desktop3, area)
   let four = window(10, "Four", desktop3, area)
   let five = window(5, "Five", desktop3, area)
-  var inherited = TileEngine(layout: .fib)
+  var inherited = TileEngine(layout: .pinwheel)
   precondition(inherited.arrange(before).isEmpty)
   precondition(inherited.targets[editor.id] == left && inherited.targets[browser4.id] == right)
-  precondition(Tree.fib([40, 30, 20, 10])?.clockwiseOrder == [40, 30, 20, 10])
-  var fib = TileEngine(layout: .fib)
+  precondition(Tree.pinwheel([40, 30, 20, 10])?.clockwiseOrder == [40, 30, 20, 10])
+  var pinwheel = TileEngine(layout: .pinwheel)
   func feed(_ windows: [TileWindow], _ focus: ID? = nil, missing: [ID: Int32] = [:]) {
     var state = snapshot(windows + [slack, mail], focus, missing: missing)
     state.areas[desktop3] = area
-    _ = fib.arrange(state)
-    precondition(fib.targets[slack.id] == nil && fib.targets[mail.id] == area)
+    _ = pinwheel.arrange(state)
+    precondition(pinwheel.targets[slack.id] == nil && pinwheel.targets[mail.id] == area)
   }
   let tl = CGRect(x: 8, y: 8, width: 600, height: 400)
   let tr = CGRect(x: 616, y: 8, width: 600, height: 400)
   let br = CGRect(x: 616, y: 416, width: 600, height: 400)
   let bl = CGRect(x: 8, y: 416, width: 600, height: 400)
   feed([one], one.id)
-  precondition(fib.targets[one.id] == area)
+  precondition(pinwheel.targets[one.id] == area)
   feed([two, one], two.id)
   precondition(
-    fib.targets[one.id] == pair.frames(area)[1] && fib.targets[two.id] == pair.frames(area)[2])
+    pinwheel.targets[one.id] == pair.frames(area)[1]
+      && pinwheel.targets[two.id] == pair.frames(area)[2])
   feed([one, two], one.id)
   feed([three, one, two], three.id)
   precondition(
-    fib.targets[one.id] == pair.frames(area)[1] && fib.targets[two.id] == tr
-      && fib.targets[three.id] == br)
+    pinwheel.targets[one.id] == pair.frames(area)[1] && pinwheel.targets[two.id] == tr
+      && pinwheel.targets[three.id] == br)
   let all = [three, two, four, one]
   feed(all, four.id)
   let grid: [ID: CGRect] = [one.id: tl, two.id: tr, three.id: br, four.id: bl, mail.id: area]
-  precondition(fib.targets == grid)
+  precondition(pinwheel.targets == grid)
   feed(all.reversed(), slack.id)
-  precondition(fib.targets == grid)
+  precondition(pinwheel.targets == grid)
   feed([five] + all, five.id)
-  precondition(fib.targets[one.id]!.union(fib.targets[five.id]!) == tl)
+  precondition(pinwheel.targets[one.id]!.union(pinwheel.targets[five.id]!) == tl)
   precondition(
-    fib.targets[two.id] == tr && fib.targets[three.id] == br && fib.targets[four.id] == bl)
+    pinwheel.targets[two.id] == tr && pinwheel.targets[three.id] == br
+      && pinwheel.targets[four.id] == bl)
   feed(all)
-  precondition(fib.targets == grid)
+  precondition(pinwheel.targets == grid)
   // Minimize / restore, a temporary float, then source reflow after a move.
   feed([one, two, three], one.id, missing: [four.id: four.pid])
-  precondition(fib.targets[one.id] == pair.frames(area)[1])
+  precondition(pinwheel.targets[one.id] == pair.frames(area)[1])
   feed(all, three.id)
-  precondition(fib.targets == grid)
-  fib.toggle(two)
+  precondition(pinwheel.targets == grid)
+  pinwheel.toggle(two)
   feed(all, one.id)
   precondition(
-    fib.targets[two.id] == nil && fib.targets[three.id] == tr && fib.targets[four.id] == br)
-  fib.toggle(two)
+    pinwheel.targets[two.id] == nil && pinwheel.targets[three.id] == tr
+      && pinwheel.targets[four.id] == br)
+  pinwheel.toggle(two)
   feed(all)
-  precondition(fib.targets == grid)
+  precondition(pinwheel.targets == grid)
   let away = window(four.id, "Four", desktop4, bl)
   feed([one, two, three, away])
-  precondition(fib.targets[four.id] == macArea && fib.targets[one.id] == pair.frames(area)[1])
+  precondition(
+    pinwheel.targets[four.id] == macArea && pinwheel.targets[one.id] == pair.frames(area)[1])
   feed(all)
-  precondition(fib.targets == grid)
-  fib.swap(three, with: four.id)
+  precondition(pinwheel.targets == grid)
+  pinwheel.swap(three, with: four.id)
   feed(all, three.id)
-  precondition(fib.targets[three.id] == bl && fib.targets[four.id] == br)
-  fib.swap(four, with: three.id)
+  precondition(pinwheel.targets[three.id] == bl && pinwheel.targets[four.id] == br)
+  pinwheel.swap(four, with: three.id)
   feed(all)
-  precondition(fib.targets == grid)
+  precondition(pinwheel.targets == grid)
   var wider = one
   wider.frame = CGRect(x: 8, y: 8, width: 660, height: 400)
-  fib.resize(wider)
+  pinwheel.resize(wider)
   feed(all)
-  precondition(fib.targets[four.id]!.width == 660 && fib.targets[two.id]!.width == 540)
-  fib.select(.dwindle)
+  precondition(pinwheel.targets[four.id]!.width == 660 && pinwheel.targets[two.id]!.width == 540)
+  pinwheel.select(.dwindle)
   feed(all)
-  precondition(fib.targets[one.id]?.height == area.height)
-  fib.select(.fib)
+  precondition(pinwheel.targets[one.id]?.height == area.height)
+  pinwheel.select(.pinwheel)
   feed(all)
-  precondition(fib.targets == grid)
+  precondition(pinwheel.targets == grid)
+  // The ten-window preview makes two clockwise passes. The next two
+  // windows split the upper-right tile inside each of the top corners.
+  let ten = Tree.pinwheel(Array(ID(1)...ID(10)))!
+  let frames = ten.frames(CGRect(x: 0, y: 0, width: 1600, height: 1000), gap: 0)
+  let rows: [[ID]] = [[1, 5, 2, 6], [1, 9, 2, 10], [4, 8, 3, 7], [4, 8, 3, 7]]
+  for (row, ids) in rows.enumerated() {
+    for (column, id) in ids.enumerated() {
+      let point = CGPoint(x: 200 + 400 * column, y: 125 + 250 * row)
+      precondition(frames[id]?.contains(point) == true)
+    }
+  }
   // A narrow app may force an alternate axis. Never overlap its neighbours.
   for count in 1...18 {
     let ids = (1...count).map { ID($0) }
-    let tree = Tree.fib(ids)!
+    let tree = Tree.pinwheel(ids)!
     let regions = tree.frames(macArea)
     precondition(regions.count == count)
     for (id, region) in regions {
@@ -392,9 +407,9 @@ func checkFib() {
     }
   }
 }
-checkFib()
+checkPinwheel()
 print(
-  "Clockwise Fib 1–2 / 4–3, fifth split, focus, float, resize, swap, mode change and move checks passed"
+  "Clockwise Pinwheel 1–2 / 4–3, fifth split, focus, float, resize, swap, mode change and move checks passed"
 )
 
 func checkDisplayChanges() {
@@ -422,11 +437,29 @@ func checkDisplayChanges() {
 checkDisplayChanges()
 print("Display attach, detach, sleep, transient reconnect and duplicate notification checks passed")
 
+// Default two-tile geometry on macArea (2040 by 1273, with an 8 pt gap).
+func defaultPair(_ mode: TileLayout) -> (CGRect, CGRect) {
+  switch mode {
+  case .wide:
+    return (
+      CGRect(x: 8, y: 48, width: 2040, height: 759),
+      CGRect(x: 8, y: 815, width: 2040, height: 506)
+    )
+  case .tall:
+    return (
+      CGRect(x: 8, y: 48, width: 1219, height: 1273),
+      CGRect(x: 1235, y: 48, width: 813, height: 1273)
+    )
+  default: return (left, right)
+  }
+}
+
 // Simulate a monitor mounted above and to the left of the Mac. Verify tile
 // coordinates and board removal as the same windows migrate between displays.
 func checkDisplayFrames() {
   for mode in TileLayout.allCases {
     var engine = TileEngine(layout: mode)
+    let (left, right) = defaultPair(mode)
     let a = window(200, "One", desktop3, left)
     let b = window(201, "Two", desktop3, right)
     func view(_ group: [TileWindow], external: CGRect? = nil) -> TileSnapshot {
@@ -450,26 +483,32 @@ func checkDisplayFrames() {
   }
 }
 checkDisplayFrames()
-print("Fib and Dwindle placement across attach, rotation and disconnection passed")
+print("All layouts across attach, rotation and disconnection passed")
 
 func testMouse() {
   let origin = CGPoint(x: 200, y: 59)
-  let destination = CGPoint(x: 1530, y: 490)
-  let drop = WindowDrag(start: origin, end: destination, behavior: .swap, resize: true)
   precondition(DragBehavior.swap.withOption(true) == .float)
   precondition(DragBehavior.float.withOption(true) == .swap)
   precondition(DragBehavior.swap.withOption(false) == .swap)
-  var moved = a
-  moved.frame.origin = CGPoint(x: 1030, y: 480)
-  var movedSlack = slack
-  movedSlack.frame.origin = destination
-  var resized = a
-  resized.frame.size.width += 76
-  let after = snapshot([moved, b, slack], a.id)
   for kind in TileLayout.allCases {
+    let (left, right) = defaultPair(kind)
+    let a = window(10, "A", desktop3, left)
+    let b = window(20, "B", desktop3, right)
+    let two = snapshot([a, b, slack], a.id)
+    let destination = CGPoint(x: right.midX, y: right.midY)
+    let drop = WindowDrag(start: origin, end: destination, behavior: .swap, resize: true)
+    var moved = a
+    moved.frame.origin = CGPoint(x: destination.x - 200, y: destination.y - 12)
+    var movedSlack = slack
+    movedSlack.frame.origin = destination
+    let after = snapshot([moved, b, slack], a.id)
     var initial = TileEngine(layout: kind)
     precondition(initial.arrange(two).isEmpty)
-    let gapPoint = CGPoint(x: left.maxX + 3, y: left.midY)
+    let vertical = kind == .wide
+    let gapPoint =
+      vertical
+      ? CGPoint(x: left.midX, y: left.maxY + 3)
+      : CGPoint(x: left.maxX + 3, y: left.midY)
     precondition(initial.dropTarget(drop, from: two, to: after)?.frame == right)
     precondition(initial.dropTarget(drop, from: two, to: two) == nil)
     precondition(initial.dropTarget(drop, from: two, to: snapshot([a, b, movedSlack])) == nil)
@@ -495,15 +534,22 @@ func testMouse() {
     floating.toggle(moved)
     precondition(floating.arrange(after)[a.id] == left)
     var edge = initial
+    var resized = a
+    if vertical { resized.frame.size.height += 76 } else { resized.frame.size.width += 76 }
     let resize = WindowDrag(
-      start: CGPoint(x: left.maxX, y: left.midY),
-      end: CGPoint(x: left.maxX + 76, y: left.midY), behavior: .swap, resize: true)
+      start: vertical ? CGPoint(x: left.midX, y: left.maxY) : CGPoint(x: left.maxX, y: left.midY),
+      end: vertical
+        ? CGPoint(x: left.midX, y: left.maxY + 76) : CGPoint(x: left.maxX + 76, y: left.midY),
+      behavior: .swap, resize: true)
     let larger = snapshot([resized, b, slack], a.id)
     precondition(initial.dropTarget(resize, from: two, to: larger) == nil)
     precondition(edge.finishDrag(resize, from: two, to: larger))
     _ = edge.arrange(larger)
     precondition(edge.targets[a.id] == resized.frame)
-    precondition(edge.targets[b.id]?.minX == resized.frame.maxX + defaultGap)
+    precondition(
+      vertical
+        ? edge.targets[b.id]?.minY == resized.frame.maxY + defaultGap
+        : edge.targets[b.id]?.minX == resized.frame.maxX + defaultGap)
     var missing = after
     missing.incomplete.insert(desktop3)
     precondition(initial.dropTarget(drop, from: two, to: missing) == nil)
@@ -536,14 +582,14 @@ for spacing: CGFloat in [0, 1, 7, 8, 17, 40] {
   for count in 1...12 {
     let ids = (1...count).map { ID($0) }
     for tree in [
-      Tree.fib(ids)!, Tree.update(nil, windows: ids, focus: nil, in: macArea, gap: spacing)!,
+      Tree.pinwheel(ids)!, Tree.update(nil, windows: ids, focus: nil, in: macArea, gap: spacing)!,
     ] {
       let frames = tree.frames(macArea, gap: spacing)
       precondition(frames.count == count)
       precondition(Tree.recover(frames, gap: spacing)?.frames(macArea, gap: spacing) == frames)
     }
   }
-  var engine = TileEngine(layout: .fib)
+  var engine = TileEngine(layout: .pinwheel)
   _ = engine.arrange(two)
   engine.gap = spacing
   _ = engine.arrange(two)
@@ -576,7 +622,8 @@ do {
     let plan = engine.arrange(scene)
     let first = plan[a.id]!
     let second = plan[b.id]!
-    precondition(first.union(second) == inset && second.minX - first.maxX == engine.gap)
+    let spacing = kind == .wide ? second.minY - first.maxY : second.minX - first.maxX
+    precondition(first.union(second) == inset && spacing == engine.gap)
     precondition(plan[editor.id] == inset && plan[mail.id] == external && plan[slack.id] == nil)
 
     // An app that rounds a fractional point must receive the new target once.
@@ -657,6 +704,10 @@ func checkEdgeDrops() {
       checkDrop(count, in: edges.inset(visible, pointsPerPixel: CGSize(width: 0.5, height: 0.5)))
     }
     // An Option-drag starting on a tile always pulls it out, even near the side.
+    let (first, second) = defaultPair(kind)
+    let a = window(10, "A", desktop3, first)
+    let b = window(20, "B", desktop3, second)
+    let two = snapshot([a, b, slack], a.id)
     var trial = TileEngine(layout: kind)
     precondition(trial.arrange(two).isEmpty)
     var out = a
@@ -677,10 +728,12 @@ func checkEdgeDrops() {
     let edge = WindowDrag(
       start: CGPoint(x: 800, y: 162), end: CGPoint(x: 2055, y: 87),
       behavior: .float, resize: true, option: true)
-    precondition(trial.dropTarget(edge, from: free, to: ready)?.frame == right)
+    let destination = kind == .wide ? first : second
+    precondition(trial.dropTarget(edge, from: free, to: ready)?.frame == destination)
     precondition(trial.finishDrag(edge, from: free, to: ready))
     _ = trial.arrange(ready)
-    precondition(trial.targets[a.id] == right && trial.targets[b.id] == left)
+    precondition(
+      trial.targets[a.id] == destination && trial.targets[b.id] == (kind == .wide ? second : first))
     trial.toggle(back)
     precondition(trial.arrange(ready)[a.id] == out.frame.clamped(to: macArea))
   }
@@ -706,7 +759,7 @@ func checkThreeTileDrops() {
         let frames = original.frames(macArea, gap: gap)
         let list = [ID(1), 2, 3].map { window($0, "Editor", desktop3, frames[$0]!) }
         let before = snapshot(list + [slack, mail], moving)
-        var engine = TileEngine(layout: .fib, gap: gap)
+        var engine = TileEngine(layout: .pinwheel, gap: gap)
         precondition(engine.arrange(before).isEmpty)
         let source = frames[moving]!
         let target = frames[tall]!
@@ -765,7 +818,7 @@ func checkThreeTileDrops() {
           let placed = list.map { window($0.id, "Editor", desktop3, applied.targets[$0.id]!) }
           let settled = snapshot(placed.reversed() + [slack, mail], remaining)
           precondition(applied.arrange(settled).isEmpty && applied.arrange(settled).isEmpty)
-          var restart = TileEngine(layout: .fib, gap: gap)
+          var restart = TileEngine(layout: .pinwheel, gap: gap)
           precondition(restart.arrange(settled).isEmpty && restart.targets == applied.targets)
           // Window 4 fills the unused corner. Closing it must restore this choice.
           let fourth = window(4, "Editor", desktop3, macArea)
@@ -793,7 +846,7 @@ func checkThreeTileDrops() {
 }
 checkThreeTileDrops()
 print(
-  "Three-tile Fib stacking on both sides, center swaps, custom ratios, relaunch and fourth window passed"
+  "Three-tile Pinwheel stacking on both sides, center swaps, custom ratios, relaunch and fourth window passed"
 )
 
 func checkLayoutEdits(_ mode: TileLayout) {
@@ -864,7 +917,7 @@ func checkLayoutEdits(_ mode: TileLayout) {
   precondition(engine.targets[2]!.height > trio[2]!.height)
   act(.undo, 2)
   precondition(engine.targets == trio)
-  if mode == .fib {
+  if mode == .pinwheel {
     act(.stack(left: true), 3)
     precondition(engine.targets[3]!.minX == left.minX)
     act(.undo, 3)
@@ -901,7 +954,7 @@ func checkLayoutEdits(_ mode: TileLayout) {
   act(.resize(.wider), works: false)
   precondition(engine.targets[2]!.width >= right.width)
 }
-checkLayoutEdits(.fib)
+checkLayoutEdits(.pinwheel)
 checkLayoutEdits(.dwindle)
 print(
   "Keyboard resize, minimums, maximize, focus, mouse and keyboard undo, ID reuse and close passed")
@@ -918,7 +971,7 @@ func checkDisplayTransfers(shared: Bool) throws {
   scene.displays = ["external": large, "main": small]
   scene.areas = [external: dest, desktop3: macArea]
   scene.active = [desktop3, external]
-  var engine = TileEngine(layout: .fib)
+  var engine = TileEngine(layout: .pinwheel)
   _ = engine.arrange(scene)
   let original = engine.targets
   let move = try DisplayMove.plan(.next, window: moving, in: scene, engine: engine, pinned: false)
@@ -977,3 +1030,5 @@ try checkDisplayTransfers(shared: false)
 print(
   "Cross-display moves, shared and separate Spaces, floating geometry, reflow and unavailable destinations passed"
 )
+
+checkPrimaryLayouts()

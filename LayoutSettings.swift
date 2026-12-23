@@ -4,6 +4,7 @@ struct LayoutSettings: View {
   @ObservedObject var model: SettingsModel
   @State private var count = 4
   @State private var showDesktops = false
+  @State private var showPanes = false
   private var prefs: Preferences { model.preferences }
   private var optionHint: String {
     let action = prefs.drag == .float ? "Hold ⌥ to swap." : "Hold ⌥ to float."
@@ -34,13 +35,14 @@ struct LayoutSettings: View {
     }
     ScrollView {
       VStack(alignment: .leading, spacing: 11) {
-        HStack(spacing: 14) {
-          ForEach(TileLayout.allCases, id: \.self) { layout in
-            LayoutChoice(layout: layout, count: count, prefs: prefs) {
-              model.preferences.layout = layout
-            }
-          }
-        }
+        choices(primary: false)
+        HStack {
+          SectionLabel("Primary layouts")
+          Spacer()
+          Button("Adjust panes…") { showPanes = true }.buttonStyle(.link)
+            .help("Set the size and position of the first window in each primary layout")
+        }.padding(.top, 3)
+        choices(primary: true)
         SpacingSettings(model: model)
         VStack(alignment: .leading, spacing: 7) {
           SectionLabel("Mouse")
@@ -63,6 +65,18 @@ struct LayoutSettings: View {
       }.padding(.horizontal, 28).padding(.bottom, 18)
     }.sheet(isPresented: $showDesktops) {
       DesktopLayoutSettings(model: model) { showDesktops = false }
+    }.sheet(isPresented: $showPanes) {
+      PrimaryPaneSettings(model: model) { showPanes = false }
+    }
+  }
+
+  private func choices(primary: Bool) -> some View {
+    HStack(spacing: 12) {
+      ForEach(TileLayout.allCases.filter { ($0.pane() != nil) == primary }, id: \.self) { layout in
+        LayoutChoice(layout: layout, count: count, prefs: prefs) {
+          model.preferences.layout = layout
+        }
+      }
     }
   }
 }
@@ -100,7 +114,7 @@ struct DesktopLayoutSettings: View {
                   ForEach(TileLayout.allCases, id: \.self) { layout in
                     Text(layout.rawValue).tag(Optional(layout))
                   }
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 240)
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 394)
               }
             }
           }
@@ -113,7 +127,7 @@ struct DesktopLayoutSettings: View {
         Spacer()
         Button("Done", action: dismiss).keyboardShortcut(.defaultAction)
       }
-    }.frame(width: 426).padding(22)
+    }.frame(width: 564).padding(22)
   }
 }
 
@@ -296,6 +310,11 @@ private struct SpacingControls: View {
 
 // Use the tiler's real trees, with enough room for ten tiles even at maximum spacing.
 enum LayoutPreview {
+  static func height(_ layout: TileLayout, count: Int) -> CGFloat {
+    // Leave a full line for every number in Tall's single stack.
+    layout.pane() == nil ? 92 : max(76, 20 * CGFloat(count - 1))
+  }
+
   static func frames(
     _ layout: TileLayout, count: Int, prefs: Preferences, size: CGSize, displayScale: CGFloat
   ) -> [ID: CGRect] {
@@ -308,12 +327,22 @@ enum LayoutPreview {
     let rect = prefs.screenPadding.inset(
       CGRect(origin: .zero, size: screen), pointsPerPixel: CGSize(width: pixel, height: pixel),
       magnification: magnification)
+    if let pane = layout.pane(in: prefs.primaryPanes) {
+      // Scale down preview gaps in dense stacks. A miniature isn't subject
+      // to the minimum sizes of actual app windows.
+      let extent = pane.axis.opposite.length(rect.size)
+      let previewGap = min(gap, extent / CGFloat(max(1, count - 1)) * 0.18)
+      let limits = Dictionary(uniqueKeysWithValues: ids.map { ($0, CGSize(width: 1, height: 1)) })
+      let tree = pane.tree(ids, in: rect, gap: previewGap, limits: limits)
+      return (tree?.frames(rect, limits: limits, gap: previewGap) ?? [:]).mapValues {
+        $0.applying(.init(scaleX: size.width / screen.width, y: size.height / screen.height))
+      }
+    }
     let tree =
-      layout == .fib
-      ? Tree.fib(ids) : Tree.update(nil, windows: ids, focus: nil, in: rect, gap: gap)
+      layout == .pinwheel
+      ? Tree.pinwheel(ids) : Tree.update(nil, windows: ids, focus: nil, in: rect, gap: gap)
     guard let tree else { return [:] }
-    // Keep the split order. Constrain only the miniature frames so labels on
-    // the last few Dwindle tiles stay legible at the smallest window size.
+    // Keep small Dwindle tiles legible at the smallest window size.
     let labelSize = CGSize(width: minimumTile.width, height: ceil(16 * screen.height / size.height))
     let limits = Dictionary(uniqueKeysWithValues: ids.map { ($0, labelSize) })
     let frames = tree.frames(
@@ -330,40 +359,25 @@ private struct LayoutChoice: View {
   let prefs: Preferences
   let select: () -> Void
   @State private var hovering = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.displayScale) private var displayScale
   private var selected: Bool { layout == prefs.layout }
   private var description: String {
+    if let pane = layout.pane(in: prefs.primaryPanes) {
+      if count == 1 { return "Use the whole desktop." }
+      if layout == .centered && count == 2 { return "Left · \(pane.percent)% width" }
+      let dimension = layout == .wide ? "height" : "width"
+      return "\(pane.position.rawValue.capitalized) · \(pane.percent)% \(dimension)"
+    }
     if layout == .dwindle { return "Split the focused tile." }
     if count == 3 { return "Drop high or low on the tall tile to stack." }
+    if count > 4 { return "Repeat clockwise in each corner." }
     return "Fill the corners clockwise."
   }
 
   var body: some View {
     Button(action: select) {
       VStack(alignment: .leading, spacing: 9) {
-        GeometryReader { geo in
-          let frames = LayoutPreview.frames(
-            layout, count: count, prefs: prefs, size: geo.size, displayScale: displayScale)
-          ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 8).fill(.primary.opacity(0.06))
-            ForEach(1...count, id: \.self) { number in
-              if let frame = frames[ID(number)] {
-                RoundedRectangle(cornerRadius: 4)
-                  .fill(tileColor(number))
-                  .overlay(
-                    Text("\(number)").font(.system(size: 13, weight: .bold, design: .rounded))
-                      .lineLimit(1).minimumScaleFactor(0.6)
-                      .foregroundStyle(selected ? Color.white : Color.secondary)
-                  )
-                  .frame(width: frame.width, height: frame.height)
-                  .offset(x: frame.minX, y: frame.minY)
-              }
-            }
-          }
-          .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: count)
-        }
-        .frame(height: 92)
+        LayoutThumbnail(layout: layout, count: count, prefs: prefs, selected: selected)
+          .frame(height: LayoutPreview.height(layout, count: count))
         VStack(alignment: .leading, spacing: 3) {
           HStack {
             Text(layout.rawValue).font(.system(size: 14, weight: .semibold))
@@ -390,8 +404,46 @@ private struct LayoutChoice: View {
     .buttonStyle(.plain)
     .onHover { hovering = $0 }
     .accessibilityLabel(layout.rawValue)
-    .accessibilityHint(description)
+    .help(layout.hint(in: prefs.primaryPanes))
+    .accessibilityValue(description)
+    .accessibilityHint(layout.hint(in: prefs.primaryPanes))
     .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+
+}
+
+struct LayoutThumbnail: View {
+  let layout: TileLayout
+  let count: Int
+  let prefs: Preferences
+  let selected: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.displayScale) private var displayScale
+
+  var body: some View {
+    GeometryReader { geo in
+      let frames = LayoutPreview.frames(
+        layout, count: count, prefs: prefs, size: geo.size, displayScale: displayScale)
+      ZStack(alignment: .topLeading) {
+        RoundedRectangle(cornerRadius: 8).fill(.primary.opacity(0.06))
+        ForEach(1...count, id: \.self) { number in
+          if let frame = frames[ID(number)] {
+            RoundedRectangle(cornerRadius: 4)
+              .fill(tileColor(number))
+              .overlay(
+                Text("\(number)").font(
+                  .system(size: min(13, max(8, frame.height - 2)), weight: .bold, design: .rounded)
+                )
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(selected ? Color.white : Color.secondary)
+              )
+              .frame(width: frame.width, height: frame.height)
+              .offset(x: frame.minX, y: frame.minY)
+          }
+        }
+      }
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: count)
+    }
   }
 
   private func tileColor(_ number: Int) -> Color {
@@ -399,7 +451,11 @@ private struct LayoutChoice: View {
       Color(red: 0.09, green: 0.37, blue: 0.83), Color(red: 0.11, green: 0.48, blue: 0.84),
       Color(red: 0.03, green: 0.55, blue: 0.70), Color(red: 0.04, green: 0.50, blue: 0.60),
     ]
-    return selected ? colors[(number - 1) % colors.count] : Color.secondary.opacity(0.19)
+    if !selected {
+      return Color.secondary.opacity(number == 1 && layout.pane() != nil ? 0.30 : 0.19)
+    }
+    if layout.pane() != nil { return number == 1 ? colors[0] : colors[3] }
+    return colors[(number - 1) % colors.count]
   }
 
 }

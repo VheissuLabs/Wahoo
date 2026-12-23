@@ -6,7 +6,7 @@
   "dragToResize" : true,
   "gap" : 8,
   "hideFocusWhenAlone" : false,
-  "layout" : "Fib",
+  "layout" : "Pinwheel",
   "openAtLogin" : false,
   "outlineColor" : "accent",
   "outlineOpacity" : 100,

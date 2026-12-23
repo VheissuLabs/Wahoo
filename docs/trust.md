@@ -1,6 +1,6 @@
 # Before you give Wahoo Accessibility access
 
-Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide covers Wahoo 0.2.0. If you still use 0.1.1, see the [guide for that release](https://github.com/VheissuLabs/Wahoo/blob/v0.1.1/docs/trust.md).
+Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide covers Wahoo 0.3.0. Earlier guides are available for [0.2.0](https://github.com/VheissuLabs/Wahoo/blob/v0.2.0/docs/trust.md) and [0.1.1](https://github.com/VheissuLabs/Wahoo/blob/v0.1.1/docs/trust.md).
 
 **Wahoo runs locally.** The app has no account, analytics, crash uploader or built-in update check. It does not send your window titles, shortcuts, settings or logs to VheissuLabs. It can manage windows offline with System Integrity Protection enabled. Downloads, Homebrew, macOS security checks and optional tools such as Raycast have their own network behavior.
 
@@ -20,6 +20,7 @@ Wahoo uses Accessibility to read and change windows in other apps. That is a bro
 ## What stays on disk
 
 - **Settings and rules** live in `~/.config/wahoo/config.json` by default. The app reads window titles while running. When you save an exact-title rule, that title becomes part of the file. Titles can contain names of documents, clients or conversations. An app-wide rule avoids saving a title. Check your rules before syncing or publishing dotfiles. [Configuration and migration](configuration.md) · [File handling](../Configuration.swift)
+- **Layout settings** include your default, numbered desktop choices and custom pane sizes and positions. Choosing a layout from the keyboard or Raycast also updates that default. **Make primary** swaps windows in memory. It saves no window identity in your dotfiles. [Primary panes](configuration.md#primary-panes)
 - **Exported settings** include saved window rules, including any exact titles. You choose where the copy is saved. Importing or resetting replaces the active file after review. Check whether an import requests login startup, Dock refresh or local Raycast commands. [Review screen](../ConfigurationTransferSettings.swift)
 - **Diagnostics** go to `~/Library/Logs/Wahoo.log`. The app keeps roughly the last 6,000 characters plus the newest entry. Messages can include timestamps, permission status, shortcut counts, window IDs, desktop numbers, display changes and errors. **General → Show Log** reveals it in Finder. [Log writer and diagnostic commands](../main.swift)
 - **Local macOS preferences** include the Settings window frame and login item registration. Earlier builds may also have left preferences or `~/Library/Application Support/Wahoo/rules.json` on disk. Wahoo can import those when it first creates the config. [Settings window](../SettingsWindow.swift) · [Login](../GeneralSettings.swift)
@@ -40,7 +41,7 @@ The **Check layout** popover can show the local app names behind a delay. It kee
 Compare the SHA-256 of the file you downloaded with the matching entry in `SHA256SUMS` on the [same release](https://github.com/VheissuLabs/Wahoo/releases). For example, in the directory containing the disk image, run
 
 ```sh
-shasum -a 256 Wahoo-0.2.0.dmg
+shasum -a 256 Wahoo-0.3.0.dmg
 ```
 
 After copying the app to Applications, you can check its signature and ask macOS to assess it before opening it.
