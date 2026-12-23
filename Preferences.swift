@@ -120,19 +120,32 @@ final class SettingsModel: ObservableObject {
   @Published var rulesReadable = true
   @Published var paused = false
   @Published var needsAccess = false
+  @Published var waitingDesktops = [Int]()
+  enum LayoutCheck { case idle, checking, waiting }
+  @Published var layoutCheck: LayoutCheck = .idle
+  var checkLayout: (() -> Void)?
   @Published var showingIssue = false
   enum Issue {
-    case accessibility, configuration
+    case accessibility, configuration, layout
     var label: String {
-      self == .accessibility ? "Accessibility" : "Config error"
+      switch self {
+      case .accessibility: "Accessibility"
+      case .configuration: "Config error"
+      case .layout: "Check layout"
+      }
     }
     var title: String {
-      self == .accessibility ? "Accessibility access required" : "Check config.json"
+      switch self {
+      case .accessibility: "Accessibility access required"
+      case .configuration: "Check config.json"
+      case .layout: DeferredLayouts.message
+      }
     }
   }
   var issue: Issue? {
     if needsAccess { return .accessibility }
     if !rulesReadable || configError != nil { return .configuration }
+    if !paused && !waitingDesktops.isEmpty { return .layout }
     return nil
   }
   @Published var activeKeys = 0

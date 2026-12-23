@@ -12,6 +12,8 @@ final class Tiler {
   var windowsWithNeighbors: Set<WindowRef> { lastSnapshot?.windowsWithNeighbors ?? [] }
   private var misses = [ID: Miss]()
   private var pending = false
+  private var deferred = DeferredLayouts()
+  var waitingDesktops: [Int] { deferred.numbers }
   private struct Miss {
     let ref: WindowRef
     let request: CGRect
@@ -48,6 +50,7 @@ final class Tiler {
   func stop() { access.release() }
 
   func invalidateDisplays() {
+    deferred = DeferredLayouts()
     engine.resetTransientLayouts()
     lastInventory = nil
     lastSnapshot = nil
@@ -156,9 +159,11 @@ final class Tiler {
       return "Waiting for desktops"
     }
     if inventory.active.isEmpty && onlyPIDs == nil {
+      deferred = DeferredLayouts()
       return action == nil ? nil : "Switch to an ordinary desktop"
     }
-    if action == nil && !force && drag == nil && !pending && inventory == lastInventory
+    if action == nil && !force && drag == nil && !pending && !deferred.shouldVerify()
+      && inventory == lastInventory
       && Date().timeIntervalSince(lastInspection) < 5
     {
       return nil
@@ -174,11 +179,12 @@ final class Tiler {
     lastInventory = inventory
     lastSnapshot = snapshot
     var plan = engine.arrange(snapshot)
+    deferred.inspect(snapshot, engine: engine)
     if let action {
       guard let id = snapshot.focused, let w = windows[id], w.visible,
-        !snapshot.incomplete.contains(w.board),
         expected == nil || w.ref == expected
       else { return "Focused window changed" }
+      guard !snapshot.incomplete.contains(w.board) else { return DeferredLayouts.message }
       if case .display(let step) = action {
         guard let app = NSRunningApplication(processIdentifier: w.pid), app.isActive else {
           return "Focused window changed"

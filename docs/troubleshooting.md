@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## I opened Wahoo and nothing happened
 
-Wahoo lives in the menu bar. Look for a four-tile icon or open Wahoo again to show Settings. A warning triangle can mean Wahoo needs Accessibility access or a configuration edit needs attention.
+Wahoo lives in the menu bar. Look for a four-tile icon or open Wahoo again to show Settings. A warning triangle can point to an access problem, a configuration error or a [layout that is waiting for macOS](#a-tile-is-the-wrong-size).
 
 Click the orange button at the bottom of the Settings sidebar, or choose the warning at the top of the menu.
 
@@ -42,9 +42,14 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 
 ## A tile is the wrong size
 
-- After a move, Wahoo tries to retile the source desktop while it is inactive. A swipe can briefly show an older Mission Control preview. If the gap stays after the swipe, open **General → Show Log** and check the read-only preview below.
-- **One window still occupies half the screen.** In 0.1.0 a hidden panel could block the remaining window, including a terminal with several panes. Update to 0.1.1 or later. If it happens again, note the desktop, the app and the number of unknown desktops in the preview.
-- When a desktop has incomplete Accessibility information, Wahoo waits for a reliable window list before changing its arrangement. Some apps impose minimum sizes that prevent a requested split.
+**One window still occupies half the screen.** Update to 0.1.1 or later. In 0.1.0 an invisible panel could keep Wahoo from expanding the remaining window. A terminal window with multiple panes still counts as one window.
+
+**Waiting for window details** appears in the development build when macOS has left a visible tile waiting for more than two seconds. Click the warning in the menu, or **Check layout** in Settings, to see the affected desktop numbers. Bring the app forward or finish any open dialog. Wahoo retries automatically. Choose **Check Again** to retry immediately. The warning clears when the layout is ready. Other desktops can still retile.
+
+<img src="layout-help.png" width="390" alt="Check layout explains why Desktop 3 is waiting and offers Check Again">
+
+- After a move, Wahoo tries to retile the source desktop while it is inactive. A swipe can briefly show an older Mission Control preview. If the gap stays after the swipe, open **General → Show Log** and check the [read-only preview](#inspect-the-running-setup) below.
+- A window that macOS lists only on an inactive desktop might be a real tile. Wahoo waits for a reliable window list before changing that layout. This alone does not trigger a warning.
 - If an app repeatedly holds a larger width or height against a screen edge, Wahoo adjusts the divider or tries a different split. Hiding an app sidebar can lower its minimum. Drag the inside edge once to teach Wahoo the smaller size.
 - After plugging in a display, give macOS time to settle. Wahoo rechecks the display geometry and retiles. Turn off **General → Refresh the Dock when a display connects** if you prefer to avoid a Dock restart.
 - For a three-window corner move, select **Fib** and check that there are exactly three tiled windows on that desktop and display. Floating windows do not count toward this requirement.
@@ -79,7 +84,7 @@ open -g -n -W "$app" --args --verify-native
 
 - `--check-config` validates the JSON, names, ranges and bindings.
 - `--doctor` prints the installation type, layout, displays, Space IDs, enabled desktop keys and permissions seen by the calling process. Homebrew detection looks for the running copy in the standard Wahoo cask directories or the `HOMEBREW_PREFIX` and `HOMEBREW_CASKROOM` environment paths. If you use a custom prefix and Wahoo cannot see it, keep updating with Homebrew.
-- `--preview` compares actual frames with a fresh layout calculation. It does not move windows. A temporary float or split held in memory can differ from this fresh calculation.
+- `--preview` compares actual frames with a fresh layout calculation. It reports the total number of affected desktop and display pairs and lists active desktop numbers when window details are missing. It does not move windows. A temporary float or split held in memory can differ from this fresh calculation.
 - `--check-menu` builds the menu and prints its entries without invoking an action.
 - `--verify-native` checks Wahoo’s own Accessibility and event-posting permissions when launched by macOS. This matters because shell diagnostics can inherit the terminal’s permissions. See the last entry in `~/Library/Logs/Wahoo.log`.
 

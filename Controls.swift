@@ -84,6 +84,10 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     state.setRule = { [weak self] target, remove in self?.saveRule(target, remove: remove) }
     state.togglePause = { [weak self] in self?.togglePause() }
     state.retry = { [weak self] in self?.registerKeys() }
+    state.checkLayout = { [weak self] in
+      self?.state.layoutCheck = .checking
+      self?.schedule()
+    }
     state.requestAccess = { [weak self] in self?.requestAccess() }
     SettingsWindow.installMainMenu(target: self, action: #selector(showSettings(_:)))
     keyboard.desktop = { [weak self] n, move in self?.desktop(n, move: move) }
@@ -181,6 +185,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func checkAccess() {
     guard !needsAccess, !AXIsProcessTrusted() else { return }
     state.needsAccess = true
+    state.waitingDesktops = []
+    state.layoutCheck = .idle
     keyboard.close()
     state.activeKeys = 0
     state.conflicts = []
@@ -394,7 +400,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let symbol =
       paused
       ? "pause.circle"
-      : statusError || needsAccess || state.configError != nil
+      : statusError || state.issue != nil
         ? "exclamationmark.triangle" : "square.grid.2x2.fill"
     let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: "Wahoo")?
       .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
@@ -402,7 +408,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     item.button?.image = icon
     item.button?.imagePosition = .imageLeading
     item.button?.title = number.map { " \($0)" } ?? ""
-    item.button?.toolTip = paused ? "Wahoo · Paused" : status
+    item.button?.toolTip = paused ? "Wahoo · Paused" : (state.issue?.title ?? status)
   }
 
   private func report(_ message: String, error: Bool = false, number: Int? = nil) {
@@ -651,12 +657,23 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let error = service.scan(screens, force: force, drag: drag)
         let inspected = previous != service.lastInspection
         let neighbors = inspected ? service.windowsWithNeighbors : nil
+        let waiting = service.waitingDesktops
         DispatchQueue.main.async {
           self.scanRunning = false
-          guard service === self.tiler, !self.paused else { return }
+          guard service === self.tiler, !self.paused, !self.needsAccess else { return }
           if drag != nil, error != nil, self.pendingDrag == nil { self.pendingDrag = drag }
           if let error, self.status != error { self.report(error, error: true) }
           if let neighbors { self.windowsWithNeighbors = neighbors }
+          if inspected, waiting.isEmpty, self.status == DeferredLayouts.message {
+            self.report("Wahoo · \(self.preferences.layout.rawValue)")
+          }
+          if waiting != self.state.waitingDesktops {
+            self.state.waitingDesktops = waiting
+            self.state.layoutCheck = .idle
+            self.refreshIcon()
+          } else if force && self.state.layoutCheck == .checking && !self.forceScan {
+            self.state.layoutCheck = waiting.isEmpty ? .idle : .waiting
+          }
           if inspected || force || drag != nil { self.refreshFocus() }
           if self.forceScan { self.schedule() }
         }
@@ -705,6 +722,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     state.paused.toggle()
     if paused {
       keyboard.close()
+      state.waitingDesktops = []
+      state.layoutCheck = .idle
       state.activeKeys = 0
       state.conflicts = []
       cancelDrag()

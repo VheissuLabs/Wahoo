@@ -80,6 +80,35 @@ struct WindowCoverage {
   }
 }
 
+// Wait through normal app launches, popovers and Space animations. A real
+// gap should have an explanation, without nagging about inactive desktops.
+struct DeferredLayouts {
+  static let message = "Waiting for window details"
+  private var since = [BoardKey: TimeInterval]()
+  private(set) var numbers = [Int]()
+  private var verifyAfter: TimeInterval?
+
+  func shouldVerify(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+    verifyAfter.map { now >= $0 } ?? false
+  }
+
+  mutating func inspect(
+    _ scene: TileSnapshot, engine: TileEngine,
+    now: TimeInterval = ProcessInfo.processInfo.systemUptime
+  ) {
+    let visible = Set(
+      scene.windows.filter { $0.visible && engine.placement($0) == .tile }.map(\.board))
+    let blocked = scene.active.intersection(scene.incomplete).intersection(visible)
+    since = since.filter { blocked.contains($0.key) }
+    for key in blocked where since[key] == nil { since[key] = now }
+    let stable = since.filter { now - $0.value >= 2 }
+    // Do one early recheck per new gap, without polling an unresponsive app
+    // on every timer tick. Normal scans still run on window events.
+    verifyAfter = since.values.map { $0 + 2 }.filter { $0 > now }.min()
+    numbers = Set(stable.keys.compactMap { scene.numbers[$0.space] }).sorted()
+  }
+}
+
 // CG supplies actual frame and membership even when AXWindows is empty.
 // Skip the transition if there is no stable mapping between displays and Spaces.
 struct Inventory: Equatable {

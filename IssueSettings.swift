@@ -62,6 +62,26 @@ struct IssueDetails: View {
               model.requestAccess?()
             }.buttonStyle(.borderedProminent).accessibilityIdentifier("issue.access")
           }
+        } else if issue == .layout {
+          let numbers = model.waitingDesktops.map(String.init).joined(separator: ", ")
+          Text(model.waitingDesktops.count == 1 ? "Desktop \(numbers)" : "Desktops \(numbers)")
+            .fontWeight(.medium)
+          Text(
+            "macOS lists a window that Wahoo can’t inspect yet. To avoid overlapping windows, Wahoo is leaving this layout in place."
+          )
+          Text("Bring the app forward or dismiss any open dialog. Wahoo retries automatically.")
+            .font(.callout).foregroundStyle(.secondary)
+          HStack {
+            if model.layoutCheck == .waiting {
+              Text("Still waiting for macOS").font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(model.layoutCheck == .checking ? "Checking…" : "Check Again") {
+              model.checkLayout?()
+            }
+            .buttonStyle(.borderedProminent).accessibilityIdentifier("issue.checkLayout")
+            .disabled(model.layoutCheck == .checking)
+          }
         } else {
           Text(model.configError ?? "Wahoo could not read your settings file.")
             .textSelection(.enabled)

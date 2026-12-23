@@ -24,6 +24,7 @@ func trace(_ message: String) { print(message) }
     testRebinding()
     try testOptionalKeys()
     testWindowCoverage()
+    testDeferredLayouts()
     testTitleBar()
     testMenu()
   }
@@ -262,6 +263,73 @@ func trace(_ message: String) { print(message) }
     print("Hidden panels, inactive tiles, missing owners, ID reuse and Space changes passed")
   }
 
+  static func testDeferredLayouts() {
+    let key = BoardKey(display: "main", space: 8)
+    let second = BoardKey(display: "external", space: 11)
+    let area = CGRect(x: 8, y: 47, width: 2040, height: 1274)
+    let right = CGRect(x: 1032, y: 47, width: 1016, height: 1274)
+    let name = WindowName(app: "Rex", bundle: "org.example.terminal", title: "")
+    let tile = TileWindow(
+      id: 1, pid: 17, name: name, board: key, frame: right, resizable: true, visible: true)
+    let sibling = WindowRow(
+      ref: tile.ref, app: name.app, bundle: name.bundle, board: key, frame: right, visible: true)
+    func panel(_ visible: Bool) -> WindowRow {
+      WindowRow(
+        ref: WindowRef(id: 2, pid: 17), app: name.app, bundle: name.bundle, board: key,
+        frame: CGRect(x: 80, y: 80, width: 520, height: 500), visible: visible)
+    }
+    var scene = TileSnapshot(
+      areas: [key: area], windows: [tile], owners: [1: 17, 2: 17],
+      focused: 1, numbers: [key.space: 3, second.space: 6], active: [key])
+    var delayed = DeferredLayouts()
+    var coverage = WindowCoverage()
+    for layout in TileLayout.allCases {
+      var engine = TileEngine(layout: layout)
+      scene.incomplete = coverage.incomplete(
+        rows: [sibling, panel(false)], active: [key], inspected: [1])
+      delayed.inspect(scene, engine: engine, now: 0)
+      precondition(engine.arrange(scene) == [tile.id: area])
+      precondition(delayed.numbers.isEmpty && !delayed.shouldVerify(now: 10))
+
+      // An unreadable, visible window might be a real tile. Wait instead of
+      // filling the screen over it. A brief interruption never shows a warning.
+      scene.incomplete = coverage.incomplete(
+        rows: [sibling, panel(true)], active: [key], inspected: [1])
+      precondition(engine.arrange(scene).isEmpty)
+      delayed.inspect(scene, engine: engine, now: 1)
+      precondition(delayed.numbers.isEmpty && !delayed.shouldVerify(now: 2.9))
+      scene.active = [second]
+      delayed.inspect(scene, engine: engine, now: 2)
+      precondition(!delayed.shouldVerify(now: 3) && delayed.numbers.isEmpty)
+      scene.active = [key]
+      delayed.inspect(scene, engine: engine, now: 3)
+      precondition(delayed.numbers.isEmpty && delayed.shouldVerify(now: 5))
+      delayed.inspect(scene, engine: engine, now: 5)
+      precondition(delayed.numbers == [3] && !delayed.shouldVerify(now: 6))
+      scene.incomplete = coverage.incomplete(
+        rows: [sibling, panel(false)], active: [key], inspected: [1])
+      delayed.inspect(scene, engine: engine, now: 6)
+      precondition(delayed.numbers.isEmpty && engine.arrange(scene)[tile.id] == area)
+    }
+    var engine = TileEngine()
+    let other = TileWindow(
+      id: 3, pid: 18, name: name, board: second, frame: right, resizable: true, visible: true)
+    scene.active = [key, second]
+    scene.incomplete = scene.active
+    scene.windows.append(other)
+    delayed.inspect(scene, engine: engine, now: 10)
+    delayed.inspect(scene, engine: engine, now: 12)
+    precondition(delayed.numbers == [3, 6])
+    engine.toggle(tile)
+    delayed.inspect(scene, engine: engine, now: 13)
+    precondition(delayed.numbers == [6])
+    scene.windows[1].visible = false
+    delayed.inspect(scene, engine: engine, now: 14)
+    precondition(delayed.numbers.isEmpty)
+    print(
+      "Half-screen recovery, active desktop warnings, transient gaps and float exclusions passed")
+  }
+
   static func testTitleBar() {
     let win = CGRect(x: -900, y: -340, width: 800, height: 520)
     let lights = [10, 30, 50].map {
@@ -329,9 +397,17 @@ func trace(_ message: String) { print(message) }
     precondition(menu.items[1].title == "Move focused window to")
     controls.menuDidClose(menu)
     controls.state.paused = true
+    controls.state.waitingDesktops = [3]
     controls.menuNeedsUpdate(menu)
     precondition(menu.items[0].title == "Paused" && menu.items[1].isSeparatorItem)
+    controls.menuDidClose(menu)
     controls.state.paused = false
+    controls.menuNeedsUpdate(menu)
+    precondition(
+      menu.items[0].title == "Waiting for window details…" && menu.items[1].isSeparatorItem)
+    precondition(
+      menu.items[0].isEnabled && menu.items[0].action != nil && menu.items[0].target === controls)
+    controls.menuDidClose(menu)
     controls.state.configError = "Bad config"
     controls.menuNeedsUpdate(menu)
     precondition(menu.items[0].title.contains("config.json") && menu.items[1].isSeparatorItem)

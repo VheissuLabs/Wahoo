@@ -125,10 +125,13 @@ func trace(_ message: String) { print(message) }
     model.needsAccess = true
     model.rulesReadable = false
     model.configError = "Use 0–100 for outlineOpacity."
+    model.waitingDesktops = [3]
     var requests = 0
     var reloads = 0
+    var retries = 0
     model.requestAccess = { requests += 1 }
     model.reloadConfig = { reloads += 1 }
+    model.checkLayout = { retries += 1 }
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 410, height: 370),
       styleMask: [.titled], backing: .buffered, defer: false)
@@ -140,7 +143,7 @@ func trace(_ message: String) { print(message) }
     window.contentView = view
     window.orderBack(nil)
     defer { window.close() }
-    for issue in [SettingsModel.Issue.accessibility, .configuration] {
+    for issue in [SettingsModel.Issue.accessibility, .configuration, .layout] {
       precondition(model.issue == issue)
       model.showingIssue = false
       view.rootView = AnyView(
@@ -159,17 +162,29 @@ func trace(_ message: String) { print(message) }
       if interactive {
         try runProbe("Issue")
         precondition(model.showingIssue)
-        try runProbe(issue == .accessibility ? "Access" : "Reload")
+        switch issue {
+        case .accessibility: try runProbe("Access")
+        case .configuration: try runProbe("Reload")
+        case .layout: try runProbe("CheckLayout")
+        }
         precondition(requests == 1 && reloads == (issue == .accessibility ? 0 : 1))
+        precondition(retries == (issue == .layout ? 1 : 0))
         precondition(!window.isKeyWindow)
       }
       model.needsAccess = false
+      if issue == .configuration {
+        model.rulesReadable = true
+        precondition(model.issue == .configuration)
+        model.configError = nil
+      }
     }
-    model.rulesReadable = true
-    precondition(model.issue == .configuration)
-    model.configError = nil
+    model.paused = true
     precondition(model.issue == nil)
-    print("Accessibility and config warnings, simultaneous errors and recovery passed")
+    model.paused = false
+    precondition(model.issue == .layout)
+    model.waitingDesktops = []
+    precondition(model.issue == nil)
+    print("Accessibility, config and layout warnings, simultaneous errors and recovery passed")
   }
 
   // Render the recorder alone so it never opens a modal sheet over the

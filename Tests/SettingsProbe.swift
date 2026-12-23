@@ -79,6 +79,7 @@ case "Import", "Reset": press("AXButton", "config.confirm")
 case "Issue": press("AXButton", "status.issue")
 case "Access": press("AXButton", "issue.access")
 case "Reload": press("AXButton", "issue.reload")
+case "CheckLayout": press("AXButton", "issue.checkLayout")
 case "Cancel": press("AXButton", "Cancel")
 case "Restore":
   press("AXButton", "Restore Default")

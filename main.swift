@@ -127,6 +127,9 @@ if CommandLine.arguments.contains("--preview") {
       w.frame, changes[w.id].map { "→ \($0)" } ?? "unchanged")
   }
   print("Unknown windows on", snapshot.incomplete.count, "desktops")
+  let waiting = Set(
+    snapshot.incomplete.intersection(snapshot.active).compactMap { snapshot.numbers[$0.space] })
+  if !waiting.isEmpty { print("Waiting for window details on active desktops", waiting.sorted()) }
   access.release()
   exit(0)
 }
