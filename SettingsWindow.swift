@@ -6,9 +6,11 @@ import SwiftUI
 final class SettingsWindow: NSObject, NSWindowDelegate {
   let window: NSWindow
   private let model: SettingsModel
+  let navigation: SettingsNavigation
 
   init(model: SettingsModel, page: SettingsPage = .layout, rememberFrame: Bool = true) {
     self.model = model
+    navigation = SettingsNavigation(model: model, page: page)
     let size = NSSize(width: 824, height: 664)
     window = NSWindow(
       contentRect: NSRect(origin: .zero, size: size),
@@ -24,9 +26,16 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
     window.delegate = self
     window.minSize = NSSize(width: 760, height: 540)
-    let view = NSHostingView(rootView: SettingsRoot(model: model, page: page))
+    // A hosting view installed directly as contentView can reset minSize
+    // to zero on every layout pass, even with empty sizingOptions. Leave
+    // sizing to AppKit and let the hosted pane fill its container.
+    let container = NSView(frame: NSRect(origin: .zero, size: size))
+    let view = NSHostingView(rootView: SettingsRoot(model: model, navigation: navigation))
     view.sizingOptions = []
-    window.contentView = view
+    view.frame = container.bounds
+    view.autoresizingMask = [.width, .height]
+    container.addSubview(view)
+    window.contentView = container
     window.center()
     if rememberFrame { window.setFrameAutosaveName("Wahoo Settings") }
   }
@@ -38,6 +47,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
   func windowDidBecomeKey(_ notification: Notification) {
     model.checkDesktopKeys()
+  }
+
+  @objc func findSettings(_ sender: Any?) {
+    guard window.isKeyWindow, window.attachedSheet == nil else { return }
+    navigation.field.selectText(sender)
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    navigation.cancel()
   }
 
   // Accessory applications have no default main menu. Provide the standard
@@ -68,6 +86,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
     edit.addItem(
       withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    edit.addItem(.separator())
+    edit.addItem(
+      withTitle: "Find Settings…", action: #selector(findSettings(_:)), keyEquivalent: "f")
     NSApp.mainMenu = bar
   }
 }
@@ -82,7 +103,7 @@ enum SettingsPage: String, CaseIterable {
 
   var symbol: String {
     switch self {
-    case .layout: "square.grid.2x2"
+    case .layout: "rectangle.split.2x2"
     case .rules: "macwindow.on.rectangle"
     case .keys: "keyboard"
     case .raycast: "command"
@@ -105,26 +126,38 @@ private struct SidebarMaterial: NSViewRepresentable {
 
 struct SettingsRoot: View {
   @ObservedObject var model: SettingsModel
-  @State var page: SettingsPage
+  @ObservedObject var navigation: SettingsNavigation
   @State private var hover: SettingsPage?
 
   var body: some View {
     HStack(spacing: 0) {
       sidebar
       Divider()
-      VStack(spacing: 0) {
-        switch page {
-        case .layout: LayoutSettings(model: model)
-        case .rules: RuleSettings(model: model)
-        case .keys: ShortcutSettings(model: model)
-        case .raycast: RaycastSettings(model: model)
-        case .general: GeneralSettings(model: model)
-        case .setup:
-          SetupSettings(model: model) { page = $0 }
+      ZStack(alignment: .top) {
+        // Keep the current pane alive while searching. Escape restores the
+        // same scroll position, preview count and expanded shortcut groups.
+        ScrollViewReader { reader in
+          detail
+            .environment(\.settingsTarget, navigation.jump?.target)
+            .task(id: navigation.jump) {
+              guard let jump = navigation.jump else { return }
+              await Task.yield()
+              guard !Task.isCancelled else { return }
+              reader.scrollTo(jump.target, anchor: .center)
+              do { try await Task.sleep(for: .seconds(1.6)) } catch { return }
+              if navigation.jump == jump { navigation.jump = nil }
+            }
+        }
+        .opacity(navigation.searching ? 0 : 1)
+        .allowsHitTesting(!navigation.searching)
+        .disabled(navigation.searching)
+        .accessibilityHidden(navigation.searching)
+        if navigation.searching {
+          SettingsResults(navigation: navigation, results: navigation.results)
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .background(Color(nsColor: .windowBackgroundColor))
+      .background(SettingsSurface.canvas)
     }
     .ignoresSafeArea()
     .onChange(of: model.issue) {
@@ -132,41 +165,101 @@ struct SettingsRoot: View {
     }
   }
 
+  private var detail: some View {
+    VStack(spacing: 0) {
+      switch navigation.page {
+      case .layout: LayoutSettings(model: model)
+      case .rules: RuleSettings(model: model)
+      case .keys: ShortcutSettings(model: model)
+      case .raycast: RaycastSettings(model: model)
+      case .general: GeneralSettings(model: model)
+      case .setup:
+        SetupSettings(model: model) { navigation.show($0) }
+      }
+    }
+  }
+
   private var sidebar: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      HStack(spacing: 9) {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 10) {
         Image(systemName: "square.grid.2x2.fill")
-          .font(.system(size: 18, weight: .medium))
+          .font(.system(size: 19, weight: .medium))
           .foregroundStyle(.white)
-          .frame(width: 33, height: 33)
+          .frame(width: 36, height: 36)
           .background(
             LinearGradient(
               colors: [
-                Color(red: 0.14, green: 0.76, blue: 0.87),
-                Color(red: 0.09, green: 0.34, blue: 0.89),
+                Color(red: 0.14, green: 0.77, blue: 0.88),
+                Color(red: 0.09, green: 0.32, blue: 0.9),
               ], startPoint: .topLeading, endPoint: .bottomTrailing),
             in: RoundedRectangle(cornerRadius: 9)
           )
+          .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.23)))
+          .shadow(color: .black.opacity(0.11), radius: 2, y: 1)
           .accessibilityHidden(true)
-        Text("Wahoo").font(.system(size: 20, weight: .bold, design: .rounded))
+        VStack(alignment: .leading, spacing: 1) {
+          Text("Wahoo").font(.system(size: 19, weight: .bold, design: .rounded))
+          Text("Settings").font(.callout).foregroundStyle(.secondary)
+        }
       }
-      .padding(.leading, 8).padding(.bottom, 22)
-      ForEach(SettingsPage.allCases, id: \.self) { item in
-        let selected = item == page
+      .padding(.leading, 8).padding(.bottom, 18)
+      SettingsSearchField(field: navigation.field)
+        .frame(height: 28).padding(.horizontal, 3)
+      navigationGroup("Windows", [.layout, .rules, .keys])
+      navigationGroup("App", [.general, .raycast, .setup])
+      Spacer(minLength: 8)
+      Divider().padding(.horizontal, 6).padding(.bottom, 10)
+      if let issue = model.issue {
+        IssueButton(issue: issue) { model.showingIssue = true }
+          .popover(isPresented: $model.showingIssue, arrowEdge: .trailing) {
+            IssueDetails(model: model)
+          }
+      } else {
+        HStack(spacing: 9) {
+          Circle().fill(model.paused ? Color.secondary : Color.green)
+            .frame(width: 8, height: 8)
+            .background(
+              (model.paused ? Color.secondary : Color.green).opacity(0.12),
+              in: Circle().inset(by: -4))
+          Text(model.paused ? "Paused" : "Active")
+            .font(.callout.weight(.medium))
+          Spacer()
+          Button {
+            model.togglePause?()
+          } label: {
+            Image(systemName: model.paused ? "play.fill" : "pause.fill")
+              .font(.caption).frame(width: 26, height: 26)
+              .background(.primary.opacity(0.07), in: Circle())
+          }
+          .buttonStyle(.plain)
+          .help(model.paused ? "Resume Wahoo" : "Pause Wahoo and release its shortcuts")
+          .accessibilityLabel(model.paused ? "Resume Wahoo" : "Pause Wahoo")
+        }
+        .padding(.horizontal, 11).frame(height: 34)
+      }
+    }
+    .padding(.horizontal, 12).padding(.top, 46).padding(.bottom, 13)
+    .frame(width: 196)
+    .background(SidebarMaterial())
+  }
+
+  private func navigationGroup(_ name: String, _ pages: [SettingsPage]) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(name).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        .padding(.leading, 10).padding(.bottom, 3).accessibilityAddTraits(.isHeader)
+      ForEach(pages, id: \.self) { item in
+        let selected = item == navigation.page && !navigation.searching
         Button {
-          page = item
+          navigation.show(item)
         } label: {
-          HStack(spacing: 9) {
-            Image(systemName: item.symbol)
-              .font(.system(size: 15, weight: .medium))
-              .foregroundStyle(selected ? Color.white : Color.accentColor)
-              .frame(width: 21)
+          HStack(spacing: 10) {
+            PageIcon(page: item, selected: selected)
             Text(item.rawValue).fontWeight(selected ? .semibold : .regular)
               .foregroundStyle(selected ? Color.white : Color.primary)
             Spacer(minLength: 0)
           }
-          .padding(.horizontal, 10)
-          .frame(height: 34)
+          .padding(.horizontal, 9)
+          .frame(height: 37)
           .contentShape(Rectangle())
           .background(
             selected ? Color.accentColor : Color.primary.opacity(hover == item ? 0.065 : 0),
@@ -177,38 +270,53 @@ struct SettingsRoot: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("page." + item.rawValue)
       }
-      Spacer()
-      Divider().padding(.horizontal, 6)
-      if let issue = model.issue {
-        IssueButton(issue: issue) { model.showingIssue = true }
-          .popover(isPresented: $model.showingIssue, arrowEdge: .trailing) {
-            IssueDetails(model: model)
-          }
-      } else {
-        HStack(spacing: 8) {
-          Circle().fill(model.paused ? Color.secondary : Color.green)
-            .frame(width: 8, height: 8)
-          Text(model.paused ? "Paused" : "Active")
-            .font(.callout.weight(.medium)).foregroundStyle(.secondary)
-          Spacer()
-          Button {
-            model.togglePause?()
-          } label: {
-            Image(systemName: model.paused ? "play.fill" : "pause.fill")
-              .font(.caption).frame(width: 24, height: 24)
-              .background(.primary.opacity(0.08), in: Circle())
-          }
-          .buttonStyle(.plain)
-          .help(model.paused ? "Resume Wahoo" : "Pause Wahoo and release its shortcuts")
-          .accessibilityLabel(model.paused ? "Resume Wahoo" : "Pause Wahoo")
-        }
-        .padding(.horizontal, 9).padding(.top, 9)
-      }
-    }
-    .padding(.horizontal, 12).padding(.top, 50).padding(.bottom, 18)
-    .frame(width: 184)
-    .background(SidebarMaterial())
+    }.padding(.top, 20)
   }
+}
+
+struct PageIcon: View {
+  let page: SettingsPage
+  var selected = false
+  private var color: Color {
+    switch page {
+    case .layout: .blue
+    case .rules: Color(red: 0.02, green: 0.58, blue: 0.62)
+    case .keys: .indigo
+    case .raycast: .pink
+    case .general: .gray
+    case .setup: Color(red: 0.10, green: 0.62, blue: 0.46)
+    }
+  }
+
+  var body: some View {
+    Image(systemName: page.symbol)
+      .font(.system(size: 13, weight: .semibold))
+      .foregroundStyle(.white).frame(width: 23, height: 23)
+      .background(
+        (selected ? Color.white.opacity(0.18) : color).gradient,
+        in: RoundedRectangle(cornerRadius: 6)
+      )
+      .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.white.opacity(0.14)))
+      .accessibilityHidden(true)
+  }
+}
+
+// Use native colors in sheets too, where AppKit can supply a different
+// appearance from the main window.
+enum SettingsSurface {
+  static let canvas = Color(
+    nsColor: NSColor(name: nil) { appearance in
+      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        ? NSColor(srgbRed: 0.102, green: 0.105, blue: 0.116, alpha: 1)
+        : NSColor(srgbRed: 0.963, green: 0.968, blue: 0.978, alpha: 1)
+    })
+  static let panel = Color(
+    nsColor: NSColor(name: nil) { appearance in
+      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        ? NSColor(srgbRed: 0.151, green: 0.157, blue: 0.170, alpha: 1) : .white
+    })
+  static let border = Color.primary.opacity(0.10)
+  static let inset: CGFloat = 24
 }
 
 struct PaneHeader<Accessory: View>: View {
@@ -220,11 +328,29 @@ struct PaneHeader<Accessory: View>: View {
   }
   var body: some View {
     HStack(spacing: 12) {
-      Text(title).font(.system(size: 23, weight: .bold)).accessibilityAddTraits(.isHeader)
-      Spacer()
+      Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
+        .fixedSize()
+      Spacer(minLength: 0)
       accessory()
     }
-    .frame(height: 32).padding(.top, 32).padding(.horizontal, 28).padding(.bottom, 18)
+    .frame(height: 32).padding(.top, 30).padding(.horizontal, SettingsSurface.inset).padding(
+      .bottom, 14
+    )
+    .overlay(alignment: .bottom) { Divider() }
+  }
+}
+
+struct SettingsScroll<Content: View>: View {
+  var spacing: CGFloat = 0
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: spacing) { content() }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, SettingsSurface.inset)
+        .padding(.top, 18).padding(.bottom, 24)
+    }
   }
 }
 
@@ -234,11 +360,8 @@ struct PreferenceBox<Content: View>: View {
     VStack(spacing: 0) { content() }
       .padding(.horizontal, 15)
       .frame(maxWidth: .infinity)
-      .background(
-        Color(nsColor: .controlBackgroundColor).opacity(0.72),
-        in: RoundedRectangle(cornerRadius: 13)
-      )
-      .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.primary.opacity(0.09)))
+      .background(SettingsSurface.panel, in: RoundedRectangle(cornerRadius: 12))
+      .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(SettingsSurface.border))
   }
 }
 
@@ -252,25 +375,44 @@ struct PreferenceRow<Control: View>: View {
     self.control = control
   }
   var body: some View {
-    HStack(spacing: 16) {
+    HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
-        Text(title)
+        Text(title).fontWeight(.medium)
         if let detail {
           Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(
             horizontal: false, vertical: true)
         }
       }
-      Spacer(minLength: 6)
-      control()
+      Spacer(minLength: 4)
+      control().fixedSize()
     }
-    .padding(.vertical, 10).frame(minHeight: 46)
+    .padding(.vertical, 11).frame(minHeight: 46)
   }
 }
 
 struct SectionLabel: View {
   let text: String
-  init(_ text: String) { self.text = text }
+  let symbol: String?
+  init(_ text: String, symbol: String? = nil) {
+    self.text = text
+    self.symbol = symbol
+  }
   var body: some View {
-    Text(text).fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+    HStack(spacing: 6) {
+      if let symbol {
+        Image(systemName: symbol).foregroundStyle(Color.accentColor)
+          .frame(width: 17).accessibilityHidden(true)
+      }
+      Text(text).font(.headline).accessibilityAddTraits(.isHeader)
+    }
+  }
+}
+
+struct SettingLabelStyle: LabelStyle {
+  func makeBody(configuration: LabelStyleConfiguration) -> some View {
+    HStack(spacing: 7) {
+      configuration.icon.foregroundStyle(Color.accentColor)
+      configuration.title
+    }
   }
 }

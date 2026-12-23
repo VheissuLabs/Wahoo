@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.1/Wahoo-0.4.1.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.1/Wahoo-0.4.1.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.5.0/Wahoo-0.5.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.5.0/Wahoo-0.5.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.4.1](docs/changes.md#041)** · The direction control appears only when you select Pinwheel. Wahoo remembers your [Mirrored](#reverse-pinwheel) or Clockwise choice when you switch layouts.
+**[New in 0.5.0](docs/changes.md#050)** · Press **⌘F** in [Settings](#find-a-setting) to find controls, shortcuts and Raycast commands. Preview your focus border as you adjust it.
 
 [New in 0.3.0](docs/changes.md#030) · Tall, Wide and Centered keep your main window in a [primary pane](docs/configuration.md#primary-panes). Fib is now called Pinwheel. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
 
@@ -44,7 +44,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.1/Wahoo-0.4.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.4.1/Wahoo-0.4.1.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.5.0/Wahoo-0.5.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.5.0/Wahoo-0.5.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -59,6 +59,32 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 
 > **Before you start**
 > Global shortcuts can take over combinations you use in other apps, including ⌘1–9 for browser tabs and ⇧⌘3–5 for screenshots. Remap or disable individual shortcuts under **Settings → Shortcuts**. You can also turn off whole groups. If a combination is already in use, Wahoo reports the conflict.
+
+## Find a setting
+
+Open **Settings** from Wahoo’s four-tile menu. Click **Search settings** or press **⌘F**. Type a few words, use **↑** and **↓** to choose a match, then press **Return**. Wahoo opens the right pane and briefly outlines the result. **Escape** in the search field returns you to the same place without changing your settings.
+
+| Try searching for | Where you land |
+| --- | --- |
+| `edgePadding` | **Layout → Spacing**, including point and pixel margins |
+| `opacity` | **Layout → Outlines**, with a live sample of your color and opacity |
+| `bottom left` | The expanded **Stack in a lower corner** shortcut group |
+| `cmd+shift+5` | The action currently assigned to that combination, if any |
+| `Raycast stack window at bottom left` | The exact command in **Raycast → Available actions** |
+
+<details>
+<summary>See the two results for “bottom left”</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/search-dark.png">
+  <img src="docs/search-light.png" alt="Settings search showing the Bottom left shortcut and its matching Raycast command" width="760">
+</picture>
+
+The first result opens the shortcut group. The second shows the command name in Raycast settings. Neither action moves a window.
+
+</details>
+
+To find an app or a saved window title, use **Filter apps or titles** in **Window Rules**. Sidebar search skips those names. [What Wahoo reads and stores](docs/trust.md)
 
 ## Shortcuts
 
@@ -140,7 +166,7 @@ With the default clockwise order, focus window 3 and press **Control–Option–
 
 The outline follows the focused window, including floating windows. When a small suggestion strip crosses the border, Wahoo clears the covered segment until the strip closes. macOS draws larger menus and floating windows above the border, so their transparent margins leave the outline visible. When you drag a window, the full outline marks the drop target. After you release, it returns to the focused window. Pausing Wahoo hides both indicators.
 
-Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. **Reset Color** restores the macOS accent color.
+Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. The sample draws two example windows so you can see the result while Settings is in front. **Reset Color** restores the macOS accent color.
 
 Turn on **Hide when alone** to suppress the focus outline on a desktop with just one visible window. Both floating and tiled windows count. The drop target remains available.
 

@@ -36,6 +36,7 @@ func trace(_ message: String) { print(message) }
     app.finishLaunching()
     let output = CommandLine.arguments.dropFirst().first { $0 != "--interact" }
       .map { URL(fileURLWithPath: $0) }
+    try checkSettingsSearch(output: output, interactive: interactive)
     try checkOutline(output)
     checkFocus()
     try checkIssues(output: output, interactive: interactive)
@@ -64,7 +65,7 @@ func trace(_ message: String) { print(message) }
         let owner = SettingsWindow(model: model, page: page, rememberFrame: false)
         let window = owner.window
         if output != nil && !interactive {
-          if page == .layout { window.setContentSize(NSSize(width: 824, height: 900)) }
+          if page == .layout { window.setContentSize(NSSize(width: 824, height: 1030)) }
           if page == .keys { window.setContentSize(NSSize(width: 824, height: 700)) }
         }
         window.appearance = NSAppearance(named: appearance)
@@ -73,6 +74,8 @@ func trace(_ message: String) { print(message) }
         window.orderBack(nil)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.18))
         view.layoutSubtreeIfNeeded()
+        let minimum = NSSize(width: 760, height: 540)
+        precondition(window.minSize == minimum, "Lost the minimum size on \(page.rawValue)")
         precondition(view.bounds.width >= 760 && view.bounds.height >= 540)
         precondition(!window.isKeyWindow)
         func capture(_ base: String) throws {
@@ -80,7 +83,13 @@ func trace(_ message: String) { print(message) }
           let name = base + (appearance == .aqua ? "-light" : "-dark")
           let path = output.appendingPathComponent("\(name).png")
           view.layoutSubtreeIfNeeded()
-          let pixels = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+          precondition(
+            window.minSize == minimum && view.bounds.width >= minimum.width
+              && view.bounds.height >= minimum.height,
+            "Invalid bounds for \(name) after resize")
+          guard let pixels = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            preconditionFailure("Could not draw \(name) at \(view.bounds.size)")
+          }
           view.cacheDisplay(in: view.bounds, to: pixels)
           try pixels.representation(using: .png, properties: [:])!.write(to: path)
         }
@@ -104,12 +113,20 @@ func trace(_ message: String) { print(message) }
           }
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           try capture("Layout-edges")
-          window.setContentSize(NSSize(width: 760, height: 540))
+          window.setContentSize(minimum)
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           try capture("Layout-compact")
           model.preferences.edgePadding = nil
           window.setContentSize(NSSize(width: 824, height: 664))
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+        }
+        if !interactive && (output == nil || page != .layout) {
+          // Run the resize regression during make test too. A hosting view
+          // can drop the minimum on a later layout pass after first display.
+          window.setContentSize(minimum)
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          precondition(window.minSize == minimum && view.bounds.size == minimum)
+          try capture(page.rawValue.replacingOccurrences(of: " ", with: "") + "-compact")
         }
         if interactive {
           if page == .layout {
@@ -175,6 +192,166 @@ func trace(_ message: String) { print(message) }
       }
     }
     print("Settings window checks passed without taking focus")
+  }
+
+  @MainActor static func checkSettingsSearch(output: URL?, interactive: Bool) throws {
+    let model = SettingsModel()
+    var changes = 0
+    model.preferencesChanged = { _, _ in changes += 1 }
+    model.activeKeys = model.preferences.assignedKeys.count
+    let owner = SettingsWindow(model: model, page: .general, rememberFrame: false)
+    let nav = owner.navigation
+    let window = owner.window
+    let field = nav.field
+    let editor = NSTextView()
+    let view = window.contentView!
+    prepareFixture(window)
+    window.setContentSize(NSSize(width: 760, height: 540))
+    window.orderBack(nil)
+    defer { window.close() }
+    func settle() {
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.14))
+      view.layoutSubtreeIfNeeded()
+    }
+    func type(_ query: String) {
+      field.stringValue = query
+      nav.controlTextDidChange(
+        Notification(name: NSControl.textDidChangeNotification, object: field))
+    }
+    func send(_ command: Selector) {
+      precondition(nav.control(field, textView: editor, doCommandBy: command))
+    }
+    func capture(_ name: String) throws {
+      guard let output, !interactive else { return }
+      for style in [NSAppearance.Name.aqua, .darkAqua] {
+        window.appearance = NSAppearance(named: style)
+        settle()
+        let pixels = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: pixels)
+        let file = name + (style == .aqua ? "-light.png" : "-dark.png")
+        try pixels.representation(using: .png, properties: [:])!.write(
+          to: output.appendingPathComponent(file))
+      }
+    }
+    settle()
+    // Exercise the native field editor locally without a key window,
+    // synthetic events, or changing the foreground app.
+    precondition(window.makeFirstResponder(field) && !window.isKeyWindow)
+    if let input = field.currentEditor() as? NSTextView {
+      input.insertText("spacing", replacementRange: input.selectedRange())
+      settle()
+      precondition(nav.query == "spacing" && nav.results.first?.id == .spacing)
+      input.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+      settle()
+      precondition(!nav.searching && field.stringValue.isEmpty && !window.isKeyWindow)
+      print("Native search field editing and Escape passed")
+    }
+    for (query, target) in [
+      ("edgePadding", SettingsTarget.spacing), ("  pAdDinG  ", .spacing),
+      ("layout opacity", .outlines), ("outlineColor", .outlines), ("mouse", .mouse),
+      ("mirror", .layouts), ("tall", .primary), ("desktopLayouts", .desktops),
+      ("import", .configuration), ("bottom left", .shortcut(.stack)),
+      ("ctrl+option+shift+h", .shortcut(.stack)), ("⌘⇧7", .shortcut(.move)),
+      ("cmd+shift+5", .shortcut(.move)),
+      ("undoLayout", .shortcut(.changes)), ("desktop 7", .shortcut(.desktop)),
+      ("script directory", .scripts), ("diagnostics", .access), ("brew", .updates),
+    ] {
+      type(query)
+      precondition(nav.results.first?.id == target, "Unexpected match for \(query)")
+    }
+    type("bottom left")
+    precondition(nav.results.first?.subtitle.contains("Bottom left") == true)
+    type("shift+option+ctrl+h")
+    precondition(nav.results.map(\.id) == [.shortcut(.stack)])
+    type("Raycast stack window at bottom left")
+    precondition(nav.results.map(\.id) == [.command("stack.left")])
+    let commandIDs = CommandGroup.allCases.flatMap(\.actions).map(\.id)
+    precondition(commandIDs.sorted() == RaycastAction.all.map(\.id).sorted())
+    for command in RaycastAction.all {
+      let results = SettingsResult.matching(
+        "Raycast " + command.title, preferences: model.preferences)
+      precondition(results.first?.id == .command(command.id), "Missing command \(command.title)")
+    }
+    let config = try JSONSerialization.jsonObject(with: Configuration().encoded()) as! [String: Any]
+    for field in Array(config.keys) + [
+      "desktopLayouts", "edgePadding", "pinwheelDirection", "primaryPanes",
+    ] {
+      let results = SettingsResult.matching(field, preferences: model.preferences)
+      precondition(!results.isEmpty, "Missing setting \(field)")
+    }
+    print("All Raycast command titles and configuration fields are searchable")
+    let special = Hotkey.all.first { $0.id == "stack.left" }!
+    var preferences = Preferences()
+    preferences.bind(special, to: KeyChord("cmd+ctrl+f7"))
+    precondition(
+      SettingsResult.matching("ctrl+cmd+f7", preferences: preferences).first?.id
+        == .shortcut(.stack))
+    precondition(SettingsResult.matching("⌃⌥⇧H", preferences: preferences).isEmpty)
+    for key in Hotkey.all {
+      precondition(
+        SettingsResult.matching(key.id, preferences: preferences).contains {
+          $0.id == .shortcut(ShortcutGroup(key))
+        })
+    }
+    type("   ")
+    precondition(!nav.searching)
+    type("no-such-setting")
+    send(#selector(NSResponder.moveDown(_:)))
+    send(#selector(NSResponder.insertNewline(_:)))
+    precondition(nav.results.isEmpty && nav.page == .general && nav.searching)
+    try capture("Search-empty")
+    type("window")
+    settle()
+    precondition(nav.results.count > 2)
+    send(#selector(NSResponder.moveDown(_:)))
+    precondition(nav.selected == 1)
+    try capture("Search")
+    send(#selector(NSResponder.moveUp(_:)))
+    precondition(nav.selected == 0)
+    send(#selector(NSResponder.cancelOperation(_:)))
+    precondition(!nav.searching && nav.page == .general && field.stringValue.isEmpty)
+    type("outline opacity")
+    send(#selector(NSResponder.insertNewline(_:)))
+    settle()
+    precondition(!nav.searching && nav.page == .layout && nav.jump?.target == .outlines)
+    try capture("Search-outlines")
+    type("bottom left")
+    settle()
+    try capture("Search-corner")
+    if interactive {
+      try runProbe("SearchStack")
+    } else {
+      send(#selector(NSResponder.insertNewline(_:)))
+    }
+    settle()
+    precondition(nav.page == .keys && !nav.searching && nav.jump?.target == .shortcut(.stack))
+    try capture("Search-stack")
+    type("maximize")
+    send(#selector(NSResponder.insertNewline(_:)))
+    settle()
+    precondition(nav.jump?.target == .shortcut(.changes))
+    if interactive { try runProbe("SearchMaximize") }
+    try capture("Search-maximize")
+    type("Raycast stack window at bottom left")
+    send(#selector(NSResponder.insertNewline(_:)))
+    settle()
+    precondition(nav.page == .raycast && nav.jump?.target == .command("stack.left"))
+    try capture("Search-command")
+    if interactive { try runProbe("SearchRaycast") }
+    precondition(!window.isKeyWindow && changes == 0)
+    precondition(model.preferences == Preferences())
+    if output != nil && !interactive {
+      model.preferences.showFocusOutline = false
+      model.preferences.outlineColor = .systemTeal
+      model.preferences.outlineOpacity = 65
+      nav.show(.layout, target: .outlines)
+      try capture("Outlines-drop")
+      model.preferences.showDropOutline = false
+      try capture("Outlines-hidden")
+    }
+    print(
+      "Settings search, navigation, shortcut lookup and cancellation passed without editing preferences"
+    )
   }
 
   @MainActor static func checkPreviews() {
@@ -278,6 +455,10 @@ func trace(_ message: String) { print(message) }
   }
 
   @MainActor static func runProbe(_ page: String) throws {
+    guard desktopSessionAvailable() else {
+      print("Desktop unavailable before \(page). Unlock the Mac and rerun the Settings checks.")
+      exit(2)
+    }
     let probe = Process()
     probe.executableURL = Bundle.main.executableURL!.deletingLastPathComponent()
       .appendingPathComponent("settings-probe")
@@ -285,6 +466,12 @@ func trace(_ message: String) { print(message) }
     try probe.run()
     while probe.isRunning { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
     if probe.terminationStatus != 0 {
+      if !desktopSessionAvailable() {
+        print(
+          "Desktop became unavailable during \(page). Unlock the Mac and rerun the Settings checks."
+        )
+        exit(2)
+      }
       print("Probe failed on \(page) with \(probe.terminationStatus)")
       exit(1)
     }
@@ -373,7 +560,7 @@ func trace(_ message: String) { print(message) }
     model.configError = "Invalid file at /Users/private/config.json"
     func sample() -> SupportSummary {
       SupportSummary(
-        model: model, installation: .homebrew, version: "0.4.1",
+        model: model, installation: .homebrew, version: "0.5.0",
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
@@ -385,7 +572,7 @@ func trace(_ message: String) { print(message) }
     precondition(summary.text.contains("Pinwheel direction clockwise"))
     model.preferences.pinwheelDirection = .mirrored
     precondition(sample().text.contains("Pinwheel direction mirrored"))
-    precondition(summary.text.contains("0.4.1 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("0.5.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
     precondition(summary.text.contains("31 of 32 active · conflicts 1"))
     precondition(
       summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))

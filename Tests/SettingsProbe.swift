@@ -124,6 +124,20 @@ case "Layout":
   press("AXCheckBox", "Hide focus outline for a single window")
   press("AXCheckBox", "Show focused window outline")
   press("AXCheckBox", "Show drop target outline")
+case "SearchRaycast":
+  guard
+    nodes(window).contains(where: {
+      read($0, "AXValue") as? String == "Stack Window at Bottom Left"
+    })
+  else {
+    print("Search did not reveal the requested command")
+    exit(10)
+  }
+case "SearchStack":
+  press("AXButton", "result.Stack in a lower corner")
+  _ = control("AXButton", "Change Stack in a lower corner Bottom left")
+case "SearchMaximize":
+  _ = control("AXButton", "Change Arrange window Maximize or restore")
 case "Window Rules": press("AXRadioButton", "Tile")
 case "Shortcuts":
   press("AXCheckBox", "Switch desktops")
@@ -165,7 +179,21 @@ case "Cancel": press("AXButton", "Cancel")
 case "Restore":
   press("AXButton", "Restore Default")
   press("AXButton", "Save")
-case "Raycast": press("AXCheckBox", "Enable Raycast commands")
+case "Raycast":
+  for (name, title) in [
+    ("Desktops and displays", "Move Window to Desktop 4"),
+    ("Arrange windows", "Make Window Primary"),
+    ("Layouts and Settings", "Open Wahoo Settings"),
+  ] {
+    press("AXButton", "raycast." + name)
+    guard nodes(window).contains(where: { read($0, "AXValue") as? String == title }) else {
+      print("Missing command in \(name)")
+      exit(9)
+    }
+    press("AXButton", "raycast." + name)
+  }
+  precondition(read(control("AXCheckBox", "Enable Raycast commands"), "AXValue") as? Int == 0)
+  press("AXCheckBox", "Enable Raycast commands")
 case "Setup":
   press("AXButton", "setup.check")
   press("AXButton", "setup.shortcuts")

@@ -11,6 +11,15 @@ final class OutlineView: NSView {
   override func draw(_ dirtyRect: NSRect) {
     NSColor.clear.setFill()
     dirtyRect.fill(using: .copy)
+    Self.drawRing(in: bounds, color: color)
+    // A translucent popup can show all three strokes through its background
+    // even when macOS has ordered it above the focus ring.
+    NSColor.clear.setFill()
+    for rect in cutouts { rect.fill(using: .copy) }
+  }
+
+  // The Settings sample uses the same three strokes on its own background.
+  static func drawRing(in bounds: CGRect, color: NSColor) {
     let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 3, dy: 3), xRadius: 18, yRadius: 18)
     func stroke(_ ink: NSColor, width: CGFloat) {
       ink.setStroke()
@@ -20,10 +29,6 @@ final class OutlineView: NSView {
     stroke(.black.withAlphaComponent(0.52), width: 6)
     stroke(.white.withAlphaComponent(0.68), width: 4.5)
     stroke(color, width: 3.5)
-    // A translucent popup can show all three strokes through its background
-    // even when macOS has ordered it above the focus ring.
-    NSColor.clear.setFill()
-    for rect in cutouts { rect.fill(using: .copy) }
   }
 }
 

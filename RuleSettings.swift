@@ -41,7 +41,9 @@ struct RuleSettings: View {
     PaneHeader("Window Rules") {
       HStack(spacing: 6) {
         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-        TextField("Search rules", text: $query).textFieldStyle(.plain)
+        TextField("Filter apps or titles", text: $query).textFieldStyle(.plain)
+          .accessibilityLabel("Filter apps or titles")
+          .onExitCommand { query = "" }
         if !query.isEmpty {
           Button {
             query = ""
@@ -51,8 +53,9 @@ struct RuleSettings: View {
           .buttonStyle(.plain).accessibilityLabel("Clear search")
         }
       }
-      .padding(.horizontal, 9).frame(width: 160, height: 27)
-      .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+      .padding(.horizontal, 9).frame(width: 174, height: 26)
+      .background(SettingsSurface.panel, in: Capsule())
+      .overlay(Capsule().strokeBorder(SettingsSurface.border))
       Menu {
         Button("Choose Application…") { chooseApp() }
         if !running.isEmpty {
@@ -65,32 +68,33 @@ struct RuleSettings: View {
         Label("Add Rule", systemImage: "plus")
       }.fixedSize().disabled(!model.rulesReadable)
         .help("Choose a running app or browse for another application")
+        .settingsTarget(.rules)
     }
-    ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
-        if let error = model.ruleError ?? pickerError {
-          Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-        }
+    SettingsScroll(spacing: 16) {
+      if let error = model.ruleError ?? pickerError {
+        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+      }
+      Text(
+        "Windows tile by default. An exact title takes priority over an app rule."
+      )
+      .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      if !custom.isEmpty { rows("Your rules", custom, builtIn: false) }
+      if !builtIns.isEmpty { rows("Floats by default", builtIns, builtIn: true) }
+      if custom.isEmpty && builtIns.isEmpty {
+        ContentUnavailableView {
+          Label("No matching rules", systemImage: "magnifyingglass")
+        } description: {
+          Text("Filter by app name, bundle ID or window title.")
+        } actions: {
+          Button("Clear Filter") { query = "" }
+        }.padding(.top, 54)
+      }
+      if query.isEmpty {
         Text(
-          "Windows tile unless a rule says otherwise. An exact title takes priority over its app."
+          "Settings and Preferences windows usually float. Fixed-size windows stay outside the layout."
         )
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        if !custom.isEmpty { rows("Your rules", custom, builtIn: false) }
-        if !builtIns.isEmpty { rows("Floats by default", builtIns, builtIn: true) }
-        if custom.isEmpty && builtIns.isEmpty {
-          VStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
-            Text("No matching rules").font(.headline)
-            Button("Clear Search") { query = "" }
-          }.frame(maxWidth: .infinity).padding(.top, 78)
-        }
-        if query.isEmpty {
-          Text(
-            "Settings and Preferences windows usually float. Fixed-size windows stay outside the layout."
-          )
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-      }.padding(.horizontal, 28).padding(.bottom, 24)
+      }
     }
     .onAppear { updateApps() }
     .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -106,7 +110,11 @@ struct RuleSettings: View {
 
   private func rows(_ header: String, _ list: [PlacementRule], builtIn: Bool) -> some View {
     VStack(alignment: .leading, spacing: 9) {
-      SectionLabel(header)
+      HStack {
+        SectionLabel(header)
+        Text("\(list.count)").font(.callout.weight(.medium)).monospacedDigit().foregroundStyle(
+          .secondary)
+      }
       PreferenceBox {
         ForEach(Array(list.enumerated()), id: \.element.identity) { index, rule in
           if index > 0 { Divider() }
@@ -160,7 +168,7 @@ private struct RuleRow: View {
     HStack(spacing: 11) {
       ApplicationIcon(bundle: rule.key)
       VStack(alignment: .leading, spacing: 2) {
-        Text(rule.app).lineLimit(1)
+        Text(rule.app).fontWeight(.medium).lineLimit(1)
         if let title = rule.title {
           Text(title).lineLimit(1).truncationMode(.middle).font(.callout).foregroundStyle(
             .secondary
@@ -168,6 +176,18 @@ private struct RuleRow: View {
         }
       }.help(rule.key)
       Spacer(minLength: 4)
+      if saved {
+        Button {
+          edit(rule, true)
+        } label: {
+          Image(systemName: builtIn ? "arrow.counterclockwise" : "minus.circle")
+            .frame(width: 19, height: 20)
+        }
+        .buttonStyle(.plain).foregroundStyle(.secondary)
+        .help(builtIn ? "Restore default" : "Remove rule")
+        .accessibilityLabel((builtIn ? "Restore default for " : "Remove rule for ") + rule.app)
+
+      }
       Picker(
         "Placement for " + rule.app,
         selection: Binding(
@@ -182,16 +202,6 @@ private struct RuleRow: View {
         Text("Tile").tag(Placement.tile)
       }
       .labelsHidden().pickerStyle(.segmented).frame(width: 120)
-      Button {
-        edit(rule, true)
-      } label: {
-        Image(systemName: builtIn ? "arrow.counterclockwise" : "minus.circle")
-          .frame(width: 19, height: 20)
-      }
-      .buttonStyle(.plain).foregroundStyle(.secondary)
-      .help(builtIn ? "Restore default" : "Remove rule")
-      .accessibilityLabel((builtIn ? "Restore default for " : "Remove rule for ") + rule.app)
-      .disabled(!saved).opacity(saved ? 1 : 0)
     }
     .padding(.vertical, 8).frame(minHeight: 45)
   }
@@ -205,7 +215,10 @@ private struct ApplicationIcon: View {
       if let icon {
         Image(nsImage: icon).resizable()
       } else {
-        Image(systemName: "app.dashed").font(.title2).foregroundStyle(.secondary)
+        Image(systemName: "macwindow").font(.system(size: 13, weight: .medium))
+          .foregroundStyle(.secondary)
+          .frame(width: 22, height: 22)
+          .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
       }
     }.frame(width: 26, height: 26).accessibilityHidden(true)
       .task(id: bundle) {

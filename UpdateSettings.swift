@@ -53,7 +53,7 @@ struct UpdateSettings: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 9) {
-      SectionLabel("Updates")
+      SectionLabel("Updates", symbol: "arrow.down.circle")
       PreferenceBox {
         switch installation {
         case .homebrew:

@@ -14,31 +14,40 @@ struct LayoutSettings: View {
   var body: some View {
     PaneHeader("Layout") {
       HStack(spacing: 8) {
-        Text("Preview").foregroundStyle(.secondary)
+        Text("Preview").font(.callout.weight(.medium)).foregroundStyle(.secondary)
         Slider(
           value: Binding(get: { Double(count) }, set: { count = Int($0.rounded()) }),
           in: 1...10, step: 1
         )
-        .frame(width: 138)
+        .frame(width: 125)
         .accessibilityLabel("Preview windows")
         .accessibilityValue(count == 1 ? "1 window" : "\(count) windows")
         .help("Preview 1 to 10 windows without changing your desktop")
-        Text("\(count)").monospacedDigit().frame(width: 18, alignment: .trailing)
+        Text("\(count)").font(.callout.weight(.semibold)).monospacedDigit()
+          .frame(width: 24, height: 22)
+          .background(.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 6))
           .accessibilityHidden(true)
       }.fixedSize()
-      Button(
-        prefs.desktopLayouts.isEmpty ? "Desktops…" : "Desktops (\(prefs.desktopLayouts.count))…"
-      ) {
+      Button {
         model.checkDesktopKeys()
         showDesktops = true
-      }.accessibilityLabel("Desktop layouts")
+      } label: {
+        Label(
+          prefs.desktopLayouts.isEmpty ? "Desktops…" : "Desktops (\(prefs.desktopLayouts.count))…",
+          systemImage: "rectangle.on.rectangle")
+      }.fixedSize().accessibilityLabel("Desktop layouts").settingsTarget(.desktops)
     }
-    ScrollView {
-      VStack(alignment: .leading, spacing: 11) {
+    SettingsScroll(spacing: 18) {
+      VStack(spacing: 11) {
         choices(primary: false)
         if prefs.layout == .pinwheel {
           HStack {
-            Text("Pinwheel direction").font(.callout.weight(.medium))
+            Label(
+              "Pinwheel direction",
+              systemImage: prefs.pinwheelDirection == .clockwise
+                ? "arrow.clockwise" : "arrow.counterclockwise"
+            )
+            .fontWeight(.medium).labelStyle(SettingLabelStyle())
             Spacer()
             Picker("Pinwheel direction", selection: $model.preferences.pinwheelDirection) {
               ForEach(PinwheelDirection.allCases, id: \.self) { direction in
@@ -47,35 +56,37 @@ struct LayoutSettings: View {
             }
             .labelsHidden().pickerStyle(.segmented).fixedSize()
             .help("Mirror left and right on every desktop using Pinwheel.")
-          }
+          }.padding(.horizontal, 3)
         }
+      }.settingsTarget(.layouts)
+      VStack(spacing: 9) {
         HStack {
           SectionLabel("Primary layouts")
           Spacer()
           Button("Adjust panes…") { showPanes = true }.buttonStyle(.link)
             .help("Set the size and position of the first window in each primary layout")
-        }.padding(.top, 3)
+        }
         choices(primary: true)
-        SpacingSettings(model: model)
-        VStack(alignment: .leading, spacing: 7) {
-          SectionLabel("Mouse")
-          PreferenceBox {
-            PreferenceRow("Drag a tiled window", optionHint) {
-              Picker("Drag a tiled window", selection: $model.preferences.drag) {
-                ForEach(DragBehavior.allCases, id: \.self) { mode in
-                  Text(mode.rawValue).tag(mode)
-                }
-              }.labelsHidden().frame(width: 133)
-            }
-            Divider()
-            PreferenceRow("Drag an inside edge to resize adjacent tiles") {
-              Toggle("Resize tiles", isOn: $model.preferences.dragToResize)
-                .labelsHidden().toggleStyle(.switch)
-            }
+      }.settingsTarget(.primary)
+      SpacingSettings(model: model).settingsTarget(.spacing)
+      VStack(alignment: .leading, spacing: 9) {
+        SectionLabel("Mouse", symbol: "computermouse")
+        PreferenceBox {
+          PreferenceRow("Drag a tiled window", optionHint) {
+            Picker("Drag a tiled window", selection: $model.preferences.drag) {
+              ForEach(DragBehavior.allCases, id: \.self) { mode in
+                Text(mode.rawValue).tag(mode)
+              }
+            }.labelsHidden().frame(width: 133)
+          }
+          Divider()
+          PreferenceRow("Drag an inside edge to resize adjacent tiles") {
+            Toggle("Resize tiles", isOn: $model.preferences.dragToResize)
+              .labelsHidden().toggleStyle(.switch)
           }
         }
-        OutlineSettings(model: model)
-      }.padding(.horizontal, 28).padding(.bottom, 18)
+      }.settingsTarget(.mouse)
+      OutlineSettings(model: model).settingsTarget(.outlines)
     }.sheet(isPresented: $showDesktops) {
       DesktopLayoutSettings(model: model) { showDesktops = false }
     }.sheet(isPresented: $showPanes) {
@@ -149,23 +160,32 @@ private struct OutlineSettings: View {
   private var prefs: Preferences { model.preferences }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      SectionLabel("Outlines")
+    VStack(alignment: .leading, spacing: 9) {
+      SectionLabel("Outlines", symbol: "rectangle.dashed")
       PreferenceBox {
-        HStack(spacing: 16) {
-          Toggle("Focused window", isOn: $model.preferences.showFocusOutline)
-            .accessibilityLabel("Show focused window outline")
+        HStack(spacing: 22) {
+          OutlineSample(prefs: prefs)
+          VStack(spacing: 10) {
+            option(
+              "Focused window", "Show focused window outline", $model.preferences.showFocusOutline
+            )
             .help("Follow the focused window, tiled or floating")
-          Divider().frame(height: 22)
-          Toggle("Drop target", isOn: $model.preferences.showDropOutline)
-            .accessibilityLabel("Show drop target outline")
-            .help("Preview swaps, stacking and edge drops")
-          Spacer(minLength: 0)
-          if prefs.outlineRGB != nil {
-            Button("Reset Color") { model.preferences.resetOutlineColor() }
-              .buttonStyle(.link).controlSize(.small)
-              .help("Use the macOS accent color")
-          }
+            option(
+              "Hide when alone", "Hide focus outline for a single window",
+              $model.preferences.hideFocusWhenAlone
+            )
+            .disabled(!prefs.showFocusOutline)
+            .help(
+              "Hide the focus outline when only one window is visible on this desktop. Floating windows count too."
+            )
+            Divider()
+            option("Drop target", "Show drop target outline", $model.preferences.showDropOutline)
+              .help("Preview swaps, stacking and edge drops")
+          }.toggleStyle(.switch)
+        }.padding(.vertical, 14)
+        Divider()
+        HStack(spacing: 10) {
+          Text("Color").fontWeight(.medium)
           ColorPicker(
             "Outline color",
             selection: Binding(
@@ -175,35 +195,95 @@ private struct OutlineSettings: View {
           )
           .labelsHidden().fixedSize().help("Choose the color for both outlines")
           .accessibilityLabel("Outline color")
-        }
-        .toggleStyle(.switch).frame(minHeight: 46)
-        Divider()
-        HStack(spacing: 10) {
-          Toggle("Hide when alone", isOn: $model.preferences.hideFocusWhenAlone)
-            .toggleStyle(.switch)
-            .disabled(!prefs.showFocusOutline)
-            .accessibilityLabel("Hide focus outline for a single window")
-            .help(
-              "Hide the focus outline when only one window is visible on this desktop. Floating windows count too."
-            )
+          if prefs.outlineRGB != nil {
+            Button("Reset Color") { model.preferences.resetOutlineColor() }
+              .buttonStyle(.link).controlSize(.small)
+              .help("Use the macOS accent color")
+          }
           Spacer(minLength: 6)
-          Text("Opacity")
+          Text("Opacity").fontWeight(.medium)
           Slider(
             value: Binding(
               get: { Double(prefs.outlineOpacity) },
               set: { model.preferences.outlineOpacity = Int($0.rounded()) }
-            ),
-            in: 0...100
+            ), in: 0...100
           )
-          .frame(width: 138)
+          .frame(width: 156)
           .accessibilityLabel("Outline opacity")
           .accessibilityValue("\(prefs.outlineOpacity) percent")
           .help("Adjust both the focused window and drop target outlines")
           Text("\(prefs.outlineOpacity)%").monospacedDigit().frame(width: 40, alignment: .trailing)
-        }
-        .frame(minHeight: 46)
+        }.frame(minHeight: 46)
       }
     }
+  }
+
+  private func option(_ title: String, _ label: String, _ value: Binding<Bool>) -> some View {
+    HStack {
+      Text(title)
+      Spacer()
+      Toggle(label, isOn: value).labelsHidden()
+    }
+  }
+}
+
+private struct OutlineSample: View {
+  let prefs: Preferences
+
+  var body: some View {
+    ZStack {
+      LinearGradient(
+        colors: [
+          Color(red: 0.11, green: 0.29, blue: 0.66),
+          Color(red: 0.24, green: 0.67, blue: 0.85),
+          Color(red: 0.38, green: 0.79, blue: 0.73),
+        ], startPoint: .bottomLeading, endPoint: .topTrailing)
+      exampleWindow.opacity(0.72).offset(x: 21, y: -9)
+      exampleWindow.overlay {
+        if prefs.showFocusOutline || prefs.showDropOutline {
+          Image(nsImage: ring)
+            .opacity(Double(prefs.outlineOpacity) / 100)
+        }
+      }.offset(x: -13, y: 7)
+      if !prefs.showFocusOutline && prefs.showDropOutline {
+        Image(systemName: "cursorarrow").font(.title.bold())
+          .foregroundStyle(.white).shadow(radius: 2).offset(x: 35, y: 22)
+      }
+    }
+    .frame(width: 176, height: 108)
+    .clipShape(RoundedRectangle(cornerRadius: 9))
+    .accessibilityHidden(true)
+  }
+
+  // Keep the preview local to this view. No panel or live window capture.
+  private var ring: NSImage {
+    let color = prefs.outlineColor
+    return NSImage(size: CGSize(width: 115, height: 78), flipped: false) { rect in
+      OutlineView.drawRing(in: rect, color: color)
+      return true
+    }
+  }
+
+  private var exampleWindow: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 3) {
+        ForEach([Color.red, .yellow, .green], id: \.self) { color in
+          Circle().fill(color).frame(width: 5, height: 5)
+        }
+      }
+      Divider()
+      HStack(spacing: 6) {
+        RoundedRectangle(cornerRadius: 4).fill(.primary.opacity(0.1)).frame(width: 25)
+        VStack(alignment: .leading, spacing: 5) {
+          Capsule().fill(.primary.opacity(0.13)).frame(height: 4)
+          Capsule().fill(.primary.opacity(0.1)).frame(width: 38, height: 4)
+          Capsule().fill(.primary.opacity(0.1)).frame(width: 44, height: 4)
+        }
+      }
+    }
+    .padding(10).frame(width: 105, height: 68)
+    .background(SettingsSurface.panel, in: RoundedRectangle(cornerRadius: 15))
+    .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
   }
 }
 
@@ -228,7 +308,7 @@ private struct SpacingSettings: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 7) {
       HStack {
-        SectionLabel("Spacing")
+        SectionLabel("Spacing", symbol: "arrow.left.and.right.square")
         Spacer()
         Button("Reset") {
           lastEdges = nil
@@ -409,19 +489,26 @@ private struct LayoutChoice: View {
               .font(.system(size: 15, weight: .medium))
               .foregroundStyle(selected ? Color.accentColor : Color.secondary.opacity(0.55))
           }
-          Text(description).font(.callout).foregroundStyle(.secondary)
+          Text(description).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            .minimumScaleFactor(0.86)
         }.padding(.horizontal, 3)
       }
-      .padding(11).background(
-        Color(nsColor: .controlBackgroundColor).opacity(0.72),
-        in: RoundedRectangle(cornerRadius: 14)
-      )
+      .padding(11)
+      .background(SettingsSurface.panel, in: RoundedRectangle(cornerRadius: 14))
+      .background {
+        if selected {
+          RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(0.08)).padding(-3)
+        }
+      }
       .overlay(
         RoundedRectangle(cornerRadius: 14)
           .strokeBorder(
-            selected ? Color.accentColor : Color.primary.opacity(hovering ? 0.28 : 0.12),
+            selected
+              ? Color.accentColor
+              : (hovering ? Color.accentColor.opacity(0.6) : SettingsSurface.border),
             lineWidth: selected ? 2 : 1)
       )
+      .shadow(color: Color.black.opacity(0.035), radius: 2, y: 1)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -442,23 +529,28 @@ struct LayoutThumbnail: View {
   let selected: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.displayScale) private var displayScale
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     GeometryReader { geo in
       let frames = LayoutPreview.frames(
         layout, count: count, prefs: prefs, size: geo.size, displayScale: displayScale)
       ZStack(alignment: .topLeading) {
-        RoundedRectangle(cornerRadius: 8).fill(.primary.opacity(0.06))
+        RoundedRectangle(cornerRadius: 8).fill(.primary.opacity(0.045))
         ForEach(1...count, id: \.self) { number in
           if let frame = frames[ID(number)] {
-            RoundedRectangle(cornerRadius: 4)
-              .fill(tileColor(number))
+            RoundedRectangle(cornerRadius: 5)
+              .fill(tileColor(number).gradient)
+              .overlay(
+                RoundedRectangle(cornerRadius: 5)
+                  .strokeBorder(.white.opacity(selected ? 0.18 : 0.06))
+              )
               .overlay(
                 Text("\(number)").font(
                   .system(size: min(13, max(8, frame.height - 2)), weight: .bold, design: .rounded)
                 )
                 .lineLimit(1).minimumScaleFactor(0.6)
-                .foregroundStyle(selected ? Color.white : Color.secondary)
+                .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.76))
               )
               .frame(width: frame.width, height: frame.height)
               .offset(x: frame.minX, y: frame.minY)
@@ -472,14 +564,14 @@ struct LayoutThumbnail: View {
 
   private func tileColor(_ number: Int) -> Color {
     let colors = [
-      Color(red: 0.09, green: 0.37, blue: 0.83), Color(red: 0.11, green: 0.48, blue: 0.84),
-      Color(red: 0.03, green: 0.55, blue: 0.70), Color(red: 0.04, green: 0.50, blue: 0.60),
+      Color(red: 0.08, green: 0.34, blue: 0.82), Color(red: 0.06, green: 0.43, blue: 0.81),
+      Color(red: 0.02, green: 0.49, blue: 0.65), Color(red: 0.01, green: 0.47, blue: 0.53),
     ]
-    if !selected {
-      return Color.secondary.opacity(number == 1 && layout.pane() != nil ? 0.30 : 0.19)
-    }
-    if layout.pane() != nil { return number == 1 ? colors[0] : colors[3] }
-    return colors[(number - 1) % colors.count]
+    let primary = layout.pane() != nil
+    let color = primary ? colors[number == 1 ? 0 : 3] : colors[(number - 1) % colors.count]
+    if selected { return color }
+    if scheme == .dark { return color.opacity(primary && number == 1 ? 0.40 : 0.24) }
+    return color.opacity(primary && number == 1 ? 0.20 : 0.11)
   }
 
 }

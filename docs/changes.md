@@ -1,5 +1,17 @@
 # What changed in Wahoo
 
+## 0.5.0
+
+[Download Wahoo 0.5.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.5.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Find a setting with ⌘F.** Search for a control, a configuration field, an action or its current key combination. Use the arrow keys and Return to [jump to the result](../README.md#find-a-setting). Escape brings back your previous view.
+
+**See the change as you make it.** All six panes have updated light and dark appearances. The gallery uses blue and teal previews, Setup illustrates your selected layout, and Outlines shows your color and opacity on two example windows. Resizing Settings now respects its 760 × 540 minimum.
+
+**Find unassigned shortcuts and Raycast commands.** Open [Assign shortcuts](shortcuts.md) to record a first binding. Browse all 44 [Raycast command names](raycast.md#commands-to-try) without enabling the integration or running a script.
+
+The settings file format, default shortcuts and permissions are unchanged from 0.4.1.
+
 ## 0.4.1
 
 [Download Wahoo 0.4.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.4.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

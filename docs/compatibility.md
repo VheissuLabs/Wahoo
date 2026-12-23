@@ -88,6 +88,12 @@ The universal build targets macOS 14 and later. The Intel slice was checked stat
 
 An interactive Settings test on Apple silicon running macOS 27.4 reproduced the extra direction row in 0.4.0. In 0.4.1 the test selected Dwindle, Tall, Wide and Centered and checked that the label and both choices disappeared. Returning to Pinwheel restored Mirrored. The test also covered a desktop assigned to Pinwheel while Dwindle was the default.
 
+## Evidence for 0.5.0
+
+On Apple silicon running macOS 27.4, hidden Settings windows exercised all six panes. Checks covered keyboard navigation, custom shortcut lookup, unassigned actions, Escape, the native Pinwheel direction controls and all three groups of bundled Raycast commands. Search found every top-level configuration field and all 44 command titles. The test opened results without writing preferences or taking focus. Light and dark previews covered the standard size and the 760 × 540 minimum.
+
+Disposable windows exercised all five layouts, Mirrored Pinwheel, a move between displays, reflow on an inactive desktop and the focus outline under a popup. The universal build passed static checks for arm64 and x86_64 with a macOS 14 deployment target. Runtime tests on Intel hardware and earlier macOS versions remain open.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

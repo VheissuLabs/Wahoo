@@ -283,7 +283,7 @@ func checkConfiguration() throws {
 private func checkInstallation(in folder: URL) throws {
   let files = FileManager.default
   let room = folder.appendingPathComponent("test prefix/Caskroom")
-  let cask = room.appendingPathComponent("wahoo/0.4.1")
+  let cask = room.appendingPathComponent("wahoo/0.5.0")
   let bundle = folder.appendingPathComponent("Applications/Wahoo.app")
   let other = folder.appendingPathComponent("Downloads/Wahoo.app")
   for dir in [cask, bundle, other] {

@@ -1,6 +1,8 @@
 # Keyboard shortcuts
 
-Open the four-tile menu and choose **Settings → Shortcuts**. Click the name of a group to reveal the individual actions. Use the switch on the right to enable or disable the entire group.
+Open the four-tile menu and choose **Settings → Shortcuts**. Click the name of a group to reveal the individual actions. For a group with assigned keys, use the switch on the right to enable or disable the group. **Assign shortcuts** opens a group that has no bindings yet.
+
+In Wahoo 0.5.0 or later, press **⌘F** inside Settings and search for an action, its [configuration ID](reference.md) or a current combination. Try `bottom left`, `stack.left` or `ctrl+option+shift+h`. Press **Return** to expand the matching group. You can also type modifier keys in another order. If another shortcut uses ⌘F, click **Search settings** in the sidebar.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="shortcuts-dark.png">

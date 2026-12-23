@@ -2,7 +2,7 @@
 
 Wahoo reads and writes one file, **`~/.config/wahoo/config.json`**. Open **Settings → General → Show File** to find the exact file this copy uses. If the running app has an absolute `XDG_CONFIG_HOME`, Wahoo uses `$XDG_CONFIG_HOME/wahoo/config.json`. A shell setting may only apply to apps started from that shell.
 
-**Try a live edit.** Keep Settings open, change `outlineOpacity` to `65` in your editor and save. The slider in **Layout → Outlines** should move within a moment. Move it again in Wahoo and check the file. Both directions work without restarting.
+**Try a live edit.** In Wahoo 0.5.0 or later, press **⌘F** in Settings, search for `outlineOpacity` and press **Return** to reveal the slider and preview. Keep Settings open, change `outlineOpacity` to `65` in your editor and save. The slider in **Layout → Outlines** should move within a moment. Move it again in Wahoo and check the file. Both directions work without restarting.
 
 [All defaults](config.example.json) · [Shortcut editor](shortcuts.md) · [Action IDs](reference.md) · [Raycast](raycast.md)
 

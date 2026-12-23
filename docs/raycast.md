@@ -20,6 +20,8 @@ Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside
 
 ## Commands to try
 
+In Wahoo 0.5.0 or later, open **Settings → Raycast → Available actions** to browse all 44 command names. Expand **Desktops and displays**, **Arrange windows** or **Layouts and Settings**. You can also press **⌘F** in Settings and search for `Raycast swap tile left` to reveal that command. Browsing works with the integration off. Run the actual command from Raycast.
+
 | Search in Raycast | What it does |
 | --- | --- |
 | **Move Window to Desktop 1** through **9** | Take the focused window to an existing desktop on this display and follow it |

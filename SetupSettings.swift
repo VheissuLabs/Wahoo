@@ -4,10 +4,27 @@ struct SetupSettings: View {
   @ObservedObject var model: SettingsModel
   let go: (SettingsPage) -> Void
 
-  private var layoutMessage: String {
-    let side = model.preferences.pinwheelDirection == .clockwise ? "right" : "left"
-    return
-      "Open two resizable windows on the same desktop. They should sit side by side. With three windows, Pinwheel stacks two on the \(side). Chat apps and Finder float by default."
+  private var firstLayout: some View {
+    let prefs = model.preferences
+    return PreferenceBox {
+      HStack(spacing: 18) {
+        LayoutThumbnail(layout: prefs.layout, count: 3, prefs: prefs, selected: true)
+          .frame(width: 152, height: 96).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 6) {
+          Text("Try \(prefs.layout.rawValue) with three windows").font(.headline)
+          Text(
+            "Open three resizable windows on a desktop using your default layout. Finder and chat apps float by default."
+          )
+          .font(.callout).foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          Button("Choose a Layout") { go(.layout) }
+            .accessibilityIdentifier("setup.layout").padding(.top, 3)
+        }
+        Spacer(minLength: 0)
+      }.padding(.vertical, 16)
+    }
+    .accessibilityHint(
+      prefs.layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection))
   }
 
   private var desktopMessage: String {
@@ -49,60 +66,56 @@ struct SetupSettings: View {
       }
       .accessibilityIdentifier("setup.check")
     }
-    ScrollView {
-      VStack(alignment: .leading, spacing: 18) {
-        Text("Wahoo lives in the four-tile menu. You can return here from Settings at any time.")
-          .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        PreferenceBox {
-          step(
-            "Accessibility", symbol: "accessibility", ready: !model.needsAccess,
-            text: model.needsAccess
-              ? "Allow Wahoo to read window titles and move, resize and focus windows. Enable it in Privacy & Security → Accessibility."
-              : "Wahoo has permission to arrange your windows."
-          ) {
-            if model.needsAccess {
-              Button("Open Accessibility…") { model.requestAccess?() }
-                .accessibilityIdentifier("setup.access")
-            }
-          }
+    SettingsScroll(spacing: 18) {
+      HStack(spacing: 7) {
+        Image(systemName: "square.grid.2x2.fill").foregroundStyle(Color.accentColor)
+          .accessibilityHidden(true)
+        Text("Open the four-tile menu in the menu bar to return to Settings.")
+          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+      PreferenceBox {
+        step(
+          "Accessibility", symbol: "accessibility", ready: !model.needsAccess,
+          text: model.needsAccess
+            ? "Allow Wahoo to read window titles and move, resize and focus windows. Enable it in Privacy & Security → Accessibility."
+            : "Wahoo has permission to arrange your windows."
+        ) {
           if model.needsAccess {
-            Button("Show this copy in Finder") {
-              NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
-            }.buttonStyle(.link).padding(.leading, 34).padding(.bottom, 12)
-          }
-          if let error = model.configError {
-            Divider()
-            step("Settings file", symbol: "doc", ready: false, text: error) {
-              Button("Review File") { go(.general) }
-            }
-          }
-          Divider()
-          step(
-            "Mission Control", symbol: "rectangle.3.group",
-            ready: model.desktopNumbers.count > 1 && model.missingDesktopKeys.isEmpty,
-            text: desktopMessage
-          ) {
-            Button("Keyboard Settings…", action: Self.openKeyboardSettings)
-          }
-          Divider()
-          step(
-            "Global shortcuts", symbol: "keyboard",
-            ready: !model.needsAccess && model.rulesReadable
-              && !model.paused && model.conflicts.isEmpty && model.activeKeys > 0,
-            text: shortcutMessage
-          ) {
-            Button("Review Shortcuts") { go(.keys) }
-              .accessibilityIdentifier("setup.shortcuts")
+            Button("Open Accessibility…") { model.requestAccess?() }
+              .accessibilityIdentifier("setup.access")
           }
         }
-        VStack(alignment: .leading, spacing: 8) {
-          SectionLabel("Try your first layout")
-          Text(layoutMessage)
-            .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
-          Button("Choose a Layout") { go(.layout) }
-            .accessibilityIdentifier("setup.layout")
+        if model.needsAccess {
+          Button("Show this copy in Finder") {
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+          }.buttonStyle(.link).padding(.leading, 34).padding(.bottom, 12)
         }
-      }.padding(.horizontal, 28).padding(.bottom, 24)
+        if let error = model.configError {
+          Divider()
+          step("Settings file", symbol: "doc", ready: false, text: error) {
+            Button("Review File") { go(.general) }
+          }
+        }
+        Divider()
+        step(
+          "Mission Control", symbol: "rectangle.3.group",
+          ready: model.desktopNumbers.count > 1 && model.missingDesktopKeys.isEmpty,
+          text: desktopMessage
+        ) {
+          Button("Keyboard Settings…", action: Self.openKeyboardSettings)
+        }
+        Divider()
+        step(
+          "Global shortcuts", symbol: "keyboard",
+          ready: !model.needsAccess && model.rulesReadable
+            && !model.paused && model.conflicts.isEmpty && model.activeKeys > 0,
+          text: shortcutMessage
+        ) {
+          Button("Review Shortcuts") { go(.keys) }
+            .accessibilityIdentifier("setup.shortcuts")
+        }
+      }.settingsTarget(.setup)
+      firstLayout.settingsTarget(.firstLayout)
     }.onAppear { model.checkDesktopKeys() }
   }
 
@@ -121,7 +134,7 @@ struct SetupSettings: View {
         .font(.system(size: 17)).foregroundStyle(ready ? Color.green : Color.accentColor)
         .frame(width: 22).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 5) {
-        Text(title).fontWeight(.medium)
+        Text(title).fontWeight(.semibold)
         Text(text).font(.callout).foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
       }
