@@ -223,6 +223,36 @@ precondition(boardLayout.targets[10] == right)
 precondition(boardLayout.limits[10] == nil)
 print("Dwindle focus, swap, divider resize, minimum size, temporary floats and ID reuse passed")
 
+do {
+  var fit = TileEngine(layout: .fib)
+  _ = fit.arrange(two)
+  let forced = CGRect(
+    x: right.minX - 124, y: right.minY, width: right.width + 124, height: right.height)
+  fit.learnMinimum(b.id, actual: forced.offsetBy(dx: -38, dy: 0), requested: right, in: macArea)
+  precondition(fit.limits[b.id] == nil)
+  fit.learnMinimum(b.id, actual: forced, requested: right, in: macArea)
+  _ = fit.arrange(two)
+  precondition(fit.targets[b.id] == forced && fit.targets[a.id]!.maxX + defaultGap == forced.minX)
+  var handSized = b
+  handSized.frame = right
+  fit.resize(handSized)
+  _ = fit.arrange(two)
+  precondition(fit.targets[b.id] == right)
+  let bottom = CGRect(x: right.minX, y: right.maxY - 410, width: right.width, height: 410)
+  let taller = CGRect(x: bottom.minX, y: bottom.minY - 90, width: bottom.width, height: 500)
+  fit.learnMinimum(c.id, actual: taller, requested: bottom, in: macArea)
+  precondition(fit.limits[c.id]?.height == 500)
+  // An app too wide for a two-column split can still fit above its neighbor.
+  fit.learnMinimum(
+    a.id, actual: CGRect(x: left.minX, y: left.minY, width: 1200, height: left.height),
+    requested: left, in: macArea)
+  _ = fit.arrange(two)
+  precondition(
+    fit.targets[a.id]!.width == macArea.width && fit.targets[b.id]!.width == macArea.width)
+  precondition(!fit.targets[a.id]!.intersects(fit.targets[b.id]!))
+  print("Trailing-edge app minima, stale geometry, relaxed limits and alternate split passed")
+}
+
 func checkRules() throws {
   let name = WindowName(
     app: "Slack", bundle: "com.tinyspeck.slackmacgap", title: "[One] · (a+b)* $1")
@@ -812,7 +842,8 @@ func checkLayoutEdits(_ mode: TileLayout) {
   scene.owners.removeValue(forKey: 3)
   refresh()
   precondition(engine.maximized.isEmpty && !engine.canUndo(desktop3))
-  engine.learnMinimum(2, actual: right, requested: right.insetBy(dx: 100, dy: 0))
+  let narrower = right.divided(atDistance: 100, from: .minXEdge).remainder
+  engine.learnMinimum(2, actual: right, requested: narrower, in: macArea)
   refresh()
   act(.resize(.wider), works: false)
   precondition(engine.targets[2]!.width >= right.width)

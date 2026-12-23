@@ -24,6 +24,7 @@ func trace(_ message: String) { print(message) }
     testRebinding()
     try testOptionalKeys()
     testWindowCoverage()
+    testTitleBar()
     testMenu()
   }
 
@@ -259,6 +260,34 @@ func trace(_ message: String) { print(message) }
     check([hidden], [second], [first])
     check([visible, row(2, false, 18)], [first], [first])
     print("Hidden panels, inactive tiles, missing owners, ID reuse and Space changes passed")
+  }
+
+  static func testTitleBar() {
+    let win = CGRect(x: -900, y: -340, width: 800, height: 520)
+    let lights = [10, 30, 50].map {
+      CGRect(x: win.minX + CGFloat($0), y: win.minY + 9, width: 14, height: 14)
+    }
+    let points = TitleBar.candidates(window: win, buttons: lights, title: nil)
+    precondition(points.first == CGPoint(x: win.minX + 71, y: win.minY + 16))
+    precondition(points.count > 1 && points.allSatisfy(win.contains))
+    let missingZoom = TitleBar.candidates(window: win, buttons: Array(lights.prefix(2)), title: nil)
+    precondition(missingZoom.first == CGPoint(x: win.minX + 51, y: win.minY + 16))
+    let mirrored = lights.map { $0.offsetBy(dx: 722, dy: 12) }
+    let rtl = TitleBar.candidates(window: win, buttons: mirrored, title: nil)
+    precondition(!rtl.isEmpty && rtl.allSatisfy { $0.x + TitleBar.dragDistance < mirrored[0].minX })
+    let title = CGRect(x: win.midX - 70, y: win.minY + 14, width: 140, height: 22)
+    let around = TitleBar.candidates(window: win, buttons: [], title: title)
+    precondition(around.count == 2 && around.allSatisfy { !title.contains($0) })
+    let blocked = TitleBar.candidates(
+      window: win, buttons: lights,
+      title: CGRect(x: win.minX + 65, y: win.minY + 2, width: 500, height: 30))
+    precondition(blocked.allSatisfy { $0.x > win.minX + 565 })
+    precondition(TitleBar.candidates(window: win, buttons: [], title: nil).isEmpty)
+    precondition(
+      TitleBar.candidates(
+        window: win, buttons: [.zero, win], title: title.offsetBy(dx: 0, dy: 130)
+      ).isEmpty)
+    print("Standard, missing zoom, mirrored, caption-only and blocked title-bar anchors passed")
   }
 
   static func testMenu() {

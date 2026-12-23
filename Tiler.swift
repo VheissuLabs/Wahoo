@@ -13,6 +13,7 @@ final class Tiler {
   private var misses = [ID: Miss]()
   private var pending = false
   private struct Miss {
+    let ref: WindowRef
     let request: CGRect
     let actual: CGRect
     let count: Int
@@ -203,7 +204,7 @@ final class Tiler {
       }
     }
     pending = false
-    misses = misses.filter { plan[$0.key] != nil }
+    misses = misses.filter { plan[$0.key] != nil && windows[$0.key]?.ref == $0.value.ref }
     var requests = [PlacementRequest]()
     for (id, rect) in plan {
       guard let w = windows[id], w.resizable, nativeMembership(id) == [w.board.space] else {
@@ -239,9 +240,10 @@ final class Tiler {
       let old = misses[r.id]
       let same = old?.request == r.frame && old?.actual.near(row.frame) == true
       let count = same ? (old?.count ?? 0) + 1 : 1
-      misses[r.id] = Miss(request: r.frame, actual: row.frame, count: count)
-      if count == 2 && engine.targets[r.id] != nil && row.frame.origin == r.frame.origin {
-        engine.learnMinimum(r.id, actual: row.frame, requested: r.frame)
+      misses[r.id] = Miss(ref: row.ref, request: r.frame, actual: row.frame, count: count)
+      if count == 2 && engine.targets[r.id] != nil {
+        engine.learnMinimum(
+          r.id, actual: row.frame, requested: r.frame, in: observed.areas[row.board])
       }
       if count < 3 { pending = true } else { engine.finishedRestoring(r.id) }
     }

@@ -36,7 +36,7 @@ Use a resizable window that is easy to identify, then try the following in order
 | Open **Settings → Shortcuts** in Wahoo | Look for a disabled key, a conflict or a missing Mission Control assignment. Use **Retry** after freeing a key. |
 | Select your destination from **Move focused window to** in the menu | If this works, the move itself is available. Check the shortcut, including screenshot keys and any hotkeys owned by other apps. |
 | Check **Options → Assign To** on the app’s Dock icon | Wahoo skips pinned apps and windows on multiple Spaces. Set the assignment to **None** if you want to move them freely. |
-| Try one ordinary window of that app | A single-window move uses a temporary native assignment. Multiple windows require a usable title bar and a simulated drag. Covered controls and custom title bars can interfere. |
+| Try one ordinary window of that app | A single-window move uses a temporary native assignment. Multiple windows require a usable title bar and a simulated drag. Wahoo looks for empty space beside the traffic lights or an exposed window title. It skips a blocked tab strip, toolbar or control. |
 
 Wahoo follows successful moves. If you are using Raycast, also check **Settings → Raycast → Enable Raycast commands** and use the folder from the current app. [Setup instructions](raycast.md).
 
@@ -45,6 +45,7 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 - After a move, Wahoo tries to retile the source desktop while it is inactive. A swipe can briefly show an older Mission Control preview. If the gap stays after the swipe, open **General → Show Log** and check the read-only preview below.
 - **One window still occupies half the screen.** In 0.1.0 a hidden panel could block the remaining window, including a terminal with several panes. Update to 0.1.1 or later. If it happens again, note the desktop, the app and the number of unknown desktops in the preview.
 - When a desktop has incomplete Accessibility information, Wahoo waits for a reliable window list before changing its arrangement. Some apps impose minimum sizes that prevent a requested split.
+- If an app repeatedly holds a larger width or height against a screen edge, Wahoo adjusts the divider or tries a different split. Hiding an app sidebar can lower its minimum. Drag the inside edge once to teach Wahoo the smaller size.
 - After plugging in a display, give macOS time to settle. Wahoo rechecks the display geometry and retiles. Turn off **General → Refresh the Dock when a display connects** if you prefer to avoid a Dock restart.
 - For a three-window corner move, select **Fib** and check that there are exactly three tiled windows on that desktop and display. Floating windows do not count toward this requirement.
 

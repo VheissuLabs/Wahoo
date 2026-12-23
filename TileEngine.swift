@@ -272,15 +272,33 @@ struct TileEngine {
     }
   }
 
-  mutating func learnMinimum(_ id: ID, actual: CGRect, requested: CGRect) {
+  mutating func learnMinimum(_ id: ID, actual: CGRect, requested: CGRect, in area: CGRect? = nil) {
+    // Apps may enforce size from their trailing edge, leaving the origin
+    // shifted left or up. Ignore unrelated moves and transient stale frames.
+    func anchored(_ axis: Axis) -> Bool {
+      if abs(axis.low(actual) - axis.low(requested)) <= 1 { return true }
+      guard let area, abs(axis.high(requested) - axis.high(area)) <= 1,
+        axis.length(actual.size) > axis.length(requested.size) + 2
+      else { return false }
+      return abs(axis.high(actual) - axis.high(requested)) <= 1
+    }
+    guard !actual.isEmpty, !requested.isEmpty, anchored(.x), anchored(.y) else { return }
     var size = limits[id] ?? minimumTile
     if actual.width > requested.width + 2 { size.width = max(size.width, actual.width) }
     if actual.height > requested.height + 2 { size.height = max(size.height, actual.height) }
-    limits[id] = size
+    if size != minimumTile { limits[id] = size }
   }
 
   mutating func resize(_ w: TileWindow) {
     guard let old = targets[w.id], old.size != w.frame.size else { return }
+    // A manual resize is positive evidence that the app's old minimum
+    // loosened, for example after hiding a sidebar.
+    if let known = limits[w.id] {
+      let smaller = CGSize(
+        width: max(minimumTile.width, min(known.width, w.frame.width)),
+        height: max(minimumTile.height, min(known.height, w.frame.height)))
+      limits[w.id] = smaller == minimumTile ? nil : smaller
+    }
     boards[w.board]?.resize(w.id, from: old, to: w.frame, limits: limits)
   }
 
