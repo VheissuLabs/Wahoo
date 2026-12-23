@@ -38,11 +38,13 @@ The universal download targets **macOS 14 or later** on Apple silicon and Intel.
 brew install --cask vheissulabs/tap/wahoo
 ```
 
-This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Use `brew upgrade --cask wahoo` for updates or `brew uninstall --cask wahoo` to remove the app. Your Wahoo configuration stays in place.
+This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Use `brew upgrade --cask wahoo` for updates or `brew uninstall --cask wahoo` to remove the app. Your Wahoo configuration stays in place. **General → Updates** shows the upgrade command for recognized Homebrew installs.
 
 ### Direct download
 
 Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.1/Wahoo-0.1.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.1.1/Wahoo-0.1.1.zip), unzip it and move **Wahoo.app** to **Applications**.
+
+**General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
 ### First launch
 

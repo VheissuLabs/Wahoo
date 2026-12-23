@@ -14,6 +14,7 @@ Wahoo uses Accessibility to read and change windows in other apps. That is a bro
 | Mouse and outlines | A global mouse monitor observes left-button presses, drags and releases. Wahoo checks pointer position, modifier keys and window frames to decide where to drop a window. It does not take screenshots or record screen contents. | [Mouse handling](../Controls.swift) · [Drop preview](../DropOutline.swift) |
 | Display changes | By default, Wahoo restarts the Dock once when an added display settles. The Dock may briefly disappear. Turn off **General → Refresh the Dock when a display connects** to keep display retiling without the restart. | [Display changes](../DisplayChanges.swift) · [Dock restart](../WorkspaceEvents.swift) |
 | Raycast | Off by default. When enabled, other local processes in your login session can also request the same predefined actions. The command interface accepts an action name and returns a status. **Copy Folder Path** writes the script directory to the clipboard when clicked. | [Actions](../Raycast.swift) · [Settings](../RaycastSettings.swift) · [Scripts](../Tools/raycast.sh) |
+| Installation | Wahoo checks the local Wahoo cask directory for a link to the running app. **Copy Command** copies a Homebrew upgrade command. You decide when to run it. For direct downloads, **View Latest Release** opens GitHub in your browser. | [Updates](../UpdateSettings.swift) |
 
 ## What stays on disk
 

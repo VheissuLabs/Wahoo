@@ -24,6 +24,10 @@ verify_app() {
   lipo "$1/Contents/MacOS/Wahoo" -verify_arch x86_64
   [[ $(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist") == "$identifier" ]]
   [[ $(plutil -extract CFBundleShortVersionString raw "$1/Contents/Info.plist") == "$version" ]]
+  if plutil -extract WahooDevelopmentBuild raw "$1/Contents/Info.plist" >/dev/null 2>&1; then
+    echo "Refusing a local development build" >&2
+    return 1
+  fi
   codesign -dvv "$1" 2>&1 | grep '^Authority=Developer ID Application:' >/dev/null
 }
 

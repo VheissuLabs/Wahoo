@@ -78,7 +78,7 @@ open -g -n -W "$app" --args --verify-native
 ```
 
 - `--check-config` validates the JSON, names, ranges and bindings.
-- `--doctor` prints the layout, displays, Space IDs, enabled desktop keys and permissions seen by the calling process.
+- `--doctor` prints the installation type, layout, displays, Space IDs, enabled desktop keys and permissions seen by the calling process. Homebrew detection looks for the running copy in the standard Wahoo cask directories or the `HOMEBREW_PREFIX` and `HOMEBREW_CASKROOM` environment paths. If you use a custom prefix and Wahoo cannot see it, keep updating with Homebrew.
 - `--preview` compares actual frames with a fresh layout calculation. It does not move windows. A temporary float or split held in memory can differ from this fresh calculation.
 - `--check-menu` builds the menu and prints its entries without invoking an action.
 - `--verify-native` checks Wahoo’s own Accessibility and event-posting permissions when launched by macOS. This matters because shell diagnostics can inherit the terminal’s permissions. See the last entry in `~/Library/Logs/Wahoo.log`.

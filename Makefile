@@ -14,6 +14,7 @@ Bridge.o: Bridge.m Bridge.h
 $(bin): *.swift .cache/Wahoo.icns Bridge.o Bridge.h Info.plist Makefile LICENSE Tools/raycast.sh docs/wahoo.png $(wildcard .signing-identity .local-bundle-id)
 	mkdir -p $(@D)
 	cp Info.plist $(app)/Contents/
+	@plutil -replace WahooDevelopmentBuild -bool YES $(app)/Contents/Info.plist
 ifneq ($(strip $(local_bundle_id)),)
 	@plutil -replace CFBundleIdentifier -string "$(local_bundle_id)" $(app)/Contents/Info.plist
 endif

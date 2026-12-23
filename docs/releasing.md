@@ -6,7 +6,7 @@ Update the feature guide in the same commit as any behavior change. Run `make re
 
 Review [the permissions guide](trust.md) against the release code whenever a change affects access, stored data, local commands, networking, or what happens on another app's behalf.
 
-Update both version fields in `Info.plist` and the download links in the README. Run the tests on an ordinary desktop with another desktop available.
+Update both version fields in `Info.plist` and the download links in the README. Remove any unreleased-build notice for the version you are publishing. Review the [compatibility matrix](compatibility.md). Record which behavior was checked with physical hardware and which ran under Rosetta. Run the tests on an ordinary desktop with another desktop available.
 
 ```sh
 make test test-actions
@@ -32,6 +32,8 @@ You can also run each stage separately.
 3. `image` makes a Finder disk image, signs it, obtains its own notarization ticket and writes `dist/SHA256SUMS`.
 
 Before publishing, mount the DMG read-only and unpack the ZIP into a separate directory. Verify the app in each copy with `codesign --verify --strict --all-architectures` and `xcrun stapler validate`. Verify the Finder link points to Applications and run `syspolicy_check distribution` on both copies. Check the signed bundle’s scripts with `.cache/native-controls --test-scripts dist/Wahoo.app` using a test binary built from this revision. It makes an isolated test copy. The development app in the working tree stays separate from release artifacts.
+
+Confirm **General → Updates** identifies the direct download and the installed cask correctly. Local builds from `make` carry the `WahooDevelopmentBuild` marker and should identify themselves as development copies. A release must omit the marker.
 
 Publish the two versioned archives and `SHA256SUMS` on the GitHub release tagged `v<version>`. Download the public assets and run `shasum -a 256 -c SHA256SUMS` in their directory. Compare this file with `dist/SHA256SUMS` from the release build.
 

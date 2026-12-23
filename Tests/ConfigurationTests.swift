@@ -10,6 +10,7 @@ func checkConfiguration() throws {
   let store = UserDefaults(suiteName: suite)!
   defer { store.removePersistentDomain(forName: suite) }
   let oldRules = folder.appendingPathComponent("rules.json")
+  try checkInstallation(in: folder)
 
   let initial = Preferences.load(from: store, arguments: [])
   let mixed = try Configuration.decode(Data(#"{"desktopLayouts":{"3":"Dwindle","5":"Fib"}}"#.utf8))
@@ -159,6 +160,31 @@ func checkConfiguration() throws {
   try checkTransfers(file: stowed, exportFolder: folder, real: real, link: linkedFile)
   print(
     "Settings migration, round trip, CLI override, both Stow link types, conflicts, invalid JSON and live reload passed"
+  )
+}
+
+private func checkInstallation(in folder: URL) throws {
+  let files = FileManager.default
+  let room = folder.appendingPathComponent("test prefix/Caskroom")
+  let cask = room.appendingPathComponent("wahoo/0.2.0")
+  let bundle = folder.appendingPathComponent("Applications/Wahoo.app")
+  let other = folder.appendingPathComponent("Downloads/Wahoo.app")
+  for dir in [cask, bundle, other] {
+    try files.createDirectory(at: dir, withIntermediateDirectories: true)
+  }
+  let record = cask.appendingPathComponent("Wahoo.app")
+  precondition(Installation.detect(app: bundle, local: false, roots: [room]) == .direct)
+  try files.createSymbolicLink(at: record, withDestinationURL: bundle)
+  precondition(Installation.detect(app: bundle, local: false, roots: [room]) == .homebrew)
+  precondition(Installation.detect(app: other, local: false, roots: [room]) == .direct)
+  precondition(Installation.detect(app: bundle, local: true, roots: [room]) == .development)
+  let alias = folder.appendingPathComponent("Wahoo.app")
+  try files.createSymbolicLink(at: alias, withDestinationURL: bundle)
+  precondition(Installation.detect(app: alias, local: false, roots: [room]) == .homebrew)
+  try files.removeItem(at: bundle)
+  precondition(Installation.detect(app: bundle, local: false, roots: [room]) == .direct)
+  print(
+    "Direct download, matching Homebrew receipt, other copy, aliases, local build and stale link passed"
   )
 }
 

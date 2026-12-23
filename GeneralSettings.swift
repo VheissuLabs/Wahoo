@@ -120,6 +120,7 @@ struct GeneralSettings: View {
             }
           }
         }
+        UpdateSettings()
       }.padding(.horizontal, 28).padding(.bottom, 24)
     }.onAppear { refreshLogin() }
       .onChange(of: model.preferences.openAtLogin) { refreshLogin() }

@@ -132,6 +132,7 @@ if CommandLine.arguments.contains("--preview") {
 }
 
 if CommandLine.arguments.contains("--doctor") {
+  print("Installation:", Installation.current.rawValue)
   print("Accessibility:", AXIsProcessTrusted(), "Displays via SkyLight:", displays()?.count ?? 0)
   print("Enabled Mission Control number keys:", (1...9).filter { desktopKey($0) != nil })
   let prefs = diagnosticConfiguration().preferences

@@ -12,6 +12,10 @@ The universal release targets macOS 14 and later. A successful build checks the 
 | macOS 14 and other older supported versions | Awaiting version-specific reports |
 | Multiple physical displays | Awaiting a hardware report |
 
+## Development checks
+
+The next build also passed the geometry, native controls, Settings, Carbon hotkey and script-command suites as arm64 and as x86_64 through Rosetta on macOS 27.4. Both slices target macOS 14. This covers simulated display layouts, including shared and separate Spaces. An actual Intel Mac and earlier operating systems still need separate testing.
+
 ## A five-minute check
 
 1. Note the Wahoo version in General, macOS version, Mac chip, display arrangement and install method. Leave System Integrity Protection enabled. Use two ordinary desktops on the same display.
