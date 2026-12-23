@@ -44,7 +44,7 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 
 **One window still occupies half the screen.** Update to 0.1.1 or later. In 0.1.0 an invisible panel could keep Wahoo from expanding the remaining window. A terminal window with multiple panes still counts as one window.
 
-**Waiting for window details** appears in the development build when macOS has left a visible tile waiting for more than two seconds. Click the warning in the menu, or **Check layout** in Settings, to see the affected desktop numbers. Bring the app forward or finish any open dialog. Wahoo retries automatically. Choose **Check Again** to retry immediately. The warning clears when the layout is ready. Other desktops can still retile.
+**Waiting for window details** appears in the development build when macOS has left a visible tile waiting for at least two seconds. Click the warning in the menu, or **Check layout** in Settings, to see the affected desktop numbers and any app names macOS could identify. Bring the named app forward or finish any open dialog. Wahoo retries automatically. Choose **Check Again** to retry immediately. The warning clears when the layout is ready. Other desktops can still retile.
 
 <img src="layout-help.png" width="390" alt="Check layout explains why Desktop 3 is waiting and offers Check Again">
 

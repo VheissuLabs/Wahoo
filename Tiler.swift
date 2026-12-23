@@ -13,7 +13,7 @@ final class Tiler {
   private var misses = [ID: Miss]()
   private var pending = false
   private var deferred = DeferredLayouts()
-  var waitingDesktops: [Int] { deferred.numbers }
+  var waitingDesktops: [DeferredLayouts.Desktop] { deferred.desktops }
   private struct Miss {
     let ref: WindowRef
     let request: CGRect
@@ -179,7 +179,7 @@ final class Tiler {
     lastInventory = inventory
     lastSnapshot = snapshot
     var plan = engine.arrange(snapshot)
-    deferred.inspect(snapshot, engine: engine)
+    deferred.inspect(snapshot, engine: engine, coverage: access.coverage)
     if let action {
       guard let id = snapshot.focused, let w = windows[id], w.visible,
         expected == nil || w.ref == expected

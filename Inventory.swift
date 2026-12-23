@@ -53,11 +53,13 @@ struct WindowRow: Equatable {
 // readable sibling on that desktop distinguishes it from a missing AX app.
 struct WindowCoverage {
   private var hidden = [WindowRef: BoardKey]()
+  private(set) var missingApps = [BoardKey: Set<String>]()
 
   mutating func incomplete(
     rows: [WindowRow], active: Set<BoardKey>, inspected: Set<ID>
   ) -> Set<BoardKey> {
     var missing = Set<BoardKey>()
+    missingApps.removeAll(keepingCapacity: true)
     var next = [WindowRef: BoardKey]()
     for row in rows where !inspected.contains(row.ref.id) {
       // Remember only while the exact same owner, ID and Space are hidden.
@@ -73,6 +75,11 @@ struct WindowCoverage {
         next[row.ref] = row.board
       } else if row.visible || !floats(row.app, title: "") {
         missing.insert(row.board)
+        // The row has the owner even if AX couldn't provide the window.
+        // Keep names in memory for the local explanation only.
+        if active.contains(row.board), !row.app.isEmpty {
+          missingApps[row.board, default: []].insert(row.app)
+        }
       }
     }
     hidden = next
@@ -84,8 +91,16 @@ struct WindowCoverage {
 // gap should have an explanation, without nagging about inactive desktops.
 struct DeferredLayouts {
   static let message = "Waiting for window details"
+  struct Desktop: Equatable {
+    let number: Int
+    let apps: [String]
+    var label: String {
+      let value = "Desktop \(number)"
+      return apps.isEmpty ? value : value + " · " + apps.joined(separator: ", ")
+    }
+  }
   private var since = [BoardKey: TimeInterval]()
-  private(set) var numbers = [Int]()
+  private(set) var desktops = [Desktop]()
   private var verifyAfter: TimeInterval?
 
   func shouldVerify(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
@@ -93,7 +108,7 @@ struct DeferredLayouts {
   }
 
   mutating func inspect(
-    _ scene: TileSnapshot, engine: TileEngine,
+    _ scene: TileSnapshot, engine: TileEngine, coverage: WindowCoverage,
     now: TimeInterval = ProcessInfo.processInfo.systemUptime
   ) {
     let visible = Set(
@@ -105,7 +120,12 @@ struct DeferredLayouts {
     // Do one early recheck per new gap, without polling an unresponsive app
     // on every timer tick. Normal scans still run on window events.
     verifyAfter = since.values.map { $0 + 2 }.filter { $0 > now }.min()
-    numbers = Set(stable.keys.compactMap { scene.numbers[$0.space] }).sorted()
+    var apps = [Int: Set<String>]()
+    for key in stable.keys {
+      guard let number = scene.numbers[key.space] else { continue }
+      apps[number, default: []].formUnion(coverage.missingApps[key] ?? [])
+    }
+    desktops = apps.keys.sorted().map { Desktop(number: $0, apps: apps[$0, default: []].sorted()) }
   }
 }
 

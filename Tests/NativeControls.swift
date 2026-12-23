@@ -287,29 +287,31 @@ func trace(_ message: String) { print(message) }
       var engine = TileEngine(layout: layout)
       scene.incomplete = coverage.incomplete(
         rows: [sibling, panel(false)], active: [key], inspected: [1])
-      delayed.inspect(scene, engine: engine, now: 0)
+      delayed.inspect(scene, engine: engine, coverage: coverage, now: 0)
       precondition(engine.arrange(scene) == [tile.id: area])
-      precondition(delayed.numbers.isEmpty && !delayed.shouldVerify(now: 10))
+      precondition(delayed.desktops.isEmpty && !delayed.shouldVerify(now: 10))
 
       // An unreadable, visible window might be a real tile. Wait instead of
       // filling the screen over it. A brief interruption never shows a warning.
       scene.incomplete = coverage.incomplete(
         rows: [sibling, panel(true)], active: [key], inspected: [1])
       precondition(engine.arrange(scene).isEmpty)
-      delayed.inspect(scene, engine: engine, now: 1)
-      precondition(delayed.numbers.isEmpty && !delayed.shouldVerify(now: 2.9))
+      delayed.inspect(scene, engine: engine, coverage: coverage, now: 1)
+      precondition(delayed.desktops.isEmpty && !delayed.shouldVerify(now: 2.9))
       scene.active = [second]
-      delayed.inspect(scene, engine: engine, now: 2)
-      precondition(!delayed.shouldVerify(now: 3) && delayed.numbers.isEmpty)
+      delayed.inspect(scene, engine: engine, coverage: coverage, now: 2)
+      precondition(!delayed.shouldVerify(now: 3) && delayed.desktops.isEmpty)
       scene.active = [key]
-      delayed.inspect(scene, engine: engine, now: 3)
-      precondition(delayed.numbers.isEmpty && delayed.shouldVerify(now: 5))
-      delayed.inspect(scene, engine: engine, now: 5)
-      precondition(delayed.numbers == [3] && !delayed.shouldVerify(now: 6))
+      delayed.inspect(scene, engine: engine, coverage: coverage, now: 3)
+      precondition(delayed.desktops.isEmpty && delayed.shouldVerify(now: 5))
+      delayed.inspect(scene, engine: engine, coverage: coverage, now: 5)
+      precondition(delayed.desktops.map(\.number) == [3] && !delayed.shouldVerify(now: 6))
+      precondition(delayed.desktops.first?.label == "Desktop 3 · Rex")
       scene.incomplete = coverage.incomplete(
         rows: [sibling, panel(false)], active: [key], inspected: [1])
-      delayed.inspect(scene, engine: engine, now: 6)
-      precondition(delayed.numbers.isEmpty && engine.arrange(scene)[tile.id] == area)
+      delayed.inspect(scene, engine: engine, coverage: coverage, now: 6)
+      precondition(coverage.missingApps.isEmpty)
+      precondition(delayed.desktops.isEmpty && engine.arrange(scene)[tile.id] == area)
     }
     var engine = TileEngine()
     let other = TileWindow(
@@ -317,15 +319,30 @@ func trace(_ message: String) { print(message) }
     scene.active = [key, second]
     scene.incomplete = scene.active
     scene.windows.append(other)
-    delayed.inspect(scene, engine: engine, now: 10)
-    delayed.inspect(scene, engine: engine, now: 12)
-    precondition(delayed.numbers == [3, 6])
+    delayed.inspect(scene, engine: engine, coverage: coverage, now: 10)
+    delayed.inspect(scene, engine: engine, coverage: coverage, now: 12)
+    precondition(delayed.desktops.map(\.number) == [3, 6])
+    precondition(delayed.desktops.map(\.label) == ["Desktop 3", "Desktop 6"])
+    let shared = BoardKey(display: second.display, space: key.space)
+    let unknown = WindowRow(
+      ref: WindowRef(id: 4, pid: 19), app: "Editor", bundle: "com.example.editor",
+      board: shared, frame: right, visible: true)
+    var mirrored = scene
+    mirrored.active = [key, shared]
+    mirrored.windows[1].board = shared
+    mirrored.incomplete = coverage.incomplete(
+      rows: [panel(true), sibling, unknown],
+      active: mirrored.active, inspected: [1])
+    var merged = DeferredLayouts()
+    merged.inspect(mirrored, engine: engine, coverage: coverage, now: 0)
+    merged.inspect(mirrored, engine: engine, coverage: coverage, now: 2)
+    precondition(merged.desktops.map(\.label) == ["Desktop 3 · Editor, Rex"])
     engine.toggle(tile)
-    delayed.inspect(scene, engine: engine, now: 13)
-    precondition(delayed.numbers == [6])
+    delayed.inspect(scene, engine: engine, coverage: coverage, now: 13)
+    precondition(delayed.desktops.map(\.number) == [6])
     scene.windows[1].visible = false
-    delayed.inspect(scene, engine: engine, now: 14)
-    precondition(delayed.numbers.isEmpty)
+    delayed.inspect(scene, engine: engine, coverage: coverage, now: 14)
+    precondition(delayed.desktops.isEmpty)
     print(
       "Half-screen recovery, active desktop warnings, transient gaps and float exclusions passed")
   }
@@ -397,7 +414,7 @@ func trace(_ message: String) { print(message) }
     precondition(menu.items[1].title == "Move focused window to")
     controls.menuDidClose(menu)
     controls.state.paused = true
-    controls.state.waitingDesktops = [3]
+    controls.state.waitingDesktops = [.init(number: 3, apps: ["Editor"])]
     controls.menuNeedsUpdate(menu)
     precondition(menu.items[0].title == "Paused" && menu.items[1].isSeparatorItem)
     controls.menuDidClose(menu)

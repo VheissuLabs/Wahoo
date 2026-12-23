@@ -120,7 +120,7 @@ final class SettingsModel: ObservableObject {
   @Published var rulesReadable = true
   @Published var paused = false
   @Published var needsAccess = false
-  @Published var waitingDesktops = [Int]()
+  @Published var waitingDesktops = [DeferredLayouts.Desktop]()
   enum LayoutCheck { case idle, checking, waiting }
   @Published var layoutCheck: LayoutCheck = .idle
   var checkLayout: (() -> Void)?

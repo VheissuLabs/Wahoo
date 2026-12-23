@@ -125,7 +125,7 @@ func trace(_ message: String) { print(message) }
     model.needsAccess = true
     model.rulesReadable = false
     model.configError = "Use 0–100 for outlineOpacity."
-    model.waitingDesktops = [3]
+    model.waitingDesktops = [.init(number: 3, apps: ["Editor"])]
     var requests = 0
     var reloads = 0
     var retries = 0

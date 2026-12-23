@@ -63,14 +63,19 @@ struct IssueDetails: View {
             }.buttonStyle(.borderedProminent).accessibilityIdentifier("issue.access")
           }
         } else if issue == .layout {
-          let numbers = model.waitingDesktops.map(String.init).joined(separator: ", ")
-          Text(model.waitingDesktops.count == 1 ? "Desktop \(numbers)" : "Desktops \(numbers)")
-            .fontWeight(.medium)
+          VStack(alignment: .leading, spacing: 4) {
+            ForEach(model.waitingDesktops, id: \.number) { desktop in
+              Text(verbatim: desktop.label).fontWeight(.medium)
+                .lineLimit(2).help(desktop.label)
+            }
+          }
           Text(
             "macOS lists a window that Wahoo can’t inspect yet. To avoid overlapping windows, Wahoo is leaving this layout in place."
           )
-          Text("Bring the app forward or dismiss any open dialog. Wahoo retries automatically.")
-            .font(.callout).foregroundStyle(.secondary)
+          Text(
+            "Bring the affected app forward or dismiss any open dialog. Wahoo retries automatically."
+          )
+          .font(.callout).foregroundStyle(.secondary)
           HStack {
             if model.layoutCheck == .waiting {
               Text("Still waiting for macOS").font(.callout).foregroundStyle(.secondary)

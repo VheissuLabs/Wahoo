@@ -24,7 +24,7 @@ Wahoo uses Accessibility to read and change windows in other apps. That is a bro
 - **Local macOS preferences** include the Settings window frame and login item registration. Earlier builds may also have left preferences or `~/Library/Application Support/Wahoo/rules.json` on disk. Wahoo can import those when it first creates the config. [Settings window](../SettingsWindow.swift) · [Login](../GeneralSettings.swift)
 - **One running copy** uses an empty `~/Library/Application Support/Wahoo/manager.lock` file. The running app holds a lock on that file, shared across release and local builds. It contains no settings. macOS releases the lock when the app exits. [Startup check](../ManagerLock.swift)
 
-If you report a problem, share only the relevant lines. Review them first. Terminal diagnostics can show app names, active windows and desktop details.
+The **Check layout** popover can show the local app names behind a delay. It keeps those names in memory and excludes window titles. Review any screenshots before sharing. If you report a problem, share only the relevant lines. Terminal diagnostics can show app names, active windows and desktop details.
 
 ## Stay in control
 
