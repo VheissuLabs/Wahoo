@@ -35,6 +35,7 @@ func trace(_ message: String) { print(message) }
     testRebinding()
     try testOptionalKeys()
     testWindowCoverage()
+    testWebHandlers()
     testDeferredLayouts()
     testTitleBar()
     testMenu()
@@ -285,6 +286,16 @@ func trace(_ message: String) { print(message) }
       precondition(keyboard.count == 33)
     }
     print("\(slots.count) optional action bindings, dispatch, disable, clear and round trip passed")
+  }
+
+  static func testWebHandlers() {
+    precondition(!handlesWebLinks([]))
+    precondition(!handlesWebLinks([["CFBundleURLSchemes": ["example", "https"]]]))
+    precondition(!handlesWebLinks([["CFBundleURLSchemes": "http"]]))
+    precondition(handlesWebLinks([["CFBundleURLSchemes": ["HTTP", "https"]]]))
+    precondition(
+      handlesWebLinks([["CFBundleURLSchemes": ["http"]], ["CFBundleURLSchemes": ["HTTPS"]]]))
+    print("Browser detection from declared HTTP and HTTPS handlers passed")
   }
 
   static func testWindowCoverage() {

@@ -18,7 +18,7 @@ Open **General → Configuration**. To try someone else's dotfile, export yours 
 
 ## Sharing settings between versions
 
-**Pinwheel was called Fib through 0.2.0.** Wahoo 0.3.0 accepts `"Fib"` and `"Pinwheel"` in both `layout` and `desktopLayouts`. Opening a file leaves it untouched. Saving a change or exporting a copy writes `"Pinwheel"`. If you share a file with an older Mac, use `"Fib"` in both places before syncing to that Mac.
+**Pinwheel was called Fib through 0.2.0.** Wahoo 0.3.0 and 0.3.1 accept `"Fib"` and `"Pinwheel"` in both `layout` and `desktopLayouts`. Opening a file leaves it untouched. Saving a change or exporting a copy writes `"Pinwheel"`. If you share a file with an older Mac, use `"Fib"` in both places before syncing to that Mac.
 
 While any Mac still runs **0.2.0**, stick to `"Fib"` and `"Dwindle"`. Omit `primaryPanes` and leave `makePrimary` and the `layout.*` action IDs out of `shortcuts` and `disabledKeys`. The older app rejects those additions. [Validate the file](#check-an-edit) with the oldest Wahoo you use.
 
@@ -184,6 +184,8 @@ Reopen Wahoo and check the file. On another Mac, stow the package before startin
 ## Window rules
 
 Use **Settings → Window Rules → Add Rule** for an app, or focus a window and open the Wahoo menu to save a rule for its current title. Let Wahoo fill in the app identifier. A title match wins over an app rule, which wins over the built-in defaults.
+
+Since 0.3.1, Wahoo floats a resizable settings panel by default when the whole title is `Settings`, `Preferences`, or the app name followed by either word, such as `Terminal Settings`. A filename like `Settings.swift` stays tiled. Wahoo skips this title check for apps that declare both HTTP and HTTPS support, as well as Yab and Zen. [How browser detection works](trust.md#what-wahoo-can-see-and-change)
 
 This example floats TextEdit except for a window titled exactly `Notes.txt`.
 

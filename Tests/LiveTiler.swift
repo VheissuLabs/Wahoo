@@ -35,10 +35,15 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       let close = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
       close.setEventHandler { window.close() }
       close.resume()
+      signal(SIGUSR2, SIG_IGN)
+      let rename = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
+      rename.setEventHandler { window.title = "Settings — Example" }
+      rename.resume()
       print(window.windowNumber)
       fflush(stdout)
       RunLoop.current.run(until: Date(timeIntervalSinceNow: 45))
       close.cancel()
+      rename.cancel()
       window.close()
       return
     }
@@ -279,6 +284,18 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
         try scan()
         let originalA = try actual(a.ref)
         let originalB = try actual(b.ref)
+        try requireTest(
+          a.process.isRunning && kill(a.ref.pid, SIGUSR2) == 0
+            && waitUntil {
+              access.inspect([a.ref])?.windows?.first?.title == "Settings — Example"
+            }, "Fixture title did not change")
+        try scan()
+        try requireTest(
+          pointer.commands(for: a.ref)?.placement == .tile,
+          "A change of title floated the first window")
+        _ = try settled(a.ref, at: originalA)
+        _ = try settled(b.ref, at: originalB)
+        print("Live title change left both tiles in place")
         try requireTest(
           pointer.commands(for: a.ref)?.sizes == [.wider, .narrower], "Incorrect divider choices")
         // Compare the real display's working area with a reduced copy for our

@@ -14,7 +14,13 @@ for name in ["Slack", "Discord", "Finder", "Microsoft Teams", "Messages"] {
   precondition(floats(name, title: ""))
 }
 precondition(!floats("Zen", title: "Settings"))
+precondition(!floats("Yab", title: "Preferences"))
 precondition(floats("Terminal", title: "Preferences"))
+precondition(floats("Terminal", title: "Terminal Settings"))
+precondition(floats("Terminal", title: "Terminal Preferences"))
+precondition(!floats("Editor", title: "Settings.swift"))
+precondition(!floats("Terminal", title: "vim Preferences.json"))
+precondition(floats("Slack", title: "Settings", isBrowser: true))
 print("Layout and floating checks passed")
 // Desktop 5 on this Mac had SkyLight ID 10, not 5.
 let source = Desktop(id: 8, number: 3, display: 0, active: true)
@@ -83,10 +89,11 @@ let desktop3 = BoardKey(display: "main", space: 8)
 let picture = BoardKey(display: "other", space: 18)
 func window(
   _ id: ID, _ app: String, _ board: BoardKey, _ rect: CGRect, title: String = "",
-  resize: Bool = true, pid: Int32? = nil
+  resize: Bool = true, pid: Int32? = nil, isBrowser: Bool = false
 ) -> TileWindow {
   TileWindow(
-    id: id, pid: pid ?? Int32(id), name: WindowName(app: app, bundle: "app.\(app)", title: title),
+    id: id, pid: pid ?? Int32(id),
+    name: WindowName(app: app, bundle: "app.\(app)", title: title, isBrowser: isBrowser),
     board: board, frame: rect, resizable: resize, visible: board != desktop4)
 }
 func snapshot(_ list: [TileWindow], _ focus: ID? = nil, missing: [ID: Int32] = [:]) -> TileSnapshot
@@ -181,6 +188,37 @@ let a = window(10, "A", desktop3, left)
 let b = window(20, "B", desktop3, right)
 let c = window(30, "C", desktop3, left)
 let two = snapshot([a, b, slack], 10)
+do {
+  // Switching tabs changes only the title. Neither window should move, even
+  // if the current Space is inactive or the title is exactly "Settings".
+  for mode in TileLayout.allCases {
+    for board in [desktop3, desktop4] {
+      var engine = TileEngine(layout: mode)
+      func tab(_ title: String, _ frame: CGRect) -> TileWindow {
+        window(10, "Browser", board, frame, title: title, isBrowser: true)
+      }
+      var peer = window(20, "Terminal", board, right)
+      _ = engine.arrange(snapshot([tab("Home", left), peer]))
+      let split = engine.targets
+      precondition(split.count == 2 && !split[10]!.intersects(split[20]!))
+      peer.frame = split[20]!
+      for title in ["Settings — Example", "Account Preferences", "Settings", "Preferences", "Home"]
+      {
+        let current = tab(title, split[10]!)
+        let scene = snapshot([current, peer], current.visible ? current.id : nil)
+        precondition(engine.arrange(scene).isEmpty && engine.targets == split)
+      }
+      let settings = tab("Settings", split[10]!)
+      engine.rules.set(.tile, for: settings.name, byTitle: false)
+      engine.rules.set(.float, for: settings.name, byTitle: true)
+      precondition(engine.placement(settings) == .float)
+      precondition(engine.placement(tab("Other", left)) == .tile)
+      engine.toggle(settings)
+      precondition(engine.placement(settings) == .tile)
+    }
+  }
+  print("Tab changes, native panel titles and explicit placement rules passed in every layout")
+}
 precondition(boardLayout.arrange(two).isEmpty)
 let extra = boardLayout.arrange(snapshot([c, b, slack, a], 30))
 precondition(extra[30]?.minX == 8 && extra[30]!.minY > 48)

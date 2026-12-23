@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.3.1
+
+[Download Wahoo 0.3.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Switching tabs keeps your split in place.** Earlier versions could mistake a tab titled “Account Settings” or a file named `Preferences.json` for a settings panel. Wahoo would float that window and expand its neighbor underneath it.
+
+Wahoo now matches [specific panel titles](configuration.md#window-rules) and skips that check for recognized browsers, even for a tab called “Settings”. Saved rules and temporary float choices still take priority. This patch uses the same config format and shortcuts as 0.3.0.
+
 ## 0.3.0
 
 [Download Wahoo 0.3.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

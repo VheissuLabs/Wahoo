@@ -18,6 +18,13 @@ struct Inspection {
   let windows: [WindowDetail]?
 }
 
+// Read the app's declared schemes, never the window's document or address.
+func handlesWebLinks(_ types: [[String: Any]]) -> Bool {
+  let schemes = Set(
+    types.flatMap { ($0["CFBundleURLSchemes"] as? [String] ?? []).map { $0.lowercased() } })
+  return schemes.contains("http") && schemes.contains("https")
+}
+
 struct PlacementRequest {
   let id: ID
   let pid: Int32
@@ -37,12 +44,31 @@ struct PlacementRequest {
 // because AXWindows normally only returns the currently active Space.
 final class WindowAccess {
   private var handles = [WindowRef: AXUIElement]()
+  private var browsers = [NSRunningApplication: Bool]()
   var coverage = WindowCoverage()
+
+  func name(for ref: WindowRef, app: String, bundle: String, title: String?) -> WindowName {
+    var name = WindowName(app: app, bundle: bundle, title: title ?? "")
+    guard settingsTitle(name.title, app: app),
+      let owner = NSRunningApplication(processIdentifier: ref.pid)
+    else { return name }
+    if let known = browsers[owner] {
+      name.isBrowser = known
+    } else if let url = owner.bundleURL, let info = Bundle(url: url) {
+      let types = info.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
+      name.isBrowser = handlesWebLinks(types)
+      browsers[owner] = name.isBrowser
+    }
+    return name
+  }
 
   func inspect(_ refs: [WindowRef], complete: Bool = false) -> Inspection? {
     guard AXIsProcessTrusted() else { return nil }
     let wanted = Set(refs)
-    if complete { handles = handles.filter { wanted.contains($0.key) } }
+    if complete {
+      handles = handles.filter { wanted.contains($0.key) }
+      browsers = browsers.filter { !$0.key.isTerminated }
+    }
     let active = NSWorkspace.shared.frontmostApplication?.processIdentifier
     var focus: ID?
     var result = [WindowDetail]()
@@ -99,6 +125,7 @@ final class WindowAccess {
   }
   func release() {
     handles.removeAll()
+    browsers.removeAll()
     coverage = WindowCoverage()
   }
 }

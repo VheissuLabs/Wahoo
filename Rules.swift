@@ -33,10 +33,16 @@ struct FloatingApp {
   static let bundles = Set(defaults.map(\.bundle) + ["com.microsoft.teams"])
 }
 
-func floats(_ app: String, title: String) -> Bool {
+// A tab, filename or terminal command can contain either word. Only match
+// conventional panel titles, and never infer a panel from a browser tab.
+func settingsTitle(_ title: String, app: String) -> Bool {
+  title == "Settings" || title == "Preferences"
+    || title == "\(app) Settings" || title == "\(app) Preferences"
+}
+
+func floats(_ app: String, title: String, isBrowser: Bool = false) -> Bool {
   FloatingApp.names.contains(app)
-    || (!["Yab", "Zen"].contains(app)
-      && (title.contains("Settings") || title.contains("Preferences")))
+    || (!isBrowser && !["Yab", "Zen"].contains(app) && settingsTitle(title, app: app))
 }
 
 enum Placement: String, Codable {
@@ -47,9 +53,11 @@ struct WindowName: Equatable {
   let app: String
   let bundle: String
   let title: String
+  var isBrowser = false
   var key: String { bundle.isEmpty ? "name:" + app : bundle }
   var defaultPlacement: Placement {
-    FloatingApp.bundles.contains(bundle) || floats(app, title: title) ? .float : .tile
+    FloatingApp.bundles.contains(bundle) || floats(app, title: title, isBrowser: isBrowser)
+      ? .float : .tile
   }
 }
 

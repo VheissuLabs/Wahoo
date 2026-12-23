@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## macOS says App Update Required
 
-If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.0 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.3.1 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
 
 1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
 2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
@@ -49,6 +49,12 @@ Use a resizable window that is easy to identify, then try the following in order
 | Try one ordinary window of that app | A single-window move uses a temporary native assignment. Multiple windows require a usable title bar and a simulated drag. Wahoo looks for empty space beside the traffic lights or an exposed window title. It skips a blocked tab strip, toolbar or control. |
 
 Wahoo follows successful moves. If you are using Raycast, also check **Settings → Raycast → Enable Raycast commands** and use the folder from the current app. [Setup instructions](raycast.md).
+
+## Switching tabs makes one window overlap another
+
+In 0.3.0 and earlier, Wahoo could float a whole browser window when a tab title contained “Settings” or “Preferences”. The other tile then filled the desktop behind it. The same thing could happen with a document or a terminal title. [Update to 0.3.1](../README.md#install) to get the narrower title check.
+
+If a window still floats, focus it and open the four-tile menu. **Tile this window** puts it back in the layout for this session. The default shortcut is **⇧⌥Space**. If only one tab triggers the change, check **This window title** for a saved rule. An [exact-title rule](configuration.md#window-rules) takes priority over **All [app] windows**.
 
 ## A tile is the wrong size
 

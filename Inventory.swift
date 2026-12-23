@@ -228,7 +228,7 @@ struct Inventory: Equatable {
       rows: rows, active: active, inspected: Set(details.keys))
     let list = rows.compactMap { row -> TileWindow? in
       guard let detail = details[row.ref.id], detail.eligible else { return nil }
-      let name = WindowName(app: row.app, bundle: row.bundle, title: detail.title ?? "")
+      let name = access.name(for: row.ref, app: row.app, bundle: row.bundle, title: detail.title)
       return TileWindow(
         id: row.ref.id, pid: row.ref.pid, name: name, board: row.board, frame: row.frame,
         resizable: detail.resizable == true, visible: row.visible)
@@ -251,8 +251,8 @@ func frontWindow(_ app: NSRunningApplication, window w: DesktopWindow, access: W
     result.focus == nil || result.focus == 0 || result.focus == ref.id,
     let detail = result.windows?.first(where: { $0.id == ref.id && $0.eligible })
   else { return nil }
-  let name = WindowName(
-    app: app.localizedName ?? "", bundle: app.bundleIdentifier ?? "", title: detail.title ?? "")
+  let name = access.name(
+    for: ref, app: app.localizedName ?? "", bundle: app.bundleIdentifier ?? "", title: detail.title)
   return TileWindow(
     id: w.id, pid: ref.pid, name: name, board: BoardKey(display: "", space: w.spaces[0]),
     frame: .zero, resizable: detail.resizable == true, visible: true)

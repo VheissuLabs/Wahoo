@@ -36,6 +36,14 @@ With an ordinary desktop active on each display, live tests also covered moving 
 
 The Settings test exercised all five layout cards, desktop overrides, pane adjustments, cancellation and reset. All 44 bundled scripts passed against an isolated receiver outside Raycast. Optimized app builds for arm64 and x86_64 passed static checks with a macOS 14 deployment target. Intel hardware and macOS 14 runtime testing remain open.
 
+## Evidence for 0.3.1
+
+On Apple silicon running macOS 27.4 with two displays, a disposable window changed its title to “Settings — Example”. Accessibility reported the new title and WindowServer confirmed both tiles kept their frames. Live tests also covered display moves, reflow on an inactive desktop, mouse drops and all five layouts.
+
+Separate tests supplied sample titles to the placement rules using local app metadata. A browser window titled “Settings” stayed tiled, a native app’s “Preferences” window defaulted to floating, and explicit rules still took priority. Simulated title changes covered all five layouts on active and inactive desktops.
+
+The universal app passed static checks for arm64 and x86_64 with a macOS 14 deployment target. Runtime testing on Intel hardware and older macOS releases remains open.
+
 ## A five-minute check
 
 1. Note the Wahoo version in General, macOS version, Mac chip, display arrangement and install method. Leave System Integrity Protection enabled. Use two ordinary desktops on the same display.
