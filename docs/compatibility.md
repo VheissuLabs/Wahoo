@@ -10,11 +10,15 @@ The universal release targets macOS 14 and later. A successful build checks the 
 | Intel slice under Rosetta on the same Mac | Read-only layout preview and command listing |
 | Physical Intel Mac | Awaiting a hardware report |
 | macOS 14 and other older supported versions | Awaiting version-specific reports |
-| Multiple physical displays | Awaiting a hardware report |
+| Apple silicon, macOS 27.4, two displays sharing Spaces | After connecting a second display, the installed Homebrew copy reported six windows, zero incomplete desktops and a full-width terminal on Desktop 3 |
 
 ## Development checks
 
-The next build also passed the geometry, native controls, Settings, Carbon hotkey and script-command suites as arm64 and as x86_64 through Rosetta on macOS 27.4. Both slices target macOS 14. This covers simulated display layouts, including shared and separate Spaces. An actual Intel Mac and earlier operating systems still need separate testing.
+The next build passed the geometry, native controls, Settings, Carbon hotkey and script-command suites as arm64 and as x86_64 through Rosetta on macOS 27.4. Both slices target macOS 14.
+
+On an Apple silicon Mac with two physical displays and **Displays have separate Spaces** off, disposable windows moved to the other display and back. The test checked both layouts, unchanged active Spaces and exact restoration. The same session passed live resize, maximize, undo, mouse drops, inactive desktop reflow and Settings interaction. Window frames in the installed app’s read-only preview matched before and after the test.
+
+Separate Spaces across displays have been checked with simulated layouts only. A physical Intel Mac and earlier macOS releases still need separate testing. The script checks exercise a local command receiver outside the Raycast app.
 
 ## A five-minute check
 
