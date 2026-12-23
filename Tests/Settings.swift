@@ -339,7 +339,7 @@ func trace(_ message: String) { print(message) }
     model.configError = "Invalid file at /Users/private/config.json"
     func sample() -> SupportSummary {
       SupportSummary(
-        model: model, installation: .homebrew, version: "0.3.1",
+        model: model, installation: .homebrew, version: "0.3.2",
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
@@ -348,7 +348,7 @@ func trace(_ message: String) { print(message) }
     precondition(!failed.text.lowercased().contains("private") && !failed.text.contains("/"))
     model.configError = nil
     let summary = sample()
-    precondition(summary.text.contains("0.3.1 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("0.3.2 · Homebrew") && summary.text.contains("macOS 15.6.1"))
     precondition(summary.text.contains("31 of 32 active · conflicts 1"))
     precondition(
       summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))
@@ -606,6 +606,17 @@ func trace(_ message: String) { print(message) }
       WindowOutline.bounds(
         for: CGRect(x: 0, y: 30, width: 1600, height: 970),
         primaryTop: 1000, visible: [primary]) == primary)
+    let secondaryPanel = WindowOutline.bounds(
+      for: offMain, primaryTop: 1000, visible: [primary, second])!
+    let strip = CGRect(x: -1600.5, y: 340, width: 210.5, height: 22)
+    precondition(
+      WindowOutline.cutout(for: strip, panel: secondaryPanel, primaryTop: 1000)
+        == CGRect(x: 263.5, y: 0, width: 212.5, height: 16))
+    precondition(WindowOutline.cutout(for: strip, panel: primary, primaryTop: 1000) == nil)
+    precondition(
+      WindowOutline.cutout(
+        for: CGRect(x: 100, y: 25, width: 150, height: 18), panel: primary, primaryTop: 1000)
+        == CGRect(x: 99, y: 956, width: 152, height: 14))
     let overlay = WindowOutline()
     for opacity in [0, 27, 80, 100] {
       overlay.setOpacity(opacity)
@@ -748,6 +759,54 @@ func trace(_ message: String) { print(message) }
       precondition((overlay.contentView as! OutlineView).color == color)
     }
     show(first)
+    // A translucent suggestion strip crosses just the bottom edge. Include a
+    // second overlapping panel, a hidden one, the outline and a screen overlay.
+    let popup = CGRect(x: first.frame.midX - 82, y: first.frame.maxY - 12, width: 164, height: 26)
+    func surface(_ box: CGRect, owner: pid_t = 0, alpha: Double = 1) -> [String: Any] {
+      [
+        kCGWindowOwnerPID as String: owner, kCGWindowAlpha as String: alpha,
+        kCGWindowBounds as String: box.dictionaryRepresentation,
+      ]
+    }
+    let extra = popup.offsetBy(dx: 25, dy: 3)
+    let covering = first.coveringFrames(in: [
+      surface(popup, alpha: 0.5), surface(extra), surface(popup, owner: pid),
+      surface(popup, alpha: 0), surface(first.frame.insetBy(dx: -100, dy: -100)),
+      surface(first.frame.insetBy(dx: 8, dy: 8)), surface(popup.offsetBy(dx: 0, dy: 80)), [:],
+    ])
+    precondition(covering == [popup, extra])
+    let flush = popup.offsetBy(dx: 0, dy: -14)
+    precondition(first.coveringFrames(in: [surface(flush)]) == [flush])
+    for x in [first.frame.minX, first.frame.maxX] {
+      let side = CGRect(x: x - 15, y: first.frame.midY, width: 30, height: 60)
+      precondition(first.coveringFrames(in: [surface(side)]) == [side])
+    }
+    let ring = overlay.contentView as! OutlineView
+    func borderAlpha() -> (bottom: CGFloat, top: CGFloat, beside: CGFloat) {
+      let pixels = ring.bitmapImageRepForCachingDisplay(in: ring.bounds)!
+      ring.cacheDisplay(in: ring.bounds, to: pixels)
+      let middle = pixels.pixelsWide / 2
+      let top = Int(3 * overlay.backingScaleFactor)
+      let bottom = pixels.pixelsHigh - top - 1
+      return (
+        pixels.colorAt(x: middle, y: bottom)!.alphaComponent,
+        pixels.colorAt(x: middle, y: top)!.alphaComponent,
+        pixels.colorAt(x: middle / 3, y: bottom)!.alphaComponent
+      )
+    }
+    overlay.show(around: first.frame, color: color, above: first.ref.id, coveredBy: covering)
+    precondition(ring.cutouts.count == 2 && ring.cutouts.allSatisfy { $0.minY == 0 })
+    let masked = borderAlpha()
+    precondition(masked.bottom == 0 && masked.top > 0.98 && masked.beside > 0.98)
+    overlay.setCoveringFrames([])
+    precondition(borderAlpha().bottom > 0.98)
+    overlay.setCoveringFrames(covering)
+    overlay.show(around: first.frame, color: color)
+    precondition(ring.cutouts.isEmpty && borderAlpha().bottom > 0.98)
+    focus.cancel()
+    show(first)
+    print(
+      "Overlapping popup cutouts, transparent pixels, restoration and intact drag outline passed")
     focus.update(color: color, eligible: [second.ref], front: { pid }, resolve: { _ in first })
     wait { focus.current == nil && !overlay.isVisible }
     focus.update(

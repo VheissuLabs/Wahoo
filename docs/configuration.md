@@ -18,7 +18,7 @@ Open **General → Configuration**. To try someone else's dotfile, export yours 
 
 ## Sharing settings between versions
 
-**Pinwheel was called Fib through 0.2.0.** Wahoo 0.3.0 and 0.3.1 accept `"Fib"` and `"Pinwheel"` in both `layout` and `desktopLayouts`. Opening a file leaves it untouched. Saving a change or exporting a copy writes `"Pinwheel"`. If you share a file with an older Mac, use `"Fib"` in both places before syncing to that Mac.
+**Pinwheel was called Fib through 0.2.0.** Wahoo 0.3.x accepts `"Fib"` and `"Pinwheel"` in both `layout` and `desktopLayouts`. Opening a file leaves it untouched. Saving a change or exporting a copy writes `"Pinwheel"`. If you share a file with an older Mac, use `"Fib"` in both places before syncing to that Mac.
 
 While any Mac still runs **0.2.0**, stick to `"Fib"` and `"Dwindle"`. Omit `primaryPanes` and leave `makePrimary` and the `layout.*` action IDs out of `shortcuts` and `disabledKeys`. The older app rejects those additions. [Validate the file](#check-an-edit) with the oldest Wahoo you use.
 
@@ -213,7 +213,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `edgePadding` | Omitted | [Four separate margins](#screen-edge-padding), each 0–80 in `pt` or `px`. Takes precedence over `padding` |
 | `drag` | `"Swap tiles"` | `"Swap tiles"`, `"Float window"` or `"Snap back"` |
 | `dragToResize` | `true` | Drag an inside edge to resize neighboring tiles |
-| `showFocusOutline` | `true` | Outline the focused window |
+| `showFocusOutline` | `true` | Outline the focused window and leave a gap under overlapping popups |
 | `showDropOutline` | `true` | Preview a drop before letting go |
 | `hideFocusWhenAlone` | `false` | Hide the focus outline with one visible window, including floaters in the count |
 | `outlineColor` | `"accent"` | macOS accent or a six-digit sRGB color such as `"#2563EB"` |

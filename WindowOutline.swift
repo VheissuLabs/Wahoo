@@ -4,6 +4,9 @@ import Cocoa
 // legible against wallpaper, neighboring tiles and the moving window itself.
 final class OutlineView: NSView {
   var color = NSColor.controlAccentColor { didSet { needsDisplay = true } }
+  var cutouts: [CGRect] = [] {
+    didSet { if cutouts != oldValue { needsDisplay = true } }
+  }
 
   override func draw(_ dirtyRect: NSRect) {
     NSColor.clear.setFill()
@@ -17,6 +20,10 @@ final class OutlineView: NSView {
     stroke(.black.withAlphaComponent(0.52), width: 6)
     stroke(.white.withAlphaComponent(0.68), width: 4.5)
     stroke(color, width: 3.5)
+    // A translucent popup can show all three strokes through its background
+    // even when macOS has ordered it above the focus ring.
+    NSColor.clear.setFill()
+    for rect in cutouts { rect.fill(using: .copy) }
   }
 }
 
@@ -61,7 +68,26 @@ final class WindowOutline: NSPanel {
     return rect.insetBy(dx: -5, dy: -5).intersection(screen)
   }
 
-  func show(around tile: CGRect, color: NSColor, above owner: ID? = nil) {
+  // Convert relative to the actual panel after clipping at the screen edges.
+  // One extra point clears the antialiased edge of a fractional popup frame.
+  static func cutout(for popup: CGRect, panel: CGRect, primaryTop: CGFloat) -> CGRect? {
+    let local = CGRect(
+      x: popup.minX - panel.minX, y: primaryTop - popup.maxY - panel.minY,
+      width: popup.width, height: popup.height)
+    let clipped = local.insetBy(dx: -1, dy: -1).intersection(
+      CGRect(origin: .zero, size: panel.size))
+    return clipped.isEmpty ? nil : clipped
+  }
+
+  func setCoveringFrames(_ frames: [CGRect]) {
+    guard !frames.isEmpty, let top = NSScreen.screens.first?.frame.maxY else {
+      if !ring.cutouts.isEmpty { ring.cutouts = [] }
+      return
+    }
+    ring.cutouts = frames.compactMap { Self.cutout(for: $0, panel: frame, primaryTop: top) }
+  }
+
+  func show(around tile: CGRect, color: NSColor, above owner: ID? = nil, coveredBy: [CGRect] = []) {
     let screens = NSScreen.screens
     guard let top = screens.first?.frame.maxY,
       let box = Self.bounds(for: tile, primaryTop: top, visible: screens.map(\.visibleFrame))
@@ -71,6 +97,7 @@ final class WindowOutline: NSPanel {
     }
     if ring.color != color { ring.color = color }
     if frame != box { setFrame(box, display: true, animate: false) }
+    setCoveringFrames(owner == nil ? [] : coveredBy)
     if let owner {
       // Stay immediately above the focused window, beneath palettes and menus.
       level = .normal

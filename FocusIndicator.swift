@@ -27,6 +27,31 @@ struct FocusTarget: Equatable {
     else { return nil }
     return Self(ref: ref, frame: frame)
   }
+
+  // Look only above the focused window. A suggestion strip can belong to a
+  // system process, so neither the app name nor its title identifies it.
+  func coveringFrames() -> [CGRect] {
+    guard
+      let rows = CGWindowListCopyWindowInfo(
+        [.optionOnScreenAboveWindow, .excludeDesktopElements], ref.id) as? [[String: Any]]
+    else { return [] }
+    return coveringFrames(in: rows)
+  }
+
+  func coveringFrames(in rows: [[String: Any]]) -> [CGRect] {
+    // At zero screen padding the entire six-point stroke can sit inside
+    // the window. Ignore interior content and full-screen system overlays.
+    let interior = frame.insetBy(dx: 6, dy: 6)
+    return rows.compactMap { row in
+      guard let pid = row[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
+        (row[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+        let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+        let popup = CGRect(dictionaryRepresentation: bounds), !popup.isEmpty,
+        popup.intersects(frame), !popup.contains(frame), !interior.contains(popup)
+      else { return nil }
+      return popup
+    }
+  }
 }
 
 // Keep focus updates independent of slow apps in the full layout scan. AppKit
@@ -59,6 +84,23 @@ final class FocusIndicator {
     current = nil
   }
 
+  // System suggestions may appear without an AX focus or geometry event.
+  // Reuse the normal scan timer and never interrupt a pending focus lookup.
+  func refreshCoveringFrames() {
+    guard let current, lookup == nil else { return }
+    let token = generation
+    let job = DispatchWorkItem { [weak self] in
+      let frames = current.coveringFrames()
+      DispatchQueue.main.async {
+        guard let self, self.generation == token else { return }
+        self.lookup = nil
+        self.panel.setCoveringFrames(frames)
+      }
+    }
+    lookup = job
+    queue.async(execute: job)
+  }
+
   func update(
     color: NSColor, eligible: Set<WindowRef>? = nil,
     front: @escaping () -> pid_t? = FocusTarget.frontPID,
@@ -73,6 +115,7 @@ final class FocusIndicator {
     let token = generation
     let job = DispatchWorkItem { [weak self] in
       let target = resolve(pid)
+      let frames = target?.coveringFrames() ?? []
       DispatchQueue.main.async {
         guard let self, self.generation == token else { return }
         self.lookup = nil
@@ -83,7 +126,7 @@ final class FocusIndicator {
           return
         }
         self.current = target
-        self.panel.show(around: target.frame, color: color, above: target.ref.id)
+        self.panel.show(around: target.frame, color: color, above: target.ref.id, coveredBy: frames)
       }
     }
     lookup = job

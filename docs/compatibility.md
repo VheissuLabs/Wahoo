@@ -44,6 +44,12 @@ Separate tests supplied sample titles to the placement rules using local app met
 
 The universal app passed static checks for arm64 and x86_64 with a macOS 14 deployment target. Runtime testing on Intel hardware and older macOS releases remains open.
 
+## Evidence for 0.3.2
+
+On Apple silicon running macOS 27.4 with two displays, a disposable window showed and dismissed a translucent child panel over its lower edge. The focus outline cleared the covered segment and restored it without a change of focus. Both windows stayed in place. The test used a sample panel, so app-specific suggestion windows still benefit from user reports.
+
+Rendering tests verified transparent pixels under overlapping panels, a visible border beside them, and a full outline during drag previews. Geometry tests covered all four edges, zero screen padding and a secondary display above and to the left of the primary.
+
 ## A five-minute check
 
 1. Note the Wahoo version in General, macOS version, Mac chip, display arrangement and install method. Leave System Integrity Protection enabled. Use two ordinary desktops on the same display.

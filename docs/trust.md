@@ -1,6 +1,6 @@
 # Before you give Wahoo Accessibility access
 
-Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide covers Wahoo 0.3.1. Earlier guides are available for [0.3.0](https://github.com/VheissuLabs/Wahoo/blob/v0.3.0/docs/trust.md), [0.2.0](https://github.com/VheissuLabs/Wahoo/blob/v0.2.0/docs/trust.md) and [0.1.1](https://github.com/VheissuLabs/Wahoo/blob/v0.1.1/docs/trust.md).
+Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide covers Wahoo 0.3.2. Earlier guides are available for [0.3.1](https://github.com/VheissuLabs/Wahoo/blob/v0.3.1/docs/trust.md), [0.3.0](https://github.com/VheissuLabs/Wahoo/blob/v0.3.0/docs/trust.md), [0.2.0](https://github.com/VheissuLabs/Wahoo/blob/v0.2.0/docs/trust.md) and [0.1.1](https://github.com/VheissuLabs/Wahoo/blob/v0.1.1/docs/trust.md).
 
 **Wahoo runs locally.** The app has no account, analytics, crash uploader or built-in update check. It does not send your window titles, shortcuts, settings or logs to VheissuLabs. It can manage windows offline with System Integrity Protection enabled. Downloads, Homebrew, macOS security checks and optional tools such as Raycast have their own network behavior.
 
@@ -12,7 +12,7 @@ Wahoo uses Accessibility to read and change windows in other apps. That is a bro
 | Browser detection | When a title matches a settings panel, Wahoo checks whether the app declares support for both HTTP and HTTPS in its local bundle. It remembers the result in memory. This check never reads the address bar, page content or browsing history. | [Window inspection](../WindowAccess.swift) · [Placement rules](../Rules.swift) |
 | Desktop moves | Wahoo reads Mission Control shortcuts and Dock assignments. It can briefly assign an app to a Space, send a Control–number shortcut or simulate a title-bar drag and restore the pointer. It checks Accessibility hit targets beside window controls or a title before dragging. It uses private macOS interfaces that can change with an OS update. | [Spaces](../NativeSpaces.swift) · [Desktop keys](../DesktopKeys.swift) · [Drag](../Titlebar.swift) · [Private interfaces](../Bridge.m) |
 | Shortcuts | Wahoo registers specific global key combinations with macOS. It has no system-wide typing recorder. When you edit a shortcut, a temporary listener handles key presses delivered to Wahoo while the recorder is open. | [Registration](../KeyBridge.swift) · [Recorder](../ShortcutSettings.swift) |
-| Mouse and outlines | A global mouse monitor observes left-button presses, drags and releases. Wahoo checks pointer position, modifier keys and window frames to decide where to drop a window. It does not take screenshots or record screen contents. | [Mouse handling](../Controls.swift) · [Drop preview](../DropOutline.swift) |
+| Mouse and outlines | A global mouse monitor observes left-button presses, drags and releases. Wahoo checks pointer position, modifier keys and window frames to decide where to drop a window. It checks the bounds and opacity of windows above the focused window to leave room for popups. This check uses no message text. Wahoo does not take screenshots or record screen contents. | [Mouse handling](../Controls.swift) · [Focus](../FocusIndicator.swift) · [Drop preview](../DropOutline.swift) |
 | Display changes | By default, Wahoo restarts the Dock once when an added display settles. The Dock may briefly disappear. Turn off **General → Refresh the Dock when a display connects** to keep display retiling without the restart. | [Display changes](../DisplayChanges.swift) · [Dock restart](../WorkspaceEvents.swift) |
 | Raycast | Off by default. When enabled, other local processes in your login session can also request the same predefined actions. The command interface accepts an action name and returns a status. **Copy Folder Path** writes the script directory to the clipboard when clicked. | [Actions](../Raycast.swift) · [Settings](../RaycastSettings.swift) · [Scripts](../Tools/raycast.sh) |
 | Installation | Wahoo checks the local Wahoo cask directory for a link to the running app. **Copy Command** copies a Homebrew upgrade command. You decide when to run it. For direct downloads, **View Latest Release** opens GitHub in your browser. | [Updates](../UpdateSettings.swift) |
@@ -42,7 +42,7 @@ The **Check layout** popover can show the local app names behind a delay. It kee
 Compare the SHA-256 of the file you downloaded with the matching entry in `SHA256SUMS` on the [same release](https://github.com/VheissuLabs/Wahoo/releases). For example, in the directory containing the disk image, run
 
 ```sh
-shasum -a 256 Wahoo-0.3.1.dmg
+shasum -a 256 Wahoo-0.3.2.dmg
 ```
 
 After copying the app to Applications, you can check its signature and ask macOS to assess it before opening it.

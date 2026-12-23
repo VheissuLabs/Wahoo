@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.3.2
+
+[Download Wahoo 0.3.2](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.2) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**The focus outline leaves room for popups.** A translucent suggestion panel could show the focus border across its text. Wahoo now clears the part of the border covered by a popup and redraws it when the popup closes. The rest of the outline stays visible, and drag targets still get the full ring.
+
+This works with tiled and floating windows. Wahoo uses [window positions and stacking order](trust.md#what-wahoo-can-see-and-change) when macOS reports a separate popup window. The change is automatic and keeps your outline color, opacity, shortcuts and window rules.
+
 ## 0.3.1
 
 [Download Wahoo 0.3.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.3.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

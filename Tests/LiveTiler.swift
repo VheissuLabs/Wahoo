@@ -35,15 +35,38 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
       let close = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
       close.setEventHandler { window.close() }
       close.resume()
+      // The first request simulates a tab change. Later requests show and
+      // dismiss an accessory panel without changing real keyboard focus.
+      var suggestion: NSPanel?
       signal(SIGUSR2, SIG_IGN)
-      let rename = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
-      rename.setEventHandler { window.title = "Settings — Example" }
-      rename.resume()
+      let change = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
+      change.setEventHandler {
+        if window.title != "Settings — Example" {
+          window.title = "Settings — Example"
+        } else if let popup = suggestion {
+          window.removeChildWindow(popup)
+          popup.close()
+          suggestion = nil
+        } else {
+          let popup = NSPanel(
+            contentRect: NSRect(
+              x: window.frame.midX - 82, y: window.frame.minY - 14, width: 164, height: 26),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+          popup.isReleasedWhenClosed = false
+          popup.hidesOnDeactivate = false
+          popup.ignoresMouseEvents = true
+          popup.alphaValue = 0.15
+          popup.animationBehavior = .none
+          suggestion = popup
+          window.addChildWindow(popup, ordered: .above)
+        }
+      }
+      change.resume()
       print(window.windowNumber)
       fflush(stdout)
       RunLoop.current.run(until: Date(timeIntervalSinceNow: 45))
       close.cancel()
-      rename.cancel()
+      change.cancel()
       window.close()
       return
     }
@@ -425,6 +448,27 @@ func requireTest(_ ok: Bool, _ reason: String) throws {
           focus.update(color: .systemBlue, front: { a.ref.pid }, resolve: { _ in focused })
           RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.12))
           try requireTest(focus.current == focused && panel.isVisible, "Fixture focus ring missing")
+          let ring = panel.contentView as! OutlineView
+          func hasPopupGap() -> Bool {
+            ring.cutouts.contains {
+              $0.minY == 0 && abs($0.midX - ring.bounds.midX) < 1 && $0.width == 166
+            }
+          }
+          for showing in [true, false] {
+            try requireTest(
+              a.process.isRunning && kill(a.ref.pid, SIGUSR2) == 0, "Popup fixture stopped")
+            let deadline = Date(timeIntervalSinceNow: 1.5)
+            while hasPopupGap() != showing && Date() < deadline {
+              focus.refreshCoveringFrames()
+              RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.04))
+            }
+            try requireTest(
+              hasPopupGap() == showing && focus.current == focused && panel.isVisible,
+              "Focus outline did not follow the accessory panel")
+          }
+          _ = try settled(a.ref, at: originalA)
+          _ = try settled(b.ref, at: originalB)
+          print("Live popup interrupted and restored just the covered segment of the focus outline")
           let cursor = DragPointer(point: textDrag.end, option: false, down: true)
           preview.begin(
             at: textDrag.start, behavior: .swap, color: .systemBlue,
