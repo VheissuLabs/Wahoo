@@ -59,6 +59,26 @@ struct Hotkey: Equatable, Identifiable {
     return false
   }
 
+  // Desktop switching belongs to Mission Control. Keep the optional
+  // Command bindings available in the editor, switched off on first launch.
+  static let switchIDs = Set(
+    actions.compactMap { key -> String? in
+      if case .desktop(_, false) = key.command { return key.id }
+      return nil
+    })
+
+  // Version 1 files omit Shift-Command moves. Their meaning must stay
+  // stable even when a newer installation starts with different keys.
+  var classicMove: KeyChord? {
+    guard !isSecondary, movesWindowToDesktop, let chord else { return nil }
+    return KeyChord(code: chord.code, flags: cmdKey | shiftKey)
+  }
+
+  var legacyName: String {
+    if case .desktop(let n, true) = command, !isSecondary { return "⌘⇧\(n)" }
+    return name
+  }
+
   var secondary: Hotkey {
     if case .layout(.focus(let direction)) = command {
       let i = direction.rawValue
@@ -75,7 +95,7 @@ struct Hotkey: Equatable, Identifiable {
       result.append(Hotkey(code: code, flags: flags, name: name, command: command))
     }
     for (i, code) in numberCodes.enumerated() {
-      add(code, cmdKey | shiftKey, "⌘⇧\(i+1)", .desktop(i + 1, move: true))
+      add(code, controlKey | shiftKey, "⌃⇧\(i+1)", .desktop(i + 1, move: true))
     }
     for (i, code) in numberCodes.enumerated() {
       add(code, cmdKey, "⌘\(i+1)", .desktop(i + 1, move: false))
@@ -110,7 +130,7 @@ struct Hotkey: Equatable, Identifiable {
   }()
 
   // Carbon assigns a fixed index to each slot, including unassigned ones.
-  // Keep the 33 original default registrations in their established order.
+  // Keep the 33 built-in combinations in their established order.
   static let all: [Hotkey] = {
     let slots = actions.flatMap { [$0, $0.secondary] }
     return slots.filter { $0.chord != nil } + slots.filter { $0.chord == nil }
@@ -143,7 +163,7 @@ final class Keyboard {
   // Release every changed binding before registering any new ones. This
   // also permits exchanging two shortcuts in a single config edit.
   func register(
-    disabled: Set<String> = [], shortcuts: [String: KeyChord] = [:],
+    disabled: Set<String> = Hotkey.switchIDs, shortcuts: [String: KeyChord] = [:],
     bind: (Int32, Int32, Int32) -> Int32 = bindKey
   )
     -> [String]

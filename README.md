@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.0/Wahoo-0.8.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.0/Wahoo-0.8.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.1/Wahoo-0.8.1.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.1/Wahoo-0.8.1.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.8.0](docs/changes.md#080)** · [Remember window arrangements](docs/workspace-memory.md) across app restarts and display changes. [Connect Raycast 2](docs/raycast.md) using its Script Folders control.
+**[New in 0.8.1](docs/changes.md#081)** · New installs leave ⌘1–9 and ⇧⌘1–9 available to your apps. [Use Mission Control for desktop switching](#shortcuts) and add Shift to move a window. Upgrades keep your current bindings.
+
+[New in 0.8.0](docs/changes.md#080) · [Remember window arrangements](docs/workspace-memory.md) across app restarts and display changes. [Connect Raycast 2](docs/raycast.md) using its Script Folders control.
 
 [New in 0.7.0](docs/changes.md#070) · Navigate the redesigned Settings window with Back and Forward. [Remove gaps, choose your own margins or match macOS](#preview-and-spacing).
 
@@ -48,7 +50,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.0/Wahoo-0.8.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.0/Wahoo-0.8.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.1/Wahoo-0.8.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.1/Wahoo-0.8.1.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -61,8 +63,7 @@ Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.
 
 Wahoo leaves your desktops in their existing order. Open the four-tile menu and choose **Settings…** to adjust layouts, mouse controls, shortcuts or app rules.
 
-> **Before you start**
-> Global shortcuts can take over combinations you use in other apps, including ⌘1–9 for browser tabs and ⇧⌘3–5 for screenshots. Remap or disable individual shortcuts under **Settings → Shortcuts**. You can also turn off whole groups. If a combination is already in use, Wahoo reports the conflict.
+> **Upgrading from 0.8.0 or earlier?** Your existing config keeps its shortcuts. To switch to the new defaults, review **Settings → Shortcuts → Presets → Wahoo**. Applying a preset replaces all custom and disabled bindings. [Change only the desktop keys](docs/shortcuts.md#leave-commandnumber-free) if you want to keep the rest.
 
 ## Find a setting
 
@@ -78,7 +79,7 @@ Open **Settings** from Wahoo’s four-tile menu. Click the search field or press
 | `edgePadding` | **Layout → Spacing**, including point and pixel margins |
 | `opacity` | **Layout → Outlines**, with a live sample of your color and opacity |
 | `bottom left` | The expanded **Stack in a lower corner** shortcut group |
-| `cmd+shift+5` | The action currently assigned to that combination, if any |
+| `ctrl+shift+5` | Move window and follow → Desktop 5 on a fresh install |
 | `Raycast stack window at bottom left` | The exact command in **Raycast → Available Actions** |
 
 <details>
@@ -99,14 +100,16 @@ To find an app or a saved window title, use **Filter apps or titles** in **Windo
 
 | Default shortcut | Action |
 | --- | --- |
-| ⌘1–9 | Switch to an existing desktop |
-| ⇧⌘1–9 | Move the focused window there and follow it |
+| ⌃1–9 | Switch to an existing desktop using Mission Control |
+| ⌃⇧1–9 | Move the focused window there and follow it |
 | ⌥H / J / K / L or ⌥arrows | Focus left / down / up / right |
 | ⌥⇧H / J / K / L | Swap tiles in that direction |
 | ⌃⌥⇧H / L | Put the focused tile at the bottom left / right with three Pinwheel tiles |
 | ⌥⇧Space | Toggle floating for the focused window |
 
-**Each action has two independent shortcuts.** In **Settings → Shortcuts**, edit **Toggle floating** or **Open Settings** at the top of the list. Expand **Focus a window** to see how **⌥H** and **⌥←** both focus left. To give any action a second shortcut, click **+** under **Secondary**, press the keys and choose **Save**. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
+Mission Control owns **Control–number**. Wahoo leaves those keys to macOS, even when tiling is paused. The **Switch desktops** group is for optional extra keys. Choose the [Classic preset](docs/shortcuts.md#start-from-a-preset) for the original Command shortcuts.
+
+**Each action has two independent shortcut slots.** In **Settings → Shortcuts**, edit **Toggle floating** or **Open Settings** at the top of the list. Expand **Focus a window** to see how **⌥H** and **⌥←** both focus left. To give any action a second shortcut, click **+** under **Secondary**, press the keys and choose **Save**. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
 
 **Pause Wahoo** suspends tiling, outlines and monitor recovery, and releases the shortcuts. **Resume Wahoo** registers your enabled shortcuts and retiles.
 

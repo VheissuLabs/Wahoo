@@ -1,6 +1,14 @@
 {
   "disabledKeys" : [
-
+    "desktop.1",
+    "desktop.2",
+    "desktop.3",
+    "desktop.4",
+    "desktop.5",
+    "desktop.6",
+    "desktop.7",
+    "desktop.8",
+    "desktop.9"
   ],
   "drag" : "Swap tiles",
   "dragToResize" : true,
@@ -17,7 +25,15 @@
 
   ],
   "shortcuts" : {
-
+    "move.1" : "ctrl+shift+1",
+    "move.2" : "ctrl+shift+2",
+    "move.3" : "ctrl+shift+3",
+    "move.4" : "ctrl+shift+4",
+    "move.5" : "ctrl+shift+5",
+    "move.6" : "ctrl+shift+6",
+    "move.7" : "ctrl+shift+7",
+    "move.8" : "ctrl+shift+8",
+    "move.9" : "ctrl+shift+9"
   },
   "showDropOutline" : true,
   "showFocusOutline" : true,

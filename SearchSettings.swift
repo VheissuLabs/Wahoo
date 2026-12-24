@@ -55,7 +55,7 @@ struct SettingsResult: Identifiable, Equatable {
     Self(.rules, .rules, "Float and tile apps", "always exact title add rule"),
     Self(
       .presets, .keys, "Shortcut presets",
-      "keyboard hotkeys reset keys vim raycast enable all disabledKeys"),
+      "keyboard hotkeys reset keys classic vim raycast enable all disabledKeys"),
     Self(
       .missionControl, .keys, "Mission Control", "keyboard settings control number switch desktops"),
     Self(.raycast, .raycast, "Enable Raycast commands", "raycastCommands"),
@@ -96,7 +96,9 @@ struct SettingsResult: Identifiable, Equatable {
     var titles = [Self]()
     var related = [Self]()
     for entry in sections {
-      if matches(entry.title) {
+      if entry.id == .missionControl && combination?.usedByMissionControl == true {
+        titles.append(entry)
+      } else if matches(entry.title) {
         titles.append(entry)
       } else if matches(entry.title + " " + entry.page.rawValue + " " + entry.keywords) {
         related.append(entry)

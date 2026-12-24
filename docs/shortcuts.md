@@ -8,7 +8,7 @@ In Wahoo 0.5.0 or later, press **⌘F** inside Settings and search for an action
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="shortcuts-dark.png">
-  <img src="shortcuts-light.png" alt="Focus a window expanded in Settings with H, J, K and L beside the arrow keys and a checkbox for each shortcut" width="940">
+  <img src="shortcuts-light.png" alt="Shortcuts on a fresh installation with Mission Control switching, Control–Shift window moves and both sets of focus keys" width="824">
 </picture>
 
 ## Use two shortcuts for one action
@@ -36,19 +36,33 @@ Search finds both shortcuts. To give Settings itself a shortcut, click **+** bes
 
 Wahoo listens for the new combination only inside its recorder. **Escape** or **Cancel** leaves the previous binding alone. If you switch away while recording, the recorder closes. **Restore Default** previews the original combination for that slot. Choose **Save** to keep it.
 
+## Leave Command–number free
+
+On a fresh install of Wahoo 0.8.1 or later, **⌃1–9** switches desktops through Mission Control and **⌃⇧1–9** moves the focused window and follows it. This leaves **⌘1–9** available for actions like switching browser tabs and **⇧⌘3–5** available for screenshots. The optional **Switch desktops** group starts off.
+
+An upgrade keeps your current bindings. To change only the desktop keys and keep your other shortcuts, follow these steps.
+
+1. Enable **Switch to Desktop** for each desktop in **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Keep the Control–number combinations there. Wahoo reserves those for macOS.
+2. In **Wahoo → Settings → Shortcuts**, turn off **Switch desktops**. That releases both Wahoo slots in this group. To keep a custom alternate, expand the group and uncheck only the Command bindings.
+3. Expand **Move window and follow**. For each desktop, click the primary keycaps, choose **Restore Default** and **Save**. In 0.8.1 the default for Desktop 3 is **⌃⇧3**. Check the box beside each binding you want active.
+4. Check secondary slots and any custom bindings for the same keys. Press **⌘F** in Wahoo Settings and search for `cmd+3` or `shift+cmd+3` to find a saved binding. An unchecked shortcut stays available to other apps.
+
+If you keep Wahoo in your dotfiles, you can [edit the desktop keys together](configuration.md#desktop-shortcuts).
+
 ## Start from a preset
 
 Choose **Shortcuts → Presets**. Review the proposed behavior, then select **Apply Preset**. A preset replaces your custom and disabled keys in one edit. It leaves rules, layout and the Raycast permission unchanged. You can edit any key afterward.
 
 | Preset | Desktop keys | Focus and swap |
 | --- | --- | --- |
-| **Wahoo** | Command–number to switch, add Shift to move | Option–H/J/K/L or Option–arrows to focus. Option–Shift–H/J/K/L to swap |
+| **Wahoo** | Mission Control’s Control–number to switch, Control–Shift–number to move | Option–H/J/K/L or Option–arrows to focus. Option–Shift–H/J/K/L to swap |
+| **Classic** | Command–number to switch, add Shift to move | Same as Wahoo. Restores the original desktop keys from 0.8.0 and earlier |
 | **Vim** | Control–Option–number to switch, add Shift to move | Same letter keys. Releases the arrows and leaves Command–number free |
 | **Raycast** | Releases all Wahoo bindings | Tiling and mouse controls continue. [Enable commands](raycast.md) separately |
 
-The Wahoo and Vim presets share the same corner and floating keys. Presets use the existing `shortcuts` and `disabledKeys` fields in your [dotfile](configuration.md).
+The Wahoo, Classic and Vim presets share the same corner and floating keys. Presets use the existing `shortcuts` and `disabledKeys` fields in your [dotfile](configuration.md).
 
-In the same menu, **Reset Keys** restores the default combinations while keeping disabled shortcuts off. **Enable All** turns bindings back on and preserves your custom keys.
+In the same menu, **Reset Keys** restores the default combinations, turns off the optional ⌘1–9 bindings and keeps disabled shortcuts off. **Enable All** turns every assigned binding back on, including those optional desktop keys, and preserves your custom keys.
 
 ## Make the left column a stack
 
@@ -129,12 +143,12 @@ Use **Move window and follow** for an existing desktop on the same display. A fu
 
 ## Defaults
 
-The number follows the desktop label in Mission Control. If a fullscreen app sits between Desktop 2 and Desktop 3, **⌘3** still switches to Desktop 3. **⇧⌘3** moves an ordinary window there. Fullscreen windows remain outside Wahoo’s tiling and move commands.
+The number follows the desktop label in Mission Control. If a fullscreen app sits between Desktop 2 and Desktop 3, **⌃3** still switches to Desktop 3. **⌃⇧3** moves an ordinary window there. Fullscreen windows remain outside Wahoo’s tiling and move commands.
 
 | Keys | What happens |
 | --- | --- |
-| ⌘1 through ⌘9 | Switch to an existing ordinary desktop |
-| ⇧⌘1 through ⇧⌘9 | Move the focused window there and follow it |
+| ⌃1 through ⌃9 | Switch to an existing ordinary desktop through Mission Control |
+| ⌃⇧1 through ⌃⇧9 | Move the focused window there and follow it |
 | ⌥H / J / K / L | Focus left / down / up / right |
 | ⌥← / ↓ / ↑ / → | Focus in the arrow’s direction |
 | ⌥⇧H / J / K / L | Swap with a tile in that direction |

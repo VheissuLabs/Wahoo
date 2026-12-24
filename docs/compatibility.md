@@ -116,6 +116,12 @@ Simulations covered 550 tile arrangements across all five layouts, plus unpluggi
 
 The Settings tests exercised the choice prompt, cancellation, changing the return preference and clearing saved workspaces. The setup instructions were checked against the Script Commands pane and folder picker in Raycast 2.18.1.0. All 44 bundled commands ran against an isolated test receiver outside Raycast.
 
+## Evidence for 0.8.1
+
+On Apple silicon running macOS 27.4, tests checked a fresh install, upgrades with full and partial configuration files, and migration from preferences that predate the JSON file. All nine Control–Shift move bindings dispatched to the correct destination in the keyboard test. Switching to Classic and back released the old combinations. Interaction tests confirmed that extra Wahoo switching keys start off and window moves start on.
+
+The signed 0.8.0 app accepted the 0.8.1 example config. The signed 0.8.1 app accepted the 0.8.0 example. Tests covered custom secondary shortcuts, disabled bindings and a Control–Shift–number shortcut already used by another action. Saving an unrelated edit preserved those choices. Live tests used disposable windows on one physical display. Both architectures passed static checks. Intel hardware and older macOS versions still need runtime testing.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

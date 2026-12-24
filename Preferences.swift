@@ -82,11 +82,18 @@ struct Preferences: Equatable {
   var showNumber = false
   var openAtLogin = false
   var raycastCommands = false
-  var disabledKeys: Set<String> = []
+  var disabledKeys: Set<String> = Hotkey.switchIDs
   var shortcuts: [String: KeyChord] = [:]
 
   func binding(for key: Hotkey) -> KeyChord? { shortcuts[key.id] ?? key.chord }
   var assignedKeys: [Hotkey] { Hotkey.all.filter { binding(for: $0) != nil } }
+  var enabledKeys: [Hotkey] { assignedKeys.filter { !disabledKeys.contains($0.id) } }
+
+  mutating func useClassicMoves() {
+    for key in Hotkey.actions {
+      if let chord = key.classicMove { bind(key, to: chord) }
+    }
+  }
 
   func conflict(for key: Hotkey, with chord: KeyChord) -> Hotkey? {
     Hotkey.all.first { $0.id != key.id && binding(for: $0) == chord }
@@ -116,7 +123,8 @@ struct Preferences: Equatable {
 
   // Import older builds once, when there is no config.json yet.
   static func load(
-    from store: UserDefaults = .standard, arguments: [String] = CommandLine.arguments
+    from store: UserDefaults = .standard, arguments: [String] = CommandLine.arguments,
+    hasLegacyData: Bool = false
   ) -> Self {
     var prefs = Self()
     if let name = store.string(forKey: "layout"), let layout = TileLayout(savedName: name) {
@@ -143,8 +151,18 @@ struct Preferences: Equatable {
     prefs.dragToResize = store.object(forKey: "dragToResize") as? Bool ?? true
     prefs.refreshDock = store.object(forKey: "refreshDock") as? Bool ?? true
     prefs.showNumber = store.bool(forKey: "showNumber")
-    let disabled = Set(store.stringArray(forKey: "disabledKeys") ?? [])
-    prefs.disabledKeys = Set(Hotkey.all.filter { disabled.contains($0.name) }.map(\.id))
+    // No config.json can mean a new install or a pre-dotfile upgrade.
+    // Look only for keys written by Wahoo, ignoring AppKit preferences.
+    let legacyKeys = [
+      "layout", "gap", "padding", "showFocusOutline", "hideFocusWhenAlone", "outlineOpacity",
+      "showDropOutline", "outlineRGB", "drag", "dragToResize", "refreshDock", "showNumber",
+      "disabledKeys",
+    ]
+    if hasLegacyData || legacyKeys.contains(where: { store.object(forKey: $0) != nil }) {
+      let disabled = Set(store.stringArray(forKey: "disabledKeys") ?? [])
+      prefs.disabledKeys = Set(Hotkey.all.filter { disabled.contains($0.legacyName) }.map(\.id))
+      prefs.useClassicMoves()
+    }
     return prefs.overridingLayout(arguments: arguments)
   }
 

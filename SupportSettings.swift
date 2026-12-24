@@ -28,7 +28,7 @@ struct SupportSummary: Identifiable {
     case .homebrew: source = "Homebrew"
     }
     let settings = model.preferences
-    let enabled = settings.assignedKeys.filter { !settings.disabledKeys.contains($0.id) }.count
+    let enabled = settings.enabledKeys.count
     let config =
       !model.rulesReadable
       ? "unavailable" : (model.configError == nil ? "loaded" : "using last valid settings")

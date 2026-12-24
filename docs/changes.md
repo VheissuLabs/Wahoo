@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.8.1
+
+[Download Wahoo 0.8.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Keep Command–number for your apps.** New installs use Mission Control’s **⌃1–9** to switch desktops and Wahoo’s **⌃⇧1–9** to move a window and follow it. Browser tabs and screenshot shortcuts keep their usual keys. Enable **Switch to Desktop** under **System Settings → Keyboard → Keyboard Shortcuts → Mission Control** for each desktop you use.
+
+**Existing bindings stay in place.** Upgrades keep your shortcuts, including disabled and secondary bindings. To opt in, [change just the desktop keys](shortcuts.md#leave-commandnumber-free) or choose **Shortcuts → Presets → Wahoo** to reset all bindings. **Classic** gives you the original Command shortcuts.
+
 ## 0.8.0
 
 [Download Wahoo 0.8.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

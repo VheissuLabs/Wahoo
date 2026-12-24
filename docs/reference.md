@@ -4,33 +4,35 @@ Use either ID in `shortcuts` or `disabledKeys`. Both slots run the same action. 
 
 [Edit a shortcut](shortcuts.md) · [Configure Wahoo](configuration.md) · [Connect Raycast](raycast.md)
 
+These are the defaults for a new installation of Wahoo 0.8.1 or later. Mission Control handles **⌃1–9**. Wahoo’s optional **⌘1–9** bindings start off. Existing configurations keep their saved keys, including the [Classic defaults](shortcuts.md#start-from-a-preset).
+
 ## Switch desktops
 
 | Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
 | --- | --- | --- | --- | --- |
-| Switch to Desktop 1 | `desktop.1` | ⌘1 (`cmd+1`) | `second.desktop.1` | Unassigned |
-| Switch to Desktop 2 | `desktop.2` | ⌘2 (`cmd+2`) | `second.desktop.2` | Unassigned |
-| Switch to Desktop 3 | `desktop.3` | ⌘3 (`cmd+3`) | `second.desktop.3` | Unassigned |
-| Switch to Desktop 4 | `desktop.4` | ⌘4 (`cmd+4`) | `second.desktop.4` | Unassigned |
-| Switch to Desktop 5 | `desktop.5` | ⌘5 (`cmd+5`) | `second.desktop.5` | Unassigned |
-| Switch to Desktop 6 | `desktop.6` | ⌘6 (`cmd+6`) | `second.desktop.6` | Unassigned |
-| Switch to Desktop 7 | `desktop.7` | ⌘7 (`cmd+7`) | `second.desktop.7` | Unassigned |
-| Switch to Desktop 8 | `desktop.8` | ⌘8 (`cmd+8`) | `second.desktop.8` | Unassigned |
-| Switch to Desktop 9 | `desktop.9` | ⌘9 (`cmd+9`) | `second.desktop.9` | Unassigned |
+| Switch to Desktop 1 | `desktop.1` | ⌘1 (`cmd+1`) · off | `second.desktop.1` | Unassigned |
+| Switch to Desktop 2 | `desktop.2` | ⌘2 (`cmd+2`) · off | `second.desktop.2` | Unassigned |
+| Switch to Desktop 3 | `desktop.3` | ⌘3 (`cmd+3`) · off | `second.desktop.3` | Unassigned |
+| Switch to Desktop 4 | `desktop.4` | ⌘4 (`cmd+4`) · off | `second.desktop.4` | Unassigned |
+| Switch to Desktop 5 | `desktop.5` | ⌘5 (`cmd+5`) · off | `second.desktop.5` | Unassigned |
+| Switch to Desktop 6 | `desktop.6` | ⌘6 (`cmd+6`) · off | `second.desktop.6` | Unassigned |
+| Switch to Desktop 7 | `desktop.7` | ⌘7 (`cmd+7`) · off | `second.desktop.7` | Unassigned |
+| Switch to Desktop 8 | `desktop.8` | ⌘8 (`cmd+8`) · off | `second.desktop.8` | Unassigned |
+| Switch to Desktop 9 | `desktop.9` | ⌘9 (`cmd+9`) · off | `second.desktop.9` | Unassigned |
 
 ## Move window and follow
 
 | Raycast command | Primary ID | Primary default | Secondary ID | Secondary default |
 | --- | --- | --- | --- | --- |
-| Move Window to Desktop 1 | `move.1` | ⇧⌘1 (`shift+cmd+1`) | `second.move.1` | Unassigned |
-| Move Window to Desktop 2 | `move.2` | ⇧⌘2 (`shift+cmd+2`) | `second.move.2` | Unassigned |
-| Move Window to Desktop 3 | `move.3` | ⇧⌘3 (`shift+cmd+3`) | `second.move.3` | Unassigned |
-| Move Window to Desktop 4 | `move.4` | ⇧⌘4 (`shift+cmd+4`) | `second.move.4` | Unassigned |
-| Move Window to Desktop 5 | `move.5` | ⇧⌘5 (`shift+cmd+5`) | `second.move.5` | Unassigned |
-| Move Window to Desktop 6 | `move.6` | ⇧⌘6 (`shift+cmd+6`) | `second.move.6` | Unassigned |
-| Move Window to Desktop 7 | `move.7` | ⇧⌘7 (`shift+cmd+7`) | `second.move.7` | Unassigned |
-| Move Window to Desktop 8 | `move.8` | ⇧⌘8 (`shift+cmd+8`) | `second.move.8` | Unassigned |
-| Move Window to Desktop 9 | `move.9` | ⇧⌘9 (`shift+cmd+9`) | `second.move.9` | Unassigned |
+| Move Window to Desktop 1 | `move.1` | ⌃⇧1 (`ctrl+shift+1`) | `second.move.1` | Unassigned |
+| Move Window to Desktop 2 | `move.2` | ⌃⇧2 (`ctrl+shift+2`) | `second.move.2` | Unassigned |
+| Move Window to Desktop 3 | `move.3` | ⌃⇧3 (`ctrl+shift+3`) | `second.move.3` | Unassigned |
+| Move Window to Desktop 4 | `move.4` | ⌃⇧4 (`ctrl+shift+4`) | `second.move.4` | Unassigned |
+| Move Window to Desktop 5 | `move.5` | ⌃⇧5 (`ctrl+shift+5`) | `second.move.5` | Unassigned |
+| Move Window to Desktop 6 | `move.6` | ⌃⇧6 (`ctrl+shift+6`) | `second.move.6` | Unassigned |
+| Move Window to Desktop 7 | `move.7` | ⌃⇧7 (`ctrl+shift+7`) | `second.move.7` | Unassigned |
+| Move Window to Desktop 8 | `move.8` | ⌃⇧8 (`ctrl+shift+8`) | `second.move.8` | Unassigned |
+| Move Window to Desktop 9 | `move.9` | ⌃⇧9 (`ctrl+shift+9`) | `second.move.9` | Unassigned |
 
 ## Focus a window
 

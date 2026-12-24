@@ -260,9 +260,10 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     state.conflicts = keyboard.register(
       disabled: preferences.disabledKeys, shortcuts: preferences.shortcuts)
     state.activeKeys = keyboard.count
-    let moves = preferences.assignedKeys.filter(\.movesWindowToDesktop).count
+    let enabled = preferences.enabledKeys
+    let moves = enabled.filter(\.movesWindowToDesktop).count
     trace(
-      "\(status) · \(keyboard.count)/\(preferences.assignedKeys.count) native shortcuts · \(keyboard.moveCount)/\(moves) move shortcuts"
+      "\(status) · \(keyboard.count)/\(enabled.count) native shortcuts · \(keyboard.moveCount)/\(moves) move shortcuts"
     )
   }
 

@@ -67,7 +67,7 @@ func trace(_ message: String) { print(message) }
       let name = WindowName(app: rule.app, bundle: rule.key, title: rule.title ?? "")
       model?.rules.set(remove ? nil : rule.placement, for: name, byTitle: rule.title != nil)
     }
-    model.activeKeys = model.preferences.assignedKeys.count
+    model.activeKeys = model.preferences.enabledKeys.count
     model.desktopNumbers = [1, 2, 5]
     model.desktopKeys = [1, 3, 4, 6, 7, 8, 9]
     precondition(model.missingDesktopKeys == [2, 5])
@@ -252,7 +252,7 @@ func trace(_ message: String) { print(message) }
     let store = UserDefaults(suiteName: suite)!
     defer { store.removePersistentDomain(forName: suite) }
     let model = SettingsModel()
-    model.activeKeys = model.preferences.assignedKeys.count
+    model.activeKeys = model.preferences.enabledKeys.count
     var changes = 0
     model.preferencesChanged = { _, _ in changes += 1 }
     let owner = SettingsWindow(model: model, page: .keys, defaults: store)
@@ -367,7 +367,7 @@ func trace(_ message: String) { print(message) }
       prefs.bind(secondary, to: longKey)
       model.preferences = prefs
       model.conflicts = [longKey.label]
-      model.activeKeys = prefs.assignedKeys.count - 1
+      model.activeKeys = prefs.enabledKeys.count - 1
       window.setContentSize(NSSize(width: 760, height: 800))
       split.setPosition(360, ofDividerAt: 0)
       navigation.show(.keys, target: .shortcut(.move))
@@ -385,7 +385,7 @@ func trace(_ message: String) { print(message) }
     let model = SettingsModel()
     var changes = 0
     model.preferencesChanged = { _, _ in changes += 1 }
-    model.activeKeys = model.preferences.assignedKeys.count
+    model.activeKeys = model.preferences.enabledKeys.count
     let owner = SettingsWindow(model: model, page: .general, defaults: nil)
     let nav = owner.navigation
     let window = owner.window
@@ -460,8 +460,8 @@ func trace(_ message: String) { print(message) }
       ("layout opacity", .outlines), ("outlineColor", .outlines), ("mouse", .mouse),
       ("mirror", .layouts), ("tall", .primary), ("desktopLayouts", .desktops),
       ("import", .configuration), ("bottom left", .shortcut(.stack)),
-      ("ctrl+option+shift+h", .shortcut(.stack)), ("⌘⇧7", .shortcut(.move)),
-      ("cmd+shift+5", .shortcut(.move)),
+      ("ctrl+option+shift+h", .shortcut(.stack)), ("⌃⇧7", .shortcut(.move)),
+      ("ctrl+shift+5", .shortcut(.move)), ("ctrl+5", .missionControl), ("classic", .presets),
       ("undoLayout", .shortcut(.changes)), ("desktop 7", .shortcut(.desktop)),
       ("script directory", .scripts), ("script folders", .scripts),
       ("workspaceMemory", .memory), ("restore positions", .memory),
@@ -1112,7 +1112,13 @@ func trace(_ message: String) { print(message) }
       precondition(errors.isEmpty)
       switch preset {
       case .wahoo:
-        precondition(prefs.shortcuts.isEmpty && keyboard.count == 33)
+        precondition(prefs.shortcuts.isEmpty && prefs.disabledKeys == Hotkey.switchIDs)
+        precondition(keyboard.count == 24 && keyboard.moveCount == 9)
+      case .classic:
+        precondition(prefs.disabledKeys.isEmpty && keyboard.count == 33)
+        precondition(prefs.shortcuts["move.5"]?.text == "shift+cmd+5")
+        let result = SettingsResult.matching("cmd+shift+5", preferences: prefs)
+        precondition(result.first?.id == .shortcut(.move))
       case .vim:
         precondition(prefs.shortcuts["move.5"]?.text == "ctrl+option+shift+5")
         precondition(prefs.shortcuts["desktop.1"]?.text == "ctrl+option+1")
@@ -1123,7 +1129,7 @@ func trace(_ message: String) { print(message) }
         precondition(keyboard.count == 0 && !preset.applying(to: Preferences()).raycastCommands)
       }
     }
-    print("Wahoo, Vim and Raycast presets, effective keys and preserved settings passed")
+    print("Wahoo, Classic, Vim and Raycast presets, effective keys and preserved settings passed")
   }
 
   @MainActor static func checkWorkspaceChoice(interactive: Bool, output: URL?) throws {

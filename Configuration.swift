@@ -36,6 +36,14 @@ struct Configuration: Equatable {
 
   func encoded() throws -> Data {
     let p = preferences
+    // Write the current moves explicitly so the same file also works in
+    // earlier releases. Only their original Shift-Command moves are implicit.
+    var shortcuts = p.shortcuts.mapValues(\.text)
+    for key in Hotkey.actions {
+      if let classic = key.classicMove, let chord = p.binding(for: key) {
+        shortcuts[key.id] = chord == classic ? nil : chord.text
+      }
+    }
     let doc = Document(
       version: 1, layout: p.layout.rawValue,
       pinwheelDirection: p.pinwheelDirection == .clockwise ? nil : p.pinwheelDirection.rawValue,
@@ -56,7 +64,7 @@ struct Configuration: Equatable {
       openAtLogin: p.openAtLogin, raycastCommands: p.raycastCommands,
       workspaceMemory: p.workspaceMemory == .off ? nil : p.workspaceMemory.rawValue,
       disabledKeys: p.disabledKeys.sorted(),
-      shortcuts: p.shortcuts.mapValues(\.text), rules: rules.entries)
+      shortcuts: shortcuts, rules: rules.entries)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     return try encoder.encode(doc) + Data([10])
@@ -75,6 +83,10 @@ struct Configuration: Equatable {
     fields["spacingEnabled"] = true
     fields["spacingMode"] = SpacingMode.custom.rawValue
     fields["workspaceMemory"] = WorkspaceMode.off.rawValue
+    // Partial files, including {}, predate the Mission Control defaults.
+    // Treat an absent field exactly like its original empty value.
+    fields["disabledKeys"] = [String]()
+    fields["shortcuts"] = [String: String]()
     fields["primaryPanes"] = [String: Any]()
     if let value = input["primaryPanes"] {
       guard let overrides = value as? [String: Any] else {
@@ -202,6 +214,7 @@ struct Configuration: Equatable {
     p.openAtLogin = doc.openAtLogin
     p.raycastCommands = doc.raycastCommands
     p.disabledKeys = Set(doc.disabledKeys)
+    p.useClassicMoves()
     for (id, value) in doc.shortcuts {
       guard let key = Hotkey.all.first(where: { $0.id == id }), let chord = KeyChord(value)
       else { throw Problem("Invalid binding for “\(id)”.") }
@@ -232,7 +245,9 @@ struct Configuration: Equatable {
   static func legacy(
     from store: UserDefaults = .standard, rulesURL: URL = Rules.file, login: Bool = false
   ) throws -> Self {
-    var preferences = Preferences.load(from: store, arguments: [])
+    var preferences = Preferences.load(
+      from: store, arguments: [],
+      hasLegacyData: login || FileManager.default.fileExists(atPath: rulesURL.path))
     preferences.openAtLogin = login
     return try Self(preferences: preferences, rules: Rules.load(from: rulesURL))
   }

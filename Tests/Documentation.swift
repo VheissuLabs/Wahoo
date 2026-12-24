@@ -14,6 +14,8 @@ func checkReference(write: Bool = false) throws {
     "",
     "[Edit a shortcut](shortcuts.md) · [Configure Wahoo](configuration.md) · [Connect Raycast](raycast.md)",
     "",
+    "These are the defaults for a new installation of Wahoo 0.8.1 or later. Mission Control handles **⌃1–9**. Wahoo’s optional **⌘1–9** bindings start off. Existing configurations keep their saved keys, including the [Classic defaults](shortcuts.md#start-from-a-preset).",
+    "",
   ]
   var commands = [String]()
   for group in ShortcutGroup.allCases {
@@ -31,7 +33,8 @@ func checkReference(write: Bool = false) throws {
       }
       func binding(_ slot: Hotkey) -> String {
         guard let chord = slot.chord else { return "Unassigned" }
-        return "\(chord.label) (`\(chord.text)`)"
+        let disabled = Preferences().disabledKeys.contains(slot.id) ? " · off" : ""
+        return "\(chord.label) (`\(chord.text)`)\(disabled)"
       }
       lines.append(
         "| \(action.title) | `\(key.id)` | \(binding(key)) | `\(second.id)` | \(binding(second)) |")

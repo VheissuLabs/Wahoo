@@ -9,7 +9,7 @@ Wahoo automatically arranges windows on your existing macOS desktops. It runs on
 1. **Choose one install method.** Open the DMG from the [latest release](https://github.com/VheissuLabs/Wahoo/releases/latest) and drag Wahoo into Applications, or run `brew install --cask vheissulabs/tap/wahoo`.
 2. **Start with an ordinary desktop.** Save your work and quit any other automatic tiler. Wahoo can rearrange existing windows on other desktops too. Open Wahoo from Applications and look for the four-tile icon in the menu bar.
 3. **Review [what Wahoo can access](trust.md).** To let it move windows, enable the copy in Applications under **System Settings → Privacy & Security → Accessibility**. Wahoo picks up approval automatically.
-4. **Check your keys.** The defaults use ⌘1–9 for desktops and ⇧⌘1–9 for moving windows. This can affect browser tabs and screenshots. Change or disable these groups in **Wahoo → Settings → Shortcuts**. You can do the first four checks below with the mouse.
+4. **Check your keys.** New installs use Mission Control’s ⌃1–9 to switch desktops and Wahoo’s ⌃⇧1–9 to move windows. Upgrades keep the keys in your config. Review them in **Wahoo → Settings → Shortcuts**. You can do the first four checks below with the mouse.
 
 ## Try it with empty windows
 

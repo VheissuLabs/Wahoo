@@ -11,6 +11,7 @@ func checkConfiguration() throws {
   defer { store.removePersistentDomain(forName: suite) }
   let oldRules = folder.appendingPathComponent("rules.json")
   try checkInstallation(in: folder)
+  try checkDesktopDefaults(in: folder, store: store)
 
   let initial = Preferences.load(from: store, arguments: [])
   precondition(initial.workspaceMemory == .off)
@@ -89,7 +90,7 @@ func checkConfiguration() throws {
   let primaryCopy = try Configuration.decode(primary.encoded())
   precondition(primaryCopy == primary)
   let normalized = try Configuration.decode(Data(#"{"primaryPanes":{"Tall":{"percent":60}}}"#.utf8))
-  precondition(normalized == Configuration())
+  precondition(normalized == (try? Configuration.decode(Data("{}".utf8))))
   for mode in TileLayout.allCases {
     let launch = primary.preferences.overridingLayout(arguments: ["--" + mode.rawValue.lowercased()]
     )
@@ -131,6 +132,7 @@ func checkConfiguration() throws {
   let imported = try Configuration.legacy(from: store, rulesURL: oldRules, login: true)
   precondition(imported.preferences.layout == .dwindle && imported.preferences.openAtLogin)
   precondition(imported.preferences.disabledKeys == ["move.5", "focus.down"])
+  precondition(imported.preferences.shortcuts["move.5"]?.text == "shift+cmd+5")
   precondition(imported.preferences.padding == 8 && imported.preferences.gap == 8)
   precondition(
     imported.preferences.outlineOpacity == 60 && imported.preferences.outlineRGB == 0x3366CC)
@@ -321,6 +323,65 @@ func checkConfiguration() throws {
   )
 }
 
+private func checkDesktopDefaults(in folder: URL, store: UserDefaults) throws {
+  let url = folder.appendingPathComponent("first-install.json")
+  let file = ConfigurationFile(url: url)
+  let rules = folder.appendingPathComponent("prior-rules.json")
+  let fresh = try file.load(create: true) {
+    try Configuration.legacy(from: store, rulesURL: rules)
+  }
+  precondition(fresh == Configuration() && fresh.preferences.enabledKeys.count == 24)
+  let bytes = try Data(contentsOf: url)
+  let doc = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+  let bindings = doc["shortcuts"] as! [String: String]
+  precondition(doc["disabledKeys"] as? [String] == (1...9).map { "desktop.\($0)" })
+  precondition(bindings.count == 9)
+  for n in 1...9 { precondition(bindings["move.\(n)"] == "ctrl+shift+\(n)") }
+  let reopened = try file.load(create: true) {
+    preconditionFailure("Recreated the config on launch")
+  }
+  precondition(reopened == fresh)
+
+  let previous = try Configuration.decode(Data("{}".utf8))
+  precondition(previous.preferences == ShortcutPreset.classic.applying(to: Preferences()))
+  precondition(previous.preferences.enabledKeys.count == 33)
+  let login = try Configuration.legacy(from: store, rulesURL: rules, login: true)
+  precondition(login.preferences.shortcuts == previous.preferences.shortcuts)
+  try Rules().save(to: rules)
+  let oldRules = try Configuration.legacy(from: store, rulesURL: rules)
+  precondition(oldRules == previous)
+  for text in [
+    "{}", #"{"version":1,"shortcuts":{},"disabledKeys":[]}"#,
+    #"{"disabledKeys":["desktop.4","move.2","arrow.down"]}"#,
+    #"{"shortcuts":{"move.2":"ctrl+option+2","second.desktop.1":"ctrl+shift+2","focus.left":"ctrl+shift+3"},"disabledKeys":["desktop.2","move.2","arrow.up"]}"#,
+  ] {
+    let data = Data(text.utf8)
+    try data.write(to: url)
+    let existing = try file.load(create: true) { preconditionFailure("Lost existing shortcuts") }
+    precondition((try? Data(contentsOf: url)) == data)
+    let oldDoc = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    let custom = oldDoc["shortcuts"] as? [String: String] ?? [:]
+    let disabled = Set(oldDoc["disabledKeys"] as? [String] ?? [])
+    let p = existing.preferences
+    precondition(p.disabledKeys == disabled)
+    for key in Hotkey.all {
+      let expected = custom[key.id] ?? previous.preferences.binding(for: key)?.text
+      precondition(p.binding(for: key)?.text == expected)
+    }
+    var edited = p
+    edited.gap += 1
+    try file.savePreferences(changing: p, to: edited)
+    let reloaded = try file.read()
+    precondition(reloaded.preferences == edited)
+    let written = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
+    precondition(written["shortcuts"] as? [String: String] == custom)
+  }
+  print(
+    "Fresh install, partial and classic configs, remapped and disabled keys, legacy data and unrelated saves passed"
+  )
+}
+
+@MainActor
 private func checkSpacing(in folder: URL) throws {
   let old = try Configuration.decode(
     Data(
@@ -331,7 +392,7 @@ private func checkSpacing(in folder: URL) throws {
   precondition(!text.contains("spacingEnabled") && !text.contains("spacingMode"))
   let explicit = try Configuration.decode(
     Data(#"{"spacingEnabled":true,"spacingMode":"custom"}"#.utf8))
-  precondition(explicit == Configuration())
+  precondition(explicit == (try? Configuration.decode(Data("{}".utf8))))
   let file = ConfigurationFile(url: folder.appendingPathComponent("spacing.json"))
   _ = try file.load(create: true) { old }
   var margin = 11

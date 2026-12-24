@@ -51,7 +51,7 @@ Each action has one Raycast command, even if you assign [two Wahoo shortcuts](sh
 
 For Raycast to handle all your hotkeys, choose **Shortcuts → Presets → Raycast** and review the changes before applying them. The preset releases Wahoo’s shortcuts without changing the local command permission. Follow the setup steps above to enable commands.
 
-For Raycast to handle ⇧⌘5, open **Wahoo → Settings → Shortcuts → Move window and follow** and uncheck **⇧⌘5** on the **Desktop 5** row. A second Wahoo shortcut on that row can stay enabled. In Raycast, assign the freed hotkey to **Move Window to Desktop 5**. You can also turn off an entire shortcut group. Keep Wahoo running and leave Control–5 assigned to Mission Control.
+For Raycast to handle ⌃⇧5, open **Wahoo → Settings → Shortcuts → Move window and follow** and uncheck **⌃⇧5** on the **Desktop 5** row. The Classic preset uses **⇧⌘5** instead. A second Wahoo shortcut on that row can stay enabled. In Raycast, assign the freed hotkey to **Move Window to Desktop 5**. You can also turn off an entire shortcut group. Keep Wahoo running and leave Control–5 assigned to Mission Control.
 
 In a dotfile, the equivalent is
 

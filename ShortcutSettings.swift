@@ -4,6 +4,7 @@ import SwiftUI
 // hidden mode to override later UI or dotfile changes.
 enum ShortcutPreset: String, CaseIterable, Identifiable {
   case wahoo = "Wahoo"
+  case classic = "Classic"
   case vim = "Vim"
   case raycast = "Raycast"
   var id: Self { self }
@@ -11,7 +12,9 @@ enum ShortcutPreset: String, CaseIterable, Identifiable {
   var summary: String {
     switch self {
     case .wahoo:
-      "Use Command with numbers for desktops, Option with H/J/K/L or arrows for focus, and Shift for moves and swaps."
+      "Switch desktops with Mission Control (⌃1–9) and move windows with ⌃⇧1–9. Focus with Option and H/J/K/L or arrows. Leave ⌘1–9 and ⇧⌘1–9 free."
+    case .classic:
+      "Use Wahoo’s original ⌘1–9 to switch desktops and ⇧⌘1–9 to move windows. These keys can take over browser tabs and screenshots. Focus with Option and H/J/K/L or arrows."
     case .vim:
       "Use Option with H/J/K/L for focus and add Shift to swap. Leave arrow keys free. Use Control–Option with numbers for desktops and add Shift to move windows."
     case .raycast:
@@ -24,7 +27,8 @@ enum ShortcutPreset: String, CaseIterable, Identifiable {
     next.shortcuts = [:]
     next.disabledKeys = []
     switch self {
-    case .wahoo: break
+    case .wahoo: next.disabledKeys = Hotkey.switchIDs
+    case .classic: next.useClassicMoves()
     case .vim:
       next.disabledKeys = Set(ShortcutGroup.focus.actions.map { $0.secondary.id })
       for key in Hotkey.actions {
@@ -102,7 +106,7 @@ enum ShortcutGroup: String, CaseIterable {
   var legend: String {
     switch self {
     case .desktop: "⌘ 1–9"
-    case .move: "⇧⌘ 1–9"
+    case .move: "⌃⇧ 1–9"
     case .focus: "⌥ H J K L    ·    ⌥ ← ↓ ↑ →"
     case .swap: "⌥⇧ H J K L"
     case .stack: "⌃⌥⇧ H L"
@@ -145,6 +149,10 @@ extension ShortcutGroup {
 
   var hint: String? {
     switch self {
+    case .desktop:
+      "Mission Control handles ⌃1–9. Turn on a Wahoo shortcut here only if you want another way to switch desktops."
+    case .move:
+      "Move the focused window and follow it. Keep the matching ⌃1–9 shortcuts enabled in Mission Control."
     case .stack: "With three Pinwheel tiles, place the focused tile at the bottom of either column."
     case .layouts: "Desktops with their own layout keep it when you change the default."
     default: nil
@@ -170,7 +178,7 @@ struct ShortcutSettings: View {
             Text(
               model.paused
                 ? "Shortcuts paused"
-                : "\(model.activeKeys) of \(model.preferences.assignedKeys.count) shortcuts active"
+                : "\(model.activeKeys) of \(model.preferences.enabledKeys.count) shortcuts active"
             )
             .monospacedDigit()
             Spacer()
@@ -235,8 +243,12 @@ struct ShortcutSettings: View {
         Button(choice.rawValue + "…") { preset = choice }
       }
       Divider()
-      Button("Reset Keys") { model.preferences.shortcuts = [:] }.disabled(
-        model.preferences.shortcuts.isEmpty)
+      Button("Reset Keys") {
+        var next = model.preferences
+        next.shortcuts = [:]
+        next.disabledKeys.formUnion(Hotkey.switchIDs)
+        model.preferences = next
+      }.disabled(model.preferences.shortcuts.isEmpty && Hotkey.switchIDs.isSubset(of: disabled))
       Button("Enable All") { model.preferences.disabledKeys = [] }.disabled(disabled.isEmpty)
     }.fixedSize()
   }
@@ -253,10 +265,20 @@ struct ShortcutSettings: View {
       model.conflicts.contains(model.preferences.shortcuts[$0.id]?.label ?? $0.name)
     }
     let custom = assigned.contains { model.preferences.shortcuts[$0.id] != nil }
-    let summary =
-      enabledCount < assigned.count
-      ? "\(enabledCount) of \(assigned.count) on"
-      : custom ? "\(assigned.count) assigned" : group.legend
+    let summary: String
+    if group == .desktop && enabledCount == 0 {
+      summary = "⌃ 1–9 · macOS"
+    } else if enabledCount < assigned.count {
+      summary = "\(enabledCount) of \(assigned.count) on"
+    } else if group == .move
+      && assigned.allSatisfy({
+        $0.classicMove == model.preferences.binding(for: $0)
+      })
+    {
+      summary = "⇧⌘ 1–9"
+    } else {
+      summary = custom ? "\(assigned.count) assigned" : group.legend
+    }
     // Keep the switch and editors outside the disclosure label. SwiftUI
     // combines interactive descendants of a label into the triangle's AX node.
     return Group {

@@ -54,8 +54,22 @@ struct SetupSettings: View {
     if model.activeKeys == 0 {
       return "No shortcuts are active. Choose a preset or enable individual keys in Shortcuts."
     }
-    return
-      "\(model.activeKeys) shortcuts active. The default bindings can take over browser tabs (⌘1–9) and screenshots (⇧⌘3–5)."
+    let keys = model.preferences.enabledKeys.compactMap { model.preferences.binding(for: $0) }
+    let count = "\(model.activeKeys) shortcuts active."
+    if keys.contains(where: { chord in
+      numberCodes.contains(chord.code)
+        && (chord.flags == cmdKey || chord.flags == (cmdKey | shiftKey))
+    }) {
+      return count + " Some Command–number shortcuts can take over browser tabs or screenshots."
+    }
+    if ShortcutGroup.move.actions.allSatisfy({ key in
+      !model.preferences.disabledKeys.contains(key.id)
+        && model.preferences.binding(for: key) == key.chord
+    }) {
+      return count
+        + " Switch desktops with ⌃1–9 in Mission Control. Use ⌃⇧1–9 to move a window and follow it."
+    }
+    return count
   }
 
   var body: some View {

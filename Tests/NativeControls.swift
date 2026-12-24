@@ -31,6 +31,7 @@ func trace(_ message: String) { print(message) }
       }
     }
     testHotkeys()
+    try testDesktopShortcuts()
     testDesktopNumbers()
     testRebinding()
     try testOptionalKeys()
@@ -115,15 +116,15 @@ func trace(_ message: String) { print(message) }
     precondition(list.allSatisfy { KeyChord($0.chord!.text) == $0.chord })
     precondition(Set(list.compactMap(\.chord)).count == list.count)
     var calls = [Int32]()
-    let missing = keyboard.register { code, flags, index in
+    let missing = keyboard.register(disabled: []) { code, flags, index in
       let b = list[Int(index)]
       precondition(b.chord?.code == Int(code) && b.chord?.flags == Int(flags))
       calls.append(index)
       return index == 4 ? -9878 : 0
     }
-    precondition(missing == ["⌘⇧5"] && keyboard.count == 32 && keyboard.moveCount == 8)
+    precondition(missing == ["⌃⇧5"] && keyboard.count == 32 && keyboard.moveCount == 8)
     calls = []
-    let retry = keyboard.register { _, _, index in
+    let retry = keyboard.register(disabled: []) { _, _, index in
       calls.append(index)
       return 0
     }
@@ -144,7 +145,7 @@ func trace(_ message: String) { print(message) }
       precondition(
         list.contains(
           Hotkey(
-            code: code, flags: cmdKey | shiftKey, name: "⌘⇧\(i+1)",
+            code: code, flags: controlKey | shiftKey, name: "⌃⇧\(i+1)",
             command: .desktop(i + 1, move: true))))
     }
     for d in Direction.allCases {
@@ -191,6 +192,50 @@ func trace(_ message: String) { print(message) }
     print("33 native key mappings, dispatch, single-conflict retry and release passed")
   }
 
+  static func testDesktopShortcuts() throws {
+    var registered = [Int: KeyChord]()
+    let keyboard = Keyboard { registered[Int($0)] = nil }
+    var moves = [Int]()
+    keyboard.desktop = { n, move in
+      precondition(move)
+      moves.append(n)
+    }
+    func bind(_ code: Int32, _ flags: Int32, _ index: Int32) -> Int32 {
+      let chord = KeyChord(code: Int(code), flags: Int(flags))
+      precondition(!chord.usedByMissionControl && !registered.values.contains(chord))
+      registered[Int(index)] = chord
+      return 0
+    }
+    let fresh = Preferences()
+    precondition(keyboard.register(bind: bind).isEmpty && keyboard.count == 24)
+    for n in 1...9 {
+      precondition(!registered.values.contains(KeyChord("cmd+\(n)")!))
+      precondition(!registered.values.contains(KeyChord("shift+cmd+\(n)")!))
+      let slot = registered.first { $0.value == KeyChord("ctrl+shift+\(n)") }!.key
+      keyboard.press(slot)
+    }
+    precondition(moves == Array(1...9))
+    let original = registered
+    let old = try Configuration.decode(Data("{}".utf8)).preferences
+    precondition(
+      keyboard.register(disabled: old.disabledKeys, shortcuts: old.shortcuts, bind: bind).isEmpty)
+    precondition(keyboard.count == 33)
+    for n in 1...9 {
+      precondition(registered.values.contains(KeyChord("cmd+\(n)")!))
+      precondition(registered.values.contains(KeyChord("shift+cmd+\(n)")!))
+      precondition(!registered.values.contains(KeyChord("ctrl+shift+\(n)")!))
+    }
+    precondition(
+      keyboard.register(disabled: fresh.disabledKeys, shortcuts: fresh.shortcuts, bind: bind)
+        .isEmpty)
+    precondition(registered == original)
+    keyboard.close()
+    precondition(registered.isEmpty)
+    print(
+      "Mission Control owns switching, all nine Control-Shift moves dispatch and Classic keys release cleanly"
+    )
+  }
+
   static func testRebinding() {
     let list = Preferences().assignedKeys
     let h = list.firstIndex { $0.id == "stack.left" }!
@@ -229,7 +274,8 @@ func trace(_ message: String) { print(message) }
     let remap = KeyChord("cmd+ctrl+u")!
     prefs.bind(list[h], to: remap)
     precondition(keyboard.register(shortcuts: prefs.shortcuts, bind: bind).isEmpty)
-    precondition(released == [h] && registered[h] == remap && registered.count == list.count)
+    precondition(
+      released == [h] && registered[h] == remap && registered.count == prefs.enabledKeys.count)
     released = []
     prefs.bind(list[l], to: remap)
     prefs.bind(list[h], to: list[l].chord)
@@ -252,6 +298,7 @@ func trace(_ message: String) { print(message) }
 
   static func testOptionalKeys() throws {
     var prefs = Preferences()
+    prefs.disabledKeys = []
     let slots = Hotkey.all.enumerated().filter { $0.element.chord == nil }
     precondition(!slots.isEmpty && Hotkey.all.count < Int(wahooKeyCapacity))
     precondition(Set(Hotkey.all.map(\.id)).count == Hotkey.all.count)

@@ -11,10 +11,40 @@ Wahoo keeps portable settings and rules in one file, **`~/.config/wahoo/config.j
 Open **General → Configuration**. To try someone else's dotfile, export yours first. You can import that copy to go back.
 
 - **Export…** writes a complete JSON copy of the last saved settings and window rules. Pick a separate file. The copy can contain private names from exact-title rules. A temporary command-line layout override stays out of it.
-- **Import…** validates the selected JSON and shows a summary before applying it. Check login startup, Dock refresh, Workspace Memory and local Raycast access. Selecting **Import Settings** replaces the whole configuration. Omitted fields take their defaults.
+- **Import…** validates the selected JSON and shows a summary before applying it. Check login startup, Dock refresh, Workspace Memory and local Raycast access. Selecting **Import Settings** replaces the whole configuration. For compatibility, files that omit desktop bindings keep the [original Command shortcuts](#desktop-shortcuts).
 - **Reset…** previews the defaults. **Reset Settings** clears saved rules, shortcuts and appearance changes, turns off login startup, Workspace Memory and Raycast commands, and restores the default display behavior. Saved arrangements stay on this Mac until you choose **Forget…**.
 
 **Cancel** leaves everything as it was. Import and reset write through the active file’s symlink. Wahoo refuses the change if the target or its contents change during review. If a file error is showing, repair the active file and reload it before replacing it.
+
+## Desktop shortcuts
+
+A new installation of Wahoo 0.8.1 writes the desktop shortcuts explicitly. **Control–number** belongs to Mission Control and **Control–Shift–number** moves a window and follows it. Turn on the matching **Switch to Desktop** keys under **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**.
+
+Existing files retain the behavior of version 1 of the file format. If a file omits `disabledKeys`, every assigned shortcut is enabled. If it omits a primary move binding, that move uses Shift–Command–number. This also applies to a file containing only `{}`. Wahoo leaves an existing file alone when it opens.
+
+To switch just these keys, merge the following entries into your config. Keep other disabled IDs, custom bindings and second slots you still use. Remove any `move.N` entries from `disabledKeys` for the moves you want to enable. Check for other uses of these combinations first.
+
+```json
+{
+  "disabledKeys": [
+    "desktop.1", "desktop.2", "desktop.3", "desktop.4", "desktop.5",
+    "desktop.6", "desktop.7", "desktop.8", "desktop.9"
+  ],
+  "shortcuts": {
+    "move.1": "ctrl+shift+1",
+    "move.2": "ctrl+shift+2",
+    "move.3": "ctrl+shift+3",
+    "move.4": "ctrl+shift+4",
+    "move.5": "ctrl+shift+5",
+    "move.6": "ctrl+shift+6",
+    "move.7": "ctrl+shift+7",
+    "move.8": "ctrl+shift+8",
+    "move.9": "ctrl+shift+9"
+  }
+}
+```
+
+The same settings work in Wahoo 0.8.0. Keep `ctrl+1` through `ctrl+9` out of Wahoo’s `shortcuts` object. The recorder and config validator reserve them for Mission Control. The [Classic preset](shortcuts.md#start-from-a-preset) uses the original Command keys.
 
 ## Two shortcuts in a dotfile
 
@@ -86,7 +116,7 @@ Validation leaves the file and your windows untouched. If a newer configuration 
 
 ## Start small
 
-A file can contain just the settings you want to change. Missing fields use the defaults. Merge these examples into your file if you want to keep your existing choices. The next change made in Wahoo writes the complete configuration, sorted by key.
+A file can contain just the settings you want to change. Missing fields use the defaults for the file format, including the [original desktop keys](#desktop-shortcuts). Merge these examples into your file to keep your existing choices. The next change made in Wahoo writes the complete configuration, sorted by key.
 
 ```json
 {
@@ -100,7 +130,7 @@ A file can contain just the settings you want to change. Missing fields use the 
 }
 ```
 
-To leave ⌘1 to your browser, keep the screenshot shortcut ⇧⌘5, and move the two corner actions to a different pair of keys, use their stable IDs.
+With Classic bindings, this example leaves ⌘1 to your browser, keeps the screenshot shortcut ⇧⌘5, and moves the two corner actions to a different pair of keys.
 
 ```json
 {
@@ -326,8 +356,8 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `showNumber` | `false` | Show the desktop number in the menu bar for two seconds after a switch |
 | `openAtLogin` | `false` | Request startup at login. macOS may require approval in Login Items |
 | `raycastCommands` | `false` | Allow local action requests while Wahoo runs |
-| `shortcuts` | `{}` | Overrides keyed by [primary or secondary shortcut ID](reference.md) |
-| `disabledKeys` | `[]` | IDs of shortcuts Wahoo should release |
+| `shortcuts` | [Nine Control–Shift moves](#desktop-shortcuts) | Overrides keyed by [primary or secondary shortcut ID](reference.md) |
+| `disabledKeys` | `desktop.1` through `desktop.9` | Releases the optional Command–number bindings on fresh installs |
 | `rules` | `[]` | Saved app and exact-title overrides |
 
 Use integers for point sizes, pixel sizes and percentages. Window positions, temporary floating decisions, the current pause state, Settings window size, shortcut conflicts and macOS permissions stay local. On first launch with no config file, Wahoo imports its earlier macOS preferences, login status and `~/Library/Application Support/Wahoo/rules.json` if present.
