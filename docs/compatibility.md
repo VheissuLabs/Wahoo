@@ -134,6 +134,12 @@ On Apple silicon running macOS 27.4 with two displays and separate Spaces, a dis
 
 On the same Mac, the test placed a disposable window partly across the display boundary using Accessibility and supplied the corresponding drag coordinates. Wahoo tiled the window on the destination display and stored the new location. Simulated tests covered a temporary disappearance during a Space change, an immediate move back, a focus shortcut during launch, a failed switch and display drops with shared and separate Spaces. Both architectures passed static checks. Runtime checks used Apple silicon only.
 
+## Evidence for 0.8.4
+
+On Apple silicon running macOS 27.4 with two displays, the live tests checked that selecting text kept the focus outline and moving the window cleared it. Swap previews, Option edge snaps and three-window corner previews matched the resulting layouts. A partial drop across displays tiled the window on its new display and updated its saved home.
+
+A separate read-only comparison on this Mac measured CPU time for inventory scans with a 450 ms pause between scans. Reading native window dictionaries reduced the average from 3.30 ms to 2.43 ms over 24 scans per version after warmup. This comparison isolated the dictionary change before the other optimizations. Total CPU and memory use depend on the workload.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

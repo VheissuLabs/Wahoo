@@ -28,13 +28,13 @@ struct Region: Equatable {
 // A focused window or drag target may have moved since the last layout pass.
 // Check the owner too, since WindowServer can recycle window numbers.
 func visibleFrame(of ref: WindowRef) -> CGRect? {
-  guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, ref.id) as? [[String: Any]],
-    let info = rows.first, info[kCGWindowNumber as String] as? ID == ref.id,
-    info[kCGWindowOwnerPID as String] as? pid_t == ref.pid,
-    info[kCGWindowLayer as String] as? Int == 0,
-    (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-    info[kCGWindowIsOnscreen as String] as? Bool == true,
-    let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+  guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, ref.id) as? [NSDictionary],
+    let info = rows.first, info[kCGWindowNumber] as? ID == ref.id,
+    info[kCGWindowOwnerPID] as? pid_t == ref.pid,
+    info[kCGWindowLayer] as? Int == 0,
+    (info[kCGWindowAlpha] as? Double ?? 1) > 0,
+    info[kCGWindowIsOnscreen] as? Bool == true,
+    let bounds = info[kCGWindowBounds] as? NSDictionary,
     let frame = CGRect(dictionaryRepresentation: bounds), !frame.isEmpty
   else { return nil }
   return frame
@@ -186,10 +186,11 @@ struct Inventory: Equatable {
   let front: Int32?
 
   init?(screens: [Region], onlyPIDs: Set<Int32>? = nil) {
+    // Keep WindowServer dictionaries native to avoid bridging every field on each poll.
     guard !screens.isEmpty, let groups = displays() as? [[String: Any]], !groups.isEmpty,
       let desktops = Desktop.indexed(groups),
       let windows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0)
-        as? [[String: Any]]
+        as? [NSDictionary]
     else { return nil }
     var active = Set<BoardKey>()
     var areas = [BoardKey: CGRect]()
@@ -217,22 +218,23 @@ struct Inventory: Equatable {
     var rows = [WindowRow]()
     var owners = [ID: Int32]()
     var ambiguous = Set<String>()
-    let apps = Dictionary(
-      uniqueKeysWithValues: NSWorkspace.shared.runningApplications
-        .filter {
-          ($0.activationPolicy == .regular || onlyPIDs?.contains($0.processIdentifier) == true)
-            && !$0.isTerminated && $0.processIdentifier > 0
-        }
-        .map { ($0.processIdentifier, $0) })
+    var apps = [Int32: NSRunningApplication]()
+    for app in NSWorkspace.shared.runningApplications {
+      guard app.activationPolicy == .regular || onlyPIDs?.contains(app.processIdentifier) == true,
+        !app.isTerminated
+      else { continue }
+      let pid = app.processIdentifier
+      if pid > 0 { apps[pid] = app }
+    }
     for info in windows {
-      guard info[kCGWindowLayer as String] as? Int == 0,
-        let pid = info[kCGWindowOwnerPID as String] as? Int32,
+      guard info[kCGWindowLayer] as? Int == 0,
+        let pid = info[kCGWindowOwnerPID] as? Int32,
         onlyPIDs?.contains(pid) != false,
-        let app = apps[pid], let id = info[kCGWindowNumber as String] as? ID, id > 0
+        let app = apps[pid], let id = info[kCGWindowNumber] as? ID, id > 0
       else { continue }
       owners[id] = pid
-      guard !app.isHidden, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-        let data = info[kCGWindowBounds as String] as? NSDictionary,
+      guard !app.isHidden, (info[kCGWindowAlpha] as? Double ?? 1) > 0,
+        let data = info[kCGWindowBounds] as? NSDictionary,
         let frame = CGRect(dictionaryRepresentation: data),
         frame.width >= 100, frame.height >= 60
       else { continue }
@@ -255,7 +257,7 @@ struct Inventory: Equatable {
         continue
       }
       let board = BoardKey(display: screen.display, space: sid)
-      let visible = info[kCGWindowIsOnscreen as String] as? Bool == true && active.contains(board)
+      let visible = info[kCGWindowIsOnscreen] as? Bool == true && active.contains(board)
       rows.append(
         WindowRow(
           ref: WindowRef(id: id, pid: pid), app: app.localizedName ?? "",

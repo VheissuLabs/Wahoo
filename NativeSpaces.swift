@@ -10,22 +10,22 @@ func nativeMembership(_ id: ID) -> [UInt64]? {
 }
 
 func desktopWindows(_ pid: pid_t) -> [DesktopWindow]? {
-  guard let windows = CGWindowListCopyWindowInfo(.optionAll, 0) as? [[String: Any]] else {
+  guard let windows = CGWindowListCopyWindowInfo(.optionAll, 0) as? [NSDictionary] else {
     return nil
   }
   var result = [DesktopWindow]()
   for window in windows
-  where window[kCGWindowOwnerPID as String] as? pid_t == pid
-    && window[kCGWindowLayer as String] as? Int == 0
+  where window[kCGWindowOwnerPID] as? pid_t == pid
+    && window[kCGWindowLayer] as? Int == 0
   {
-    guard let id = window[kCGWindowNumber as String] as? ID,
+    guard let id = window[kCGWindowNumber] as? ID,
       let spaces = nativeMembership(id)
     else { return nil }
     // AppKit also creates off-screen helper surfaces that don't belong to a Space.
     if spaces.isEmpty { continue }
     let visible =
-      window[kCGWindowIsOnscreen as String] as? Bool == true
-      && (window[kCGWindowAlpha as String] as? Double ?? 1) > 0
+      window[kCGWindowIsOnscreen] as? Bool == true
+      && (window[kCGWindowAlpha] as? Double ?? 1) > 0
     result.append(DesktopWindow(id: id, spaces: spaces, onscreen: visible))
   }
   return result

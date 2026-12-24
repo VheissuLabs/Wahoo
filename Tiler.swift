@@ -7,13 +7,20 @@ final class Tiler {
   private let onlyPIDs: Set<Int32>?
   private let memory: WorkspaceMemory?
   private(set) var engine: TileEngine
-  private var lastInventory: Inventory?
+  private var lastInventory: Inventory? {
+    didSet {
+      knownWindowPIDs.removeAll(keepingCapacity: true)
+      if let lastInventory {
+        for row in lastInventory.rows where row.visible {
+          knownWindowPIDs.insert(row.ref.pid)
+        }
+      }
+    }
+  }
   private(set) var lastInspection = Date.distantPast
   private var lastSnapshot: TileSnapshot?
   var windowsWithNeighbors: Set<WindowRef> { lastSnapshot?.windowsWithNeighbors ?? [] }
-  var knownWindowPIDs: Set<Int32> {
-    Set(lastInventory?.rows.compactMap { $0.visible ? $0.ref.pid : nil } ?? [])
-  }
+  private(set) var knownWindowPIDs = Set<Int32>()
   var missingVisible: Set<WindowRef> { access.coverage.missingVisible }
   private var misses = [ID: Miss]()
   private var pending = false
@@ -159,14 +166,13 @@ final class Tiler {
         $0.visible && engine.targets[$0.id]?.contains(drag.end) == true
       }), !before.incomplete.contains(destination.board)
     else { return nil }
-    let sources = before.windows.filter {
-      $0.visible && $0.board == destination.board && $0.id != destination.id
-        && engine.targets[$0.id]?.insetBy(dx: -8, dy: -8).contains(drag.start) == true
-    }
-    guard !sources.isEmpty else { return nil }
-
     var current = before
-    current.windows = sources.compactMap(live)
+    current.windows = before.windows.compactMap { window in
+      guard window.visible, window.board == destination.board, window.id != destination.id,
+        engine.targets[window.id]?.insetBy(dx: -8, dy: -8).contains(drag.start) == true
+      else { return nil }
+      return live(window)
+    }
     guard !current.windows.isEmpty, let other = live(destination) else { return nil }
     current.windows.append(other)
     return engine.dropTarget(drag, from: before, to: current)

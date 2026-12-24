@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.3/Wahoo-0.8.3.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.3/Wahoo-0.8.3.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.4/Wahoo-0.8.4.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.4/Wahoo-0.8.4.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.8.3](docs/changes.md#083)** · [Return and follow](docs/workspace-memory.md#try-return-and-follow) takes you to the saved desktop of the app you just opened. Background windows return quietly. Drag a window elsewhere to teach Wahoo its new home.
+**[New in 0.8.4](docs/changes.md#084)** · Wahoo uses less CPU to check open windows and skips redundant work while you drag.
+
+[New in 0.8.3](docs/changes.md#083) · [Return and follow](docs/workspace-memory.md#try-return-and-follow) takes you to the saved desktop of the app you just opened. Background windows return quietly. Drag a window elsewhere to teach Wahoo its new home.
 
 [New in 0.8.2](docs/changes.md#082) · The focus outline follows the curved edges of suggestion bars without leaving extra gaps. [How outlines work](#outlines)
 
@@ -54,7 +56,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.3/Wahoo-0.8.3.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.3/Wahoo-0.8.3.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.4/Wahoo-0.8.4.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.4/Wahoo-0.8.4.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 

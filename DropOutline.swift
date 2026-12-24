@@ -93,11 +93,15 @@ final class DropPreview {
         let target = previewColor == nil ? nil : resolve(drag)
         // A selection drag moves the pointer but leaves the window in place.
         // Keep the focus ring until the frame moves or a drop takes over.
-        let moved = focused.map { visibleFrame(of: $0.ref)?.near($0.frame) != true } ?? false
+        let dismissFocus =
+          target != nil
+          || focused.map {
+            visibleFrame(of: $0.ref)?.near($0.frame) != true
+          } == true
         DispatchQueue.main.async {
           guard self.generation == token else { return }
           self.checking = false
-          if moved || target != nil { focus?.cancel() }
+          if dismissFocus { focus?.cancel() }
           // A delayed lookup cannot resurrect a dismissed outline or draw on
           // the old tile after the pointer has already crossed another divider.
           guard let color = previewColor, let target, let latest = pointer(), latest.down,

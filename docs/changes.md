@@ -1,5 +1,15 @@
 # What changed in Wahoo
 
+## 0.8.4
+
+[Download Wahoo 0.8.4](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.4) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+Wahoo uses less CPU when checking open windows. It reads window details directly from macOS and reuses the list of visible apps while the window inventory stays the same.
+
+Drag previews skip an extra window lookup when a drop target is already highlighted. Window checks and previews run at the same intervals as before.
+
+Your settings, shortcuts and permissions stay the same.
+
 ## 0.8.3
 
 [Download Wahoo 0.8.3](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.3) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
