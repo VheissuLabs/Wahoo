@@ -18,7 +18,7 @@ Open **General → Configuration**. To try someone else's dotfile, export yours 
 
 ## Desktop shortcuts
 
-A new installation of Wahoo 0.8.1 writes the desktop shortcuts explicitly. **Control–number** belongs to Mission Control and **Control–Shift–number** moves a window and follows it. Turn on the matching **Switch to Desktop** keys under **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**.
+A new installation of Wahoo 0.8.1 or later writes the desktop shortcuts explicitly. **Control–number** belongs to Mission Control and **Control–Shift–number** moves a window and follows it. Turn on the matching **Switch to Desktop** keys under **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**.
 
 Existing files retain the behavior of version 1 of the file format. If a file omits `disabledKeys`, every assigned shortcut is enabled. If it omits a primary move binding, that move uses Shift–Command–number. This also applies to a file containing only `{}`. Wahoo leaves an existing file alone when it opens.
 
@@ -346,7 +346,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `edgePadding` | Omitted | [Four separate margins](#screen-edge-padding), each 0–80 in `pt` or `px`. Takes precedence over `padding` |
 | `drag` | `"Swap tiles"` | `"Swap tiles"`, `"Float window"` or `"Snap back"` |
 | `dragToResize` | `true` | Drag an inside edge to resize neighboring tiles |
-| `showFocusOutline` | `true` | Outline the focused window and leave a gap under overlapping suggestion strips |
+| `showFocusOutline` | `true` | Show the [focus outline](troubleshooting.md#a-popup-crosses-the-focus-outline) around tiled and floating windows |
 | `showDropOutline` | `true` | Preview a drop before letting go |
 | `hideFocusWhenAlone` | `false` | Hide the focus outline with one visible window, including floaters in the count |
 | `outlineColor` | `"accent"` | macOS accent or a six-digit sRGB color such as `"#2563EB"` |

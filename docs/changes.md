@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.8.2
+
+[Download Wahoo 0.8.2](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.2) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Keep the focus border continuous around suggestions.** Wahoo draws the outer border behind the window and its attached panels. A rounded suggestion bar can cover the line right up to its corners without leaving a rectangular gap. Wahoo no longer polls for popups. [Screen edges and translucent panels](troubleshooting.md#a-popup-crosses-the-focus-outline)
+
+The change applies to tiled and floating windows. It keeps your outline color, opacity, shortcuts and window rules. No new permission is required.
+
 ## 0.8.1
 
 [Download Wahoo 0.8.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

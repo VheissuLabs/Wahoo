@@ -619,9 +619,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return
       }
       self?.checkAccess()
-      if let self, self.mouseDown == nil, self.pendingDrag == nil {
-        if self.state.refreshSystemMargin() { self.updateLayout() }
-        self.focusIndicator.refreshCoveringFrames()
+      if let self, self.mouseDown == nil, self.pendingDrag == nil, self.state.refreshSystemMargin()
+      {
+        self.updateLayout()
       }
       self?.schedule(force: false)
     }

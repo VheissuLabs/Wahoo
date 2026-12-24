@@ -1237,17 +1237,7 @@ func trace(_ message: String) { print(message) }
       WindowOutline.bounds(
         for: CGRect(x: 0, y: 30, width: 1600, height: 970),
         primaryTop: 1000, visible: [primary]) == primary)
-    let secondaryPanel = WindowOutline.bounds(
-      for: offMain, primaryTop: 1000, visible: [primary, second])!
-    let strip = CGRect(x: -1600.5, y: 340, width: 210.5, height: 22)
-    precondition(
-      WindowOutline.cutout(for: strip, panel: secondaryPanel, primaryTop: 1000)
-        == CGRect(x: 263.5, y: 0, width: 212.5, height: 16))
-    precondition(WindowOutline.cutout(for: strip, panel: primary, primaryTop: 1000) == nil)
-    precondition(
-      WindowOutline.cutout(
-        for: CGRect(x: 100, y: 25, width: 150, height: 18), panel: primary, primaryTop: 1000)
-        == CGRect(x: 99, y: 956, width: 152, height: 14))
+    checkOutlineEdges()
     let overlay = WindowOutline()
     for opacity in [0, 27, 80, 100] {
       overlay.setOpacity(opacity)
@@ -1345,6 +1335,62 @@ func trace(_ message: String) { print(message) }
       "Drop outline color, transparent center, focus, screen conversion, Option, gaps, release and cancellation passed"
     )
   }
+  // Compare each combination of flush display edges with an uninterrupted
+  // path. A seam, missing pixel or double-painted hairline changes the bitmap.
+  @MainActor static func checkOutlineEdges() {
+    func render(_ box: CGRect, parts: [CGRect], scale: Int) -> Data {
+      let width = Int(box.width) * scale
+      let height = Int(box.height) * scale
+      let bitmap = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height,
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: width * 4, bitsPerPixel: 32)!
+      let context = NSGraphicsContext(bitmapImageRep: bitmap)!
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current = context
+      let cg = context.cgContext
+      cg.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+      cg.clear(CGRect(origin: .zero, size: box.size))
+      for piece in parts {
+        cg.saveGState()
+        cg.translateBy(x: piece.minX - box.minX, y: piece.minY - box.minY)
+        let view = OutlineView(frame: CGRect(origin: .zero, size: piece.size))
+        view.pathBounds = box.offsetBy(dx: -piece.minX, dy: -piece.minY)
+        cg.clip(to: view.bounds)
+        view.draw(view.bounds)
+        cg.restoreGState()
+      }
+      NSGraphicsContext.restoreGraphicsState()
+      return Data(bytes: bitmap.bitmapData!, count: bitmap.bytesPerRow * height)
+    }
+
+    let screen = CGRect(x: -1364, y: 490, width: 480, height: 240)
+    for mask in 0..<16 {
+      let x = mask & 1 == 0 ? 16 : 0
+      let y = mask & 2 == 0 ? 16 : 0
+      let w = 480 - x - (mask & 4 == 0 ? 16 : 0)
+      let h = 240 - y - (mask & 8 == 0 ? 16 : 0)
+      let tile = CGRect(x: -1364 + x, y: -130 + y, width: w, height: h)
+      let outer = WindowOutline.outerFrame(for: tile, primaryTop: 600)
+      let box = WindowOutline.bounds(for: tile, primaryTop: 600, visible: [screen])!
+      let layers = WindowOutline.layers(outer: outer, visible: box)
+      let parts = layers.front + [layers.back].compactMap { $0 }
+      precondition((layers.back == nil) == (mask == 15))
+      precondition(layers.front.count == (mask == 15 ? 1 : mask.nonzeroBitCount))
+      precondition(parts.allSatisfy { box.contains($0) && !$0.isEmpty })
+      precondition(parts.reduce(0) { $0 + $1.width * $1.height } == box.width * box.height)
+      for (i, part) in parts.enumerated() {
+        precondition(parts.dropFirst(i + 1).allSatisfy { part.intersection($0).isEmpty })
+      }
+      for scale in [1, 2] {
+        precondition(
+          render(box, parts: parts, scale: scale) == render(box, parts: [box], scale: scale),
+          "Focus seam at edge mask \(mask) on a \(scale)× screen")
+      }
+    }
+    print("All 16 combinations of flush display edges matched the continuous stroke at 1× and 2×")
+  }
+
   @MainActor static func checkFocus() {
     let overlay = WindowOutline()
     overlay.alphaValue = 0
@@ -1390,107 +1436,55 @@ func trace(_ message: String) { print(message) }
       precondition((overlay.contentView as! OutlineView).color == color)
     }
     show(first)
-    // A translucent suggestion strip crosses just the bottom edge. Include a
-    // second overlapping panel, a hidden one, the outline and a screen overlay.
-    let popup = CGRect(x: first.frame.midX - 82, y: first.frame.maxY - 12, width: 164, height: 26)
-    func surface(
-      _ box: CGRect, owner: pid_t = 0, alpha: Double = 1, visible: Bool = true, id: ID? = nil
-    ) -> [String: Any] {
-      var row: [String: Any] = [
-        kCGWindowOwnerPID as String: owner, kCGWindowAlpha as String: alpha,
-        kCGWindowIsOnscreen as String: visible,
-        kCGWindowBounds as String: box.dictionaryRepresentation,
-      ]
-      if let id { row[kCGWindowNumber as String] = id }
-      return row
-    }
-    let extra = popup.offsetBy(dx: 25, dy: 3)
-    let covering = first.coveringFrames(in: [
-      surface(popup, alpha: 0.5), surface(extra), surface(popup, owner: pid),
-      surface(popup, alpha: 0), surface(first.frame.insetBy(dx: -100, dy: -100)),
-      surface(first.frame.insetBy(dx: 8, dy: 8)), surface(popup.offsetBy(dx: 0, dy: 80)), [:],
-    ])
-    precondition(covering == [popup, extra])
-    // Large translucent panels can overlap a corner in the window list
-    // while leaving most of that area visually empty.
-    let floating = FocusTarget(
-      ref: WindowRef(id: 10, pid: pid), frame: CGRect(x: 100, y: 210, width: 863, height: 490))
-    let video = CGRect(x: 587, y: 92, width: 722, height: 406)
-    let menu = CGRect(x: 270, y: -44, width: 457, height: 581)
-    let reply = CGRect(x: 310, y: 684, width: 324, height: 23)
-    let shared = reply.offsetBy(dx: 10, dy: 0)
-    var queried = [ID]()
-    let cuts = floating.coveringFrames(in: [
-      surface(video, id: 11), surface(menu, id: 12), surface(reply, visible: false, id: 13),
-      surface(reply, id: 14), surface(shared, id: 15), surface(reply, id: 16),
-    ]) { id in
-      queried.append(id)
-      return [10: [3], 14: [8], 15: [8, 3], 16: []][id]
-    }
-    precondition(cuts == [shared, reply] && queried == [14, 10, 15, 16])
-    print("Large menu and floating overlays, hidden strips and other Spaces kept the border intact")
-    // At 2x, the menu's 457-point frame plus one point on each side used
-    // to erase 918 pixels. A reply strip should still mask only the bottom.
-    do {
-      let panel = WindowOutline.bounds(
-        for: floating.frame, primaryTop: 900,
-        visible: [CGRect(x: 0, y: 0, width: 1200, height: 870)])!
-      let sample = OutlineView(frame: CGRect(origin: .zero, size: panel.size))
-      sample.cutouts = floating.coveringFrames(in: [surface(menu), surface(reply)]).compactMap {
-        WindowOutline.cutout(for: $0, panel: panel, primaryTop: 900)
-      }
-      let pixels = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: Int(panel.width * 2), pixelsHigh: Int(panel.height * 2),
-        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-      let context = NSGraphicsContext(bitmapImageRep: pixels)!
-      NSGraphicsContext.saveGraphicsState()
-      NSGraphicsContext.current = context
-      context.cgContext.scaleBy(x: 2, y: 2)
-      sample.draw(sample.bounds)
-      NSGraphicsContext.restoreGraphicsState()
-      let start = Int((menu.minX - panel.minX - 1) * 2)
-      for x in start..<(start + 918) {
-        precondition(pixels.colorAt(x: x, y: 6)!.alphaComponent > 0.98)
-        let position = panel.minX + CGFloat(x) / 2
-        let masked = position >= reply.minX - 1 && position < reply.maxX + 1
-        let alpha = pixels.colorAt(x: x, y: pixels.pixelsHigh - 7)!.alphaComponent
-        precondition(masked ? alpha == 0 : alpha > 0.98)
-      }
-      print("Retina menu preserved all 918 border pixels alongside the reply strip")
-    }
-    let flush = popup.offsetBy(dx: 0, dy: -14)
-    precondition(first.coveringFrames(in: [surface(flush)]) == [flush])
-    for x in [first.frame.minX, first.frame.maxX] {
-      let side = CGRect(x: x - 15, y: first.frame.midY, width: 30, height: 60)
-      precondition(first.coveringFrames(in: [surface(side)]) == [side])
-    }
+    // A compact panel may have transparent margins. Every pixel of the
+    // outer stroke stays drawn. WindowServer composites the child above it.
     let ring = overlay.contentView as! OutlineView
-    func borderAlpha() -> (bottom: CGFloat, top: CGFloat, beside: CGFloat) {
-      let pixels = ring.bitmapImageRepForCachingDisplay(in: ring.bounds)!
-      ring.cacheDisplay(in: ring.bounds, to: pixels)
-      let middle = pixels.pixelsWide / 2
-      let top = Int(3 * overlay.backingScaleFactor)
-      let bottom = pixels.pixelsHigh - top - 1
-      return (
-        pixels.colorAt(x: middle, y: bottom)!.alphaComponent,
-        pixels.colorAt(x: middle, y: top)!.alphaComponent,
-        pixels.colorAt(x: middle / 3, y: bottom)!.alphaComponent
-      )
-    }
-    overlay.show(around: first.frame, color: color, above: first.ref.id, coveredBy: covering)
-    precondition(ring.cutouts.count == 2 && ring.cutouts.allSatisfy { $0.minY == 0 })
-    let masked = borderAlpha()
-    precondition(masked.bottom == 0 && masked.top > 0.98 && masked.beside > 0.98)
-    overlay.setCoveringFrames([])
-    precondition(borderAlpha().bottom > 0.98)
-    overlay.setCoveringFrames(covering)
-    overlay.show(around: first.frame, color: color)
-    precondition(ring.cutouts.isEmpty && borderAlpha().bottom > 0.98)
-    focus.cancel()
+    let popup = NSPanel(
+      contentRect: NSRect(x: a.frame.midX - 177, y: a.frame.minY - 14, width: 355, height: 38),
+      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    popup.isReleasedWhenClosed = false
+    popup.alphaValue = 0
+    a.addChildWindow(popup, ordered: .above)
     show(first)
-    print(
-      "Overlapping popup cutouts, transparent pixels, restoration and intact drag outline passed")
+    let pixels = ring.bitmapImageRepForCachingDisplay(in: ring.bounds)!
+    ring.cacheDisplay(in: ring.bounds, to: pixels)
+    let y = pixels.pixelsHigh - Int(3 * overlay.backingScaleFactor) - 1
+    let corner = Int(22 * overlay.backingScaleFactor)
+    for x in corner..<(pixels.pixelsWide - corner) {
+      precondition(pixels.colorAt(x: x, y: y)!.alphaComponent > 0.98)
+    }
+    a.removeChildWindow(popup)
+    popup.close()
+    precondition(overlay.isVisible && overlay.edgePanels.allSatisfy { !$0.isVisible })
+    // Reuse the same outline across three clipped edges, an ordinary
+    // window, a drag and cancellation. Inward strips must never linger.
+    let screen = NSScreen.screens[0]
+    let edge = CGRect(
+      x: screen.visibleFrame.minX, y: screen.frame.maxY - screen.visibleFrame.maxY,
+      width: screen.visibleFrame.width, height: 236)
+    func showEdge() {
+      overlay.show(around: edge, color: color, focused: first.ref.id)
+      precondition(overlay.isVisible && overlay.edgePanels.count == 3)
+      for strip in overlay.edgePanels {
+        precondition(strip.isVisible && strip.level == .normal && strip.ignoresMouseEvents)
+        precondition(!strip.canBecomeKey && !strip.canBecomeMain && !strip.isKeyWindow)
+        precondition(strip.alphaValue == 0 && (strip.contentView as! OutlineView).color == color)
+      }
+    }
+    showEdge()
+    focus.cancel()
+    precondition(!overlay.isVisible && overlay.edgePanels.allSatisfy { !$0.isVisible })
+    overlay.setOpacity(38)
+    precondition(overlay.edgePanels.allSatisfy { abs($0.alphaValue - 0.38) < 0.005 })
+    overlay.setOpacity(0)
+    showEdge()
+    overlay.show(around: first.frame, color: color)
+    precondition(overlay.edgePanels.allSatisfy { !$0.isVisible })
+    precondition(overlay.level.rawValue == Int(CGWindowLevelForKey(.draggingWindow)))
+    showEdge()
+    show(first)
+    precondition(overlay.edgePanels.allSatisfy { !$0.isVisible })
+    print("Continuous focus stroke, inset edge reuse, opacity and drag handoff passed")
     focus.update(color: color, eligible: [second.ref], front: { pid }, resolve: { _ in first })
     wait { focus.current == nil && !overlay.isVisible }
     focus.update(

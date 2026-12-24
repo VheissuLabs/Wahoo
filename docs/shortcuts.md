@@ -44,7 +44,7 @@ An upgrade keeps your current bindings. To change only the desktop keys and keep
 
 1. Enable **Switch to Desktop** for each desktop in **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Keep the Control–number combinations there. Wahoo reserves those for macOS.
 2. In **Wahoo → Settings → Shortcuts**, turn off **Switch desktops**. That releases both Wahoo slots in this group. To keep a custom alternate, expand the group and uncheck only the Command bindings.
-3. Expand **Move window and follow**. For each desktop, click the primary keycaps, choose **Restore Default** and **Save**. In 0.8.1 the default for Desktop 3 is **⌃⇧3**. Check the box beside each binding you want active.
+3. Expand **Move window and follow**. For each desktop, click the primary keycaps, choose **Restore Default** and **Save**. Starting in 0.8.1 the default for Desktop 3 is **⌃⇧3**. Check the box beside each binding you want active.
 4. Check secondary slots and any custom bindings for the same keys. Press **⌘F** in Wahoo Settings and search for `cmd+3` or `shift+cmd+3` to find a saved binding. An unchecked shortcut stays available to other apps.
 
 If you keep Wahoo in your dotfiles, you can [edit the desktop keys together](configuration.md#desktop-shortcuts).

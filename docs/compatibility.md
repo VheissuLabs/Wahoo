@@ -122,6 +122,12 @@ On Apple silicon running macOS 27.4, tests checked a fresh install, upgrades wit
 
 The signed 0.8.0 app accepted the 0.8.1 example config. The signed 0.8.1 app accepted the 0.8.0 example. Tests covered custom secondary shortcuts, disabled bindings and a Control–Shift–number shortcut already used by another action. Saving an unrelated edit preserved those choices. Live tests used disposable windows on one physical display. Both architectures passed static checks. Intel hardware and older macOS versions still need runtime testing.
 
+## Evidence for 0.8.2
+
+On Apple silicon running macOS 27.4, a disposable app attached a child panel across its lower edge. WindowServer reported the child in front of its parent and the focus outline behind both, including after Wahoo refreshed the outline. Closing the panel left the outline and both test windows in place. This check used a test panel. Individual apps control their own shadows and translucency.
+
+Offscreen tests compared all 16 combinations of window edges touching the usable screen boundary at 1× and 2×. Each rendered outline matched the uninterrupted reference pixel for pixel. On one physical display, a separate check verified window order and bounds at 0, 1.5 and 4 points of padding across all 16 combinations. Dismissing the outline removed every piece. Both architectures passed static checks. Intel hardware and older macOS versions still need runtime testing.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

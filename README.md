@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.1/Wahoo-0.8.1.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.1/Wahoo-0.8.1.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.2/Wahoo-0.8.2.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.2/Wahoo-0.8.2.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.8.1](docs/changes.md#081)** · New installs leave ⌘1–9 and ⇧⌘1–9 available to your apps. [Use Mission Control for desktop switching](#shortcuts) and add Shift to move a window. Upgrades keep your current bindings.
+**[New in 0.8.2](docs/changes.md#082)** · The focus outline follows the curved edges of suggestion bars without leaving extra gaps. [How outlines work](#outlines)
+
+[New in 0.8.1](docs/changes.md#081) · New installs leave ⌘1–9 and ⇧⌘1–9 available to your apps. [Use Mission Control for desktop switching](#shortcuts) and add Shift to move a window. Upgrades keep your current bindings.
 
 [New in 0.8.0](docs/changes.md#080) · [Remember window arrangements](docs/workspace-memory.md) across app restarts and display changes. [Connect Raycast 2](docs/raycast.md) using its Script Folders control.
 
@@ -50,7 +52,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.1/Wahoo-0.8.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.1/Wahoo-0.8.1.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.2/Wahoo-0.8.2.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.2/Wahoo-0.8.2.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -179,7 +181,7 @@ With the default clockwise order, focus window 3 and press **Control–Option–
 
 ### Outlines
 
-The outline follows the focused window, including floating windows. When a small suggestion strip crosses the border, Wahoo clears the covered segment until the strip closes. macOS draws larger menus and floating windows above the border, so their transparent margins leave the outline visible. When you drag a window, the full outline marks the drop target. After you release, it returns to the focused window. Pausing Wahoo hides both indicators.
+The outline follows the focused window, including floating windows. Wahoo draws the outer border behind the window, so [suggestions and popups](docs/troubleshooting.md#a-popup-crosses-the-focus-outline) cover it naturally. Where a screen edge leaves too little room, the border moves inside the window. During a drag the outline marks the drop target. Release to return to the focused window. Pausing Wahoo hides both indicators.
 
 Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. The sample draws two example windows so you can see the result while Settings is in front. **Reset Color** restores the macOS accent color.
 

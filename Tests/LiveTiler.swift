@@ -606,27 +606,44 @@ private final class FixtureWindow: NSWindow {
           focus.update(color: .systemBlue, front: { a.ref.pid }, resolve: { _ in focused })
           RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.12))
           try requireTest(focus.current == focused && panel.isVisible, "Fixture focus ring missing")
-          let ring = panel.contentView as! OutlineView
-          func hasPopupGap() -> Bool {
-            ring.cutouts.contains {
-              $0.minY == 0 && abs($0.midX - ring.bounds.midX) < 1 && $0.width == 166
+          // Ask WindowServer for the real front-to-back order across two
+          // processes. Ordering above a parent also jumps above its children.
+          panel.alphaValue = 0.01
+          func stacking() -> [String] {
+            let rows =
+              CGWindowListCopyWindowInfo(
+                [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+            return (rows ?? []).compactMap { row in
+              guard let id = row[kCGWindowNumber as String] as? ID else { return nil }
+              if id == ID(panel.windowNumber) { return "ring" }
+              if id == a.ref.id { return "owner" }
+              if row[kCGWindowOwnerPID as String] as? pid_t == a.ref.pid,
+                let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+                CGRect(dictionaryRepresentation: bounds)?.size == CGSize(width: 164, height: 26)
+              {
+                return "popup"
+              }
+              return nil
             }
           }
           for showing in [true, false] {
             try requireTest(
               a.process.isRunning && kill(a.ref.pid, SIGUSR2) == 0, "Popup fixture stopped")
-            let deadline = Date(timeIntervalSinceNow: 1.5)
-            while hasPopupGap() != showing && Date() < deadline {
-              focus.refreshCoveringFrames()
-              RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.04))
-            }
+            let expected = showing ? ["popup", "owner", "ring"] : ["owner", "ring"]
             try requireTest(
-              hasPopupGap() == showing && focus.current == focused && panel.isVisible,
-              "Focus outline did not follow the accessory panel")
+              waitUntil { stacking() == expected },
+              "Unexpected outline order as the child changed: \(stacking())")
+            panel.show(around: originalA, color: .systemBlue, focused: a.ref.id)
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.06))
+            try requireTest(
+              stacking() == expected && focus.current == focused && panel.isVisible
+                && !panel.isKeyWindow && panel.ignoresMouseEvents,
+              "Reordering the outline covered the accessory panel: \(stacking())")
           }
+          panel.alphaValue = 0
           _ = try settled(a.ref, at: originalA)
           _ = try settled(b.ref, at: originalB)
-          print("Live popup interrupted and restored just the covered segment of the focus outline")
+          print("Live focus outline stayed below the owner and its attached popup across refreshes")
           let cursor = DragPointer(point: textDrag.end, option: false, down: true)
           preview.begin(
             at: textDrag.start, behavior: .swap, color: .systemBlue,
