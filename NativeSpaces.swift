@@ -65,6 +65,67 @@ func focusDesktop(
     ? "Desktop \(target)" : "Desktop switch failed"
 }
 
+enum WorkspaceFollowResult { case followed, rolledBack, unconfirmed }
+
+// Assignment can transfer keyboard focus to the previous app on the
+// source desktop. Use the focus decision made just before assignment,
+// but only switch if the exact same desktop is still under that number.
+func finishWorkspaceSwitch(
+  to target: Desktop, from original: [Desktop], desktops: () -> [Desktop],
+  ready: () -> Bool, sendKey: (Int) -> Bool, rollback: () -> Bool
+) -> WorkspaceFollowResult {
+  func arrived(_ list: [Desktop]) -> Bool {
+    list.contains {
+      $0.active && $0.ordinary && $0.id == target.id && $0.uuid == target.uuid
+        && $0.display == target.display
+    }
+  }
+  guard let number = target.number, target.uuid != nil, !target.active,
+    original.contains(target), ready()
+  else { return .unconfirmed }
+  let current = desktops()
+  if arrived(current) { return .followed }
+  guard current == original else { return .unconfirmed }
+  if sendKey(number) && waitUntil({ arrived(desktops()) }) { return .followed }
+  // Undo only on an unchanged source with a single confirmed window.
+  guard ready(), desktops() == original, rollback() else { return .unconfirmed }
+  return .rolledBack
+}
+
+func followWorkspaceWindow(
+  _ move: WorkspaceReturn, to target: Desktop, from original: [Desktop],
+  app: NSRunningApplication, access: WindowAccess
+) -> WorkspaceFollowResult {
+  let ref = move.window
+  let clicks = CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown)
+  func ready() -> Bool {
+    guard desktopSessionAvailable(), NSEvent.pressedMouseButtons == 0,
+      CGEventSource.counterForEventType(.combinedSessionState, eventType: .leftMouseDown) == clicks,
+      !app.isTerminated, !app.isHidden, !dockPin(app),
+      let windows = desktopWindows(ref.pid), windows.count == 1, let only = windows.first,
+      only.id == ref.id, only.spaces == [target.id]
+    else { return false }
+    return true
+  }
+  let outcome = finishWorkspaceSwitch(
+    to: target, from: original, desktops: nativeDesktops, ready: ready,
+    sendKey: focusUsingDesktopKey,
+    rollback: {
+      relocateSingleWindow(
+        move.source.space, assign: { assignProcessSpace(ref.pid, $0) },
+        arrived: { nativeMembership(ref.id) == [move.source.space] }) == nil
+    })
+  guard outcome == .followed else { return outcome }
+  guard waitUntil({ visibleFrame(of: ref) != nil }), ready(),
+    nativeDesktops().contains(where: { $0.id == target.id && $0.uuid == target.uuid && $0.active })
+  else { return .unconfirmed }
+  if !app.isActive { access.focus(ref) }
+  guard waitUntil({ app.isActive }), access.inspect([ref])?.focus == ref.id else {
+    return .unconfirmed
+  }
+  return .followed
+}
+
 // The foreground process is captured when the key is pressed. Never select an
 // arbitrary window from the desktop if the application changes during a request.
 func moveAndFollow(

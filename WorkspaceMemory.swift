@@ -1,13 +1,14 @@
 import Foundation
 
 enum WorkspaceMode: String, CaseIterable {
-  case off, stay, restore
+  case off, stay, restore, follow
 
   var label: String {
     switch self {
     case .off: "Off"
     case .stay: "Keep on current desktop"
     case .restore: "Return when safe"
+    case .follow: "Return and follow"
     }
   }
 }
@@ -22,6 +23,34 @@ struct WorkspaceReturn: Equatable {
   let window: WindowRef
   let source: BoardKey
   let destination: BoardKey
+
+  enum Action { case keep, move, follow }
+
+  // Decide at the last inspection, after launch panels have settled. A
+  // visible destination on another display doesn't need a Space switch.
+  func action(mode: WorkspaceMode, frontmost: Int32?, focused: ID?) -> Action {
+    switch mode {
+    case .off, .stay: return .keep
+    case .restore: return .move
+    case .follow:
+      guard source.display == destination.display, frontmost == window.pid else { return .move }
+      // An active app with no confirmed focus may have a sheet or panel up.
+      return focused == window.id ? .follow : .keep
+    }
+  }
+
+  // A number is only a way to ask Mission Control for a Space. The two
+  // Space identities must still match what Workspace Memory inspected.
+  func followTarget(in scene: TileSnapshot, desktops: [Desktop]) -> Desktop? {
+    guard source.display == destination.display, source.space != destination.space,
+      let from = desktops.first(where: { $0.id == source.space }), from.ordinary, from.active,
+      let to = desktops.first(where: { $0.id == destination.space }), to.ordinary, !to.active,
+      from.display == to.display, let start = from.uuid, let end = to.uuid, start != end,
+      scene.spaceUUIDs[source.space] == start, scene.spaceUUIDs[destination.space] == end,
+      scene.numbers[destination.space] == to.number
+    else { return nil }
+    return to
+  }
 }
 
 // A missing UUID, duplicate UUID or incomplete inspection is never a
@@ -81,7 +110,13 @@ final class WorkspaceMemory {
   private var archive: WorkspaceArchive?
   private var setup: WorkspaceSetup?
   private var seen = Set<WindowRef>()
+  private var missingSince = [WindowRef: TimeInterval]()
+  private var arrivals = [WindowRef: BoardKey]()
+  private var spaceDrag = false
   private var pending = [WindowRef: Pending]()
+  // A failed follow is not a request to relearn the app's home. Protect it
+  // until this window moves, closes or the user edits the arrangement.
+  private var kept = [WindowRef: BoardKey]()
   private var sources = Set<BoardKey>()
   private var writeAfter: TimeInterval?
 
@@ -89,19 +124,30 @@ final class WorkspaceMemory {
     self.store = store
   }
 
+  private func resetTracking() {
+    seen.removeAll()
+    missingSince.removeAll()
+    arrivals.removeAll()
+    pending.removeAll()
+    sources.removeAll()
+    kept.removeAll()
+  }
+
   func configure(_ next: WorkspaceMode) {
     if next == .off {
       archive = nil
       setup = nil
-      seen.removeAll()
-      pending.removeAll()
-      sources.removeAll()
+      resetTracking()
+      spaceDrag = false
       writeAfter = nil
       mode = .off
       status = WorkspaceStatus(hasFile: store.exists)
       return
     }
-    if next != mode { pending.removeAll() }
+    if next != mode {
+      cancelReturns()
+      kept.removeAll()
+    }
     mode = next
     guard archive == nil else { return }
     do {
@@ -145,31 +191,72 @@ final class WorkspaceMemory {
     pending.values.contains { now >= $0.due }
   }
 
-  func cancelReturns() { pending.removeAll() }
+  func cancelReturns() {
+    seen.formUnion(pending.keys)
+    pending.removeAll()
+  }
+
+  func draggedAcrossSpaces() {
+    guard enabled else { return }
+    cancelReturns()
+    // The first inspection after mouse-up may be the first time we
+    // can identify a window that was dragged immediately after launch.
+    spaceDrag = true
+  }
+
+  func keptInPlace(_ move: WorkspaceReturn) {
+    kept[move.window] = move.source
+  }
+
+  // Mission Control can temporarily omit a window during a drag. Carry
+  // only its exact process/window pair through that gap. A new owner or a
+  // new window number is a different window, even for the same app.
+  private func trackWindows(_ owners: [ID: Int32], now: TimeInterval) {
+    for ref in seen {
+      if let pid = owners[ref.id] {
+        missingSince[ref] = nil
+        if pid == ref.pid { continue }
+      } else {
+        let start = missingSince[ref] ?? now
+        missingSince[ref] = start
+        if now - start < 4 { continue }
+      }
+      seen.remove(ref)
+      missingSince[ref] = nil
+      arrivals[ref] = nil
+      kept[ref] = nil
+    }
+  }
 
   // Wait for siblings and launch panels before considering a move. An
   // explicit move or a second window cancels it. Never retry an attempted
   // transfer, even if macOS refused or only partially completed it.
   func nextReturn(
     in scene: TileSnapshot, context: WorkspaceContext, engine: TileEngine,
-    editing: Bool = false, now: TimeInterval = ProcessInfo.processInfo.systemUptime
+    editing: Bool = false, action: LayoutAction? = nil,
+    now: TimeInterval = ProcessInfo.processInfo.systemUptime
   ) -> WorkspaceReturn? {
     guard enabled else { return nil }
     if setup != context.setup {
       setup = context.setup
-      seen.removeAll()
-      pending.removeAll()
-      sources.removeAll()
+      resetTracking()
     }
-    seen = seen.filter { scene.owners[$0.id] == $0.pid }
-    if editing {
-      pending.removeAll()
+    trackWindows(scene.owners, now: now)
+    let focusing = if case .focus = action { true } else { false }
+    if editing || spaceDrag || (action != nil && !focusing) {
+      spaceDrag = false
+      cancelReturns()
+      arrivals.removeAll()
       sources.removeAll()
+      kept.removeAll()
       seen.formUnion(scene.windows.map(\.ref))
       return nil
     }
-    guard mode == .restore, let profile = profile(for: context) else { return nil }
+    guard mode == .restore || mode == .follow, let profile = profile(for: context) else {
+      return nil
+    }
     let windows = scene.byID
+    kept = kept.filter { ref, board in (windows[ref.id]?.board ?? board) == board }
     pending = pending.filter { ref, candidate in
       // A blocked inspection must not turn into a surprise move long
       // after the user has started working in the reopened window.
@@ -196,7 +283,9 @@ final class WorkspaceMemory {
         app: w.name.bundle, source: source, destination: home.desktop,
         due: now + 0.75, initial: w.frame)
     }
-    guard
+    // Let a directional focus command run first, then decide whether to
+    // follow based on the next inspection of the actual focused window.
+    guard !focusing,
       let next = pending.values.filter({ now >= $0.due }).min(by: {
         $0.move.window.id < $1.move.window.id
       })
@@ -210,7 +299,10 @@ final class WorkspaceMemory {
     // The source may have briefly tiled the returning app alongside a
     // saved pair. Restore that pair too, even though neither window is new.
     sources.insert(move.source)
-    seen.remove(move.window)
+    // Restore the destination once, without making an already returned
+    // window eligible for a second transfer if the user moves it again.
+    seen.insert(move.window)
+    arrivals[move.window] = move.destination
   }
 
   private func profile(for context: WorkspaceContext) -> WorkspaceArchive.Profile? {
@@ -224,8 +316,11 @@ final class WorkspaceMemory {
     guard enabled else { return result }
     // Count ambiguous siblings as seen even when one closes a moment later.
     // Wait for a complete board before consuming a real restoration.
-    let fresh = Set(context.apps.values).subtracting(seen)
+    var fresh = Set(context.apps.values).subtracting(seen)
     for w in scene.windows where !scene.incomplete.contains(w.board) {
+      if arrivals.removeValue(forKey: w.ref) == w.board, context.apps[w.name.bundle] == w.ref {
+        fresh.insert(w.ref)
+      }
       seen.insert(w.ref)
     }
     let ready = sources.subtracting(scene.incomplete)
@@ -282,7 +377,7 @@ final class WorkspaceMemory {
       else { continue }
       let tiles = windows.filter { engine.placement($0) == .tile }
       var names = [ID: String]()
-      for w in windows where w.visible && pending[w.ref] == nil {
+      for w in windows where w.visible && pending[w.ref] == nil && kept[w.ref] == nil {
         let bundle = w.name.bundle
         guard context.apps[bundle] == w.ref else { continue }
         let floating: WorkspaceFrame?

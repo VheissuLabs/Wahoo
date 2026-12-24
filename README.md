@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.2/Wahoo-0.8.2.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.2/Wahoo-0.8.2.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.3/Wahoo-0.8.3.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.3/Wahoo-0.8.3.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.8.2](docs/changes.md#082)** · The focus outline follows the curved edges of suggestion bars without leaving extra gaps. [How outlines work](#outlines)
+**[New in 0.8.3](docs/changes.md#083)** · [Return and follow](docs/workspace-memory.md#try-return-and-follow) takes you to the saved desktop of the app you just opened. Background windows return quietly. Drag a window elsewhere to teach Wahoo its new home.
+
+[New in 0.8.2](docs/changes.md#082) · The focus outline follows the curved edges of suggestion bars without leaving extra gaps. [How outlines work](#outlines)
 
 [New in 0.8.1](docs/changes.md#081) · New installs leave ⌘1–9 and ⇧⌘1–9 available to your apps. [Use Mission Control for desktop switching](#shortcuts) and add Shift to move a window. Upgrades keep your current bindings.
 
@@ -52,7 +54,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.2/Wahoo-0.8.2.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.2/Wahoo-0.8.2.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.3/Wahoo-0.8.3.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.3/Wahoo-0.8.3.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -190,6 +192,7 @@ Turn on **Hide when alone** to suppress the focus outline on a desktop with just
 ### Mouse controls
 
 - Drag a tile by its title bar and release over the center of another tile to swap them. Drop over a gap to return the window to its slot.
+- With **Swap tiles**, drag the title bar onto another display and release there. Wahoo can move the tile even if most of the window is still on the first display.
 - With **three Pinwheel tiles**, drag either stacked window to the **top or bottom third of the tall window**. Release when the outline covers the slot you want. For example, drag window 3 to the lower third of window 1 to put 3 below 1 and give window 2 the entire right column. Drag it back to the lower third of 2 to reverse the move. A fourth window fills the open corner.
 - Hold **Option** as you drop a tile to float it at that position. An ordinary drag moves a floating window freely.
 - To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⌥⇧Space** or choose **Tile this window** in the menu. These actions affect only that window and leave saved app rules intact.
@@ -205,7 +208,9 @@ Under **Window Rules**, change a built-in default or select **Add Rule** to choo
 
 Like your editor on the left, your terminal on the right and a 60/40 split? Turn on **Settings → General → Remember window arrangements**. Close one app and the other takes the whole desktop. Reopen it and Wahoo can put the pair back together, even if the apps started in the opposite order.
 
-Choose whether a single-window app should stay where it opens or return to its saved desktop when safe. Wahoo keeps separate arrangements for each display setup, including floating window positions. It skips ambiguous matches. Memory starts off and stores arrangements locally, outside your dotfiles. [How Workspace Memory works](docs/workspace-memory.md)
+Choose **Return and follow** to switch to the saved desktop when the reopened window has focus. If you switch to another app first, the window goes back quietly. Choose **Return when safe** to keep your current desktop in view every time, or **Keep it there** to leave windows where they open.
+
+Wahoo keeps separate arrangements for each display setup, including floating window positions. It skips ambiguous matches. Memory starts off and stores arrangements locally, outside your dotfiles. [How Workspace Memory works](docs/workspace-memory.md)
 
 ## Settings in your dotfiles
 

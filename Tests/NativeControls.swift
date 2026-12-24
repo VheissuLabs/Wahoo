@@ -33,6 +33,7 @@ func trace(_ message: String) { print(message) }
     testHotkeys()
     try testDesktopShortcuts()
     testDesktopNumbers()
+    testWorkspaceSwitch()
     testRebinding()
     try testOptionalKeys()
     try testPairedKeys()
@@ -42,6 +43,45 @@ func trace(_ message: String) { print(message) }
     testDeferredLayouts()
     testTitleBar()
     testMenu()
+  }
+
+  static func testWorkspaceSwitch() {
+    let first = Desktop(id: 11, number: 1, display: 0, active: true, uuid: UUID())
+    let last = Desktop(id: 91, number: 3, display: 0, active: false, uuid: UUID())
+    let original = [first, last]
+    let arrived = [
+      Desktop(id: 11, number: 1, display: 0, active: false, uuid: first.uuid),
+      Desktop(id: 91, number: 3, display: 0, active: true, uuid: last.uuid),
+    ]
+    let replaced = [first, Desktop(id: 91, number: 3, display: 0, active: false, uuid: UUID())]
+    for reason in ["ok", "already", "locked", "changed", "key", "sibling", "interrupted", "failed"]
+    {
+      var live = reason == "already" ? arrived : reason == "changed" ? replaced : original
+      var sent: [Int] = []
+      var rollback = false
+      let outcome = finishWorkspaceSwitch(
+        to: last, from: original, desktops: { live },
+        ready: { reason != "locked" && (reason != "sibling" || sent.isEmpty) },
+        sendKey: { number in
+          sent.append(number)
+          if reason == "ok" { live = arrived }
+          if reason == "interrupted" { live = replaced }
+          return reason == "ok"
+        },
+        rollback: {
+          rollback = true
+          return reason != "failed"
+        })
+      precondition(sent == (["already", "locked", "changed"].contains(reason) ? [] : [3]), reason)
+      precondition(rollback == (reason == "key" || reason == "failed"), reason)
+      switch reason {
+      case "already", "ok": precondition(outcome == .followed)
+      case "key": precondition(outcome == .rolledBack)
+      default: precondition(outcome == .unconfirmed)
+      }
+    }
+    print(
+      "Workspace switch, safe rollback, sibling, changed Space and locked-session checks passed")
   }
 
   static func testDesktopNumbers() {

@@ -202,20 +202,26 @@ final class Tiler {
     var restoring = WorkspaceRestore()
     if let memory, let context {
       if let move = memory.nextReturn(
-        in: snapshot, context: context, engine: engine, editing: action != nil || drag != nil)
+        in: snapshot, context: context, engine: engine, editing: drag != nil, action: action)
       {
-        if restoreWindow(move, screens: screens, from: snapshot) { memory.returned(move) }
+        let warning = restoreWindow(move, screens: screens, from: snapshot, memory: memory)
         // Never use a pre-move inventory for either the source or target.
         lastInventory = nil
         pending = true
-        return nil
+        return warning
       }
       restoring = memory.restoration(in: snapshot, context: context, engine: engine)
     }
-    if let drag, let before = lastSnapshot,
-      engine.finishDrag(drag, from: before, to: snapshot)
-    {
-      misses.removeAll()
+    if let drag, let before = lastSnapshot {
+      if let transfer = DisplayMove.drop(drag, from: before, to: snapshot, engine: engine),
+        let app = NSRunningApplication(processIdentifier: transfer.window.pid), !dockPin(app)
+      {
+        let result = sendToDisplay(transfer, screens: screens, from: snapshot)
+        // A refused drop must not replay the old gesture on a later scan.
+        if let result { trace(result) }
+        return nil
+      }
+      if engine.finishDrag(drag, from: before, to: snapshot) { misses.removeAll() }
     }
     lastInspection = Date()
     lastInventory = inventory
@@ -325,11 +331,11 @@ final class Tiler {
     return nil
   }
 
-  // Automatic returns must never follow the app, raise it, simulate input,
-  // move a sibling, or pick a replacement for a missing native Space.
-  private func restoreWindow(_ move: WorkspaceReturn, screens: [Region], from scene: TileSnapshot)
-    -> Bool
-  {
+  // An automatic return only uses single-window assignment. Never fall
+  // back to a drag or select a replacement for a missing native Space.
+  private func restoreWindow(
+    _ move: WorkspaceReturn, screens: [Region], from scene: TileSnapshot, memory: WorkspaceMemory
+  ) -> String? {
     let ref = move.window
     guard desktopSessionAvailable(), NSEvent.pressedMouseButtons == 0,
       onlyPIDs?.contains(ref.pid) != false,
@@ -352,21 +358,72 @@ final class Tiler {
         DesktopWindow(id: ref.id, spaces: [move.source.space], onscreen: true)
       ], !app.isTerminated, !app.isHidden, !dockPin(app),
       desktopSessionAvailable(), NSEvent.pressedMouseButtons == 0
-    else { return false }
+    else { return nil }
+    var warning: String?
     if move.source.display == move.destination.display {
+      let action = move.action(
+        mode: memory.mode, frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+        focused: checked.focused)
+      var follow: Desktop?
+      let desktops = action == .follow ? nativeDesktops() : []
+      switch action {
+      case .keep:
+        memory.keptInPlace(move)
+        return nil
+      case .move:
+        // If activation raced the final inspection, don't send an
+        // unconfirmed foreground window away in follow mode.
+        if memory.mode == .follow && app.isActive {
+          memory.keptInPlace(move)
+          return nil
+        }
+      case .follow:
+        guard let target = move.followTarget(in: checked, desktops: desktops),
+          let number = target.number, AXIsProcessTrusted()
+        else {
+          memory.keptInPlace(move)
+          return nil
+        }
+        guard CGPreflightPostEventAccess() else {
+          memory.keptInPlace(move)
+          return "Window kept here · check Wahoo Accessibility access"
+        }
+        guard desktopKey(number) != nil else {
+          memory.keptInPlace(move)
+          return (1...9).contains(number)
+            ? "Window kept here · enable Control-\(number) in Mission Control"
+            : "Window kept here · follow supports desktops 1–9"
+        }
+        if app.isActive && NSWorkspace.shared.frontmostApplication?.processIdentifier == ref.pid {
+          follow = target
+        }
+      }
       guard move.source.space != move.destination.space,
         relocateSingleWindow(
           move.destination.space, assign: { assignProcessSpace(ref.pid, $0) },
           arrived: { nativeMembership(ref.id) == [move.destination.space] }) == nil
-      else { return false }
+      else { return nil }
+      if let follow {
+        switch followWorkspaceWindow(
+          move, to: follow, from: desktops, app: app, access: access)
+        {
+        case .followed: break
+        case .rolledBack:
+          memory.keptInPlace(move)
+          return "Couldn’t switch desktops · window returned here"
+        case .unconfirmed:
+          warning = "Window moved · couldn’t confirm focus on the saved desktop"
+        }
+      }
     } else {
       guard scene.active.contains(move.destination),
         placeOnDisplay(transfer, screens: screens, from: scene)
-      else { return false }
+      else { return nil }
     }
     engine.finishedMove(transfer, in: scene)
     misses[ref.id] = nil
-    return true
+    memory.returned(move)
+    return warning
   }
 
   func sendToDisplay(_ transfer: DisplayMove, screens: [Region], from scene: TileSnapshot)

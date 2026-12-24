@@ -3,7 +3,7 @@ import Cocoa
 extension LiveTiler {
   // Give each disposable process a real bundle identifier. Only the
   // immediate children below are eligible for inspection or placement.
-  static func testWorkspaceMemory() throws {
+  static func testWorkspaceMemory(follow: Bool) throws {
     let fm = FileManager.default
     let root = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent(
       UUID().uuidString)
@@ -11,12 +11,15 @@ extension LiveTiler {
     let store = WorkspaceStore(url: root.appendingPathComponent("memory/arrangements.json"))
     let desktops = nativeDesktops()
     let regions = Region.screens()
-    guard AXIsProcessTrusted(), desktopSessionAvailable(), let main = NSScreen.screens.first,
-      let primary = regions.first, primary.area.width >= 935, primary.area.height >= 610,
-      let active = desktops.first(where: { $0.display == 0 && $0.active && $0.ordinary }),
-      let other = desktops.first(where: { $0.display == 0 && !$0.active && $0.ordinary }),
-      let otherUUID = other.uuid
-    else { throw Failure.test("Needs Accessibility and two ordinary desktops on the main screen") }
+    try requireTest(AXIsProcessTrusted(), "Test host needs Accessibility")
+    try requireTest(desktopSessionAvailable(), "Desktop session unavailable")
+    guard let main = NSScreen.screens.first, let primary = regions.first,
+      primary.area.width >= 938, primary.area.height >= 588
+    else { throw Failure.test("Needs 938 × 588 points on the main screen") }
+    guard let active = desktops.first(where: { $0.display == 0 && $0.active && $0.ordinary }),
+      let other = desktops.first(where: { $0.display == 0 && !$0.active && $0.ordinary })
+    else { throw Failure.test("Needs two ordinary desktops on the main screen") }
+    guard let otherUUID = other.uuid else { throw Failure.test("Destination has no Space UUID") }
     let area = CGRect(x: primary.area.minX + 28, y: primary.area.minY + 28, width: 910, height: 560)
     let screens = regions.map {
       Region(
@@ -28,7 +31,7 @@ extension LiveTiler {
         desktopSessionAvailable() && nativeDesktops() == desktops,
         "Active or available desktops changed during the workspace test")
     }
-    func fixture(_ name: String) throws -> Fixture {
+    func fixture(_ name: String, foreground: Bool = false) throws -> Fixture {
       try verifyDesktops()
       let folder = root.appendingPathComponent(name + ".app/Contents")
       let exe = folder.appendingPathComponent("MacOS/" + name)
@@ -44,7 +47,8 @@ extension LiveTiler {
           .write(to: folder.appendingPathComponent("Info.plist"))
       }
       let child = try Fixture(
-        origin: CGPoint(x: area.minX + 18, y: main.frame.maxY - area.minY - 230), executable: exe)
+        origin: CGPoint(x: area.minX + 18, y: main.frame.maxY - area.minY - 230), executable: exe,
+        foreground: foreground)
       guard child.process.isRunning, waitUntil({ nativeMembership(child.ref.id) == [active.id] })
       else {
         let actual = nativeMembership(child.ref.id)
@@ -61,13 +65,14 @@ extension LiveTiler {
     rules.set(
       .float, for: WindowName(app: "Chat", bundle: "test.wahoo.Chat", title: ""), byTitle: false)
     func verify(
-      _ children: [Fixture], _ frames: [CGRect], seed: Bool = false, expectReturn: Bool = false
+      _ children: [Fixture], _ frames: [CGRect], seed: Bool = false, expectReturn: Bool = false,
+      mode: WorkspaceMode = .restore
     ) throws {
       let pids = Set(children.map { $0.ref.pid })
       let refs = children.map(\.ref)
       let access = WindowAccess()
       let memory = WorkspaceMemory(store: store)
-      memory.configure(.restore)
+      memory.configure(mode)
       let tiler = Tiler(
         access: access, rules: rules, layout: .pinwheel, gap: 10,
         pinwheelDirection: .mirrored, onlyPIDs: pids, memory: memory)
@@ -157,10 +162,143 @@ extension LiveTiler {
         app: "test.wahoo.Editor",
         desktop: WorkspaceDesktop(display: primary.display, space: otherUUID), floating: nil))
     try store.save(saved)
-    let editor = try fixture(names[0])
+    if !follow {
+      for mode in [WorkspaceMode.restore, .follow] {
+        let editor = try fixture(names[0])
+        defer { editor.stop() }
+        try verify([editor], [], expectReturn: true, mode: mode)
+        try verifyDesktops()
+      }
+      print("Live background returns kept the active desktops in both return modes")
+      if screens.count > 1 {
+        let moving = try fixture("Drop")
+        defer { moving.stop() }
+        try testDisplayDrop(
+          moving, screens: screens,
+          store: WorkspaceStore(url: root.appendingPathComponent("drag/arrangements.json")))
+        try verifyDesktops()
+      }
+      return
+    }
+
+    guard let source = active.number, let target = other.number,
+      desktopKey(source) != nil, desktopKey(target) != nil, CGPreflightPostEventAccess()
+    else { throw Failure.test("Enable Mission Control keys for the source and destination") }
+    let editor = try fixture(names[0], foreground: true)
     defer { editor.stop() }
-    try verify([editor], [], expectReturn: true)
+    func showingTarget() -> Bool {
+      nativeDesktops().contains { $0.id == other.id && $0.uuid == other.uuid && $0.active }
+    }
+    func back() {
+      guard showingTarget(), desktopSessionAvailable(), NSEvent.pressedMouseButtons == 0,
+        nativeDesktops().contains(where: {
+          $0.id == active.id && $0.uuid == active.uuid && $0.number == source
+        })
+      else { return }
+      _ = focusDesktop(source)
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+    }
+    defer { back() }
+    let pids: Set<Int32> = [editor.ref.pid]
+    let access = WindowAccess()
+    let memory = WorkspaceMemory(store: store)
+    memory.configure(.follow)
+    let tiler = Tiler(access: access, rules: rules, onlyPIDs: pids, memory: memory)
+    defer { tiler.stop() }
+    func focused() -> Bool {
+      Inventory(screens: screens, onlyPIDs: pids)?.snapshot(access)?.focused == editor.ref.id
+    }
+    for attempt in 0..<20 where !focused() {
+      if attempt == 4, editor.process.isRunning,
+        desktopWindows(editor.ref.pid)?.map(\.id) == [editor.ref.id]
+      {
+        access.focus(editor.ref)
+        let application = AXUIElementCreateApplication(editor.ref.pid)
+        AXUIElementSetAttributeValue(application, "AXFrontmost" as CFString, kCFBooleanTrue)
+      }
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.06))
+    }
+    if !focused() {
+      let front = NSWorkspace.shared.frontmostApplication?.processIdentifier == editor.ref.pid
+      let inspected = access.inspect([editor.ref])
+      throw Failure.test(
+        "Fixture focus failed. Frontmost \(front), accessible \(inspected?.windows?.count ?? 0), focused \(inspected?.focus == editor.ref.id)"
+      )
+    }
     try verifyDesktops()
-    print("Live Workspace Memory returned a single disposable app without changing active desktops")
+    if let error = tiler.scan(screens) { throw Failure.test(error) }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.85))
+    try requireTest(focused() && memory.due(), "Fixture lost focus or no pending follow")
+    try verifyDesktops()
+    // Run the move on a serial queue, like Controls. The main run loop
+    // must process the activation changes that arrive during the switch.
+    let layout = DispatchQueue(label: "test.wahoo.follow")
+    let task = DispatchWorkItem {
+      if let error = tiler.scan(screens) { print("Workspace follow warning: \(error)") }
+    }
+    layout.async(execute: task)
+    while task.wait(timeout: .now()) != .success {
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+    }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.55))
+    try requireTest(nativeMembership(editor.ref.id) == [other.id], "Wrong window destination")
+    try requireTest(showingTarget(), "Foreground return left the original desktop active")
+    try requireTest(focused(), "Returned window did not have keyboard focus")
+    if let error = tiler.scan(screens, force: true) { throw Failure.test(error) }
+    try requireTest(focused() && !memory.due(now: .infinity), "The return was rearmed")
+    back()
+    try verifyDesktops()
+    print(
+      "Live foreground return reached Desktop \(target), confirmed focus and came back to Desktop \(source)"
+    )
+  }
+
+  // Reproduce a release just past the seam without taking the pointer
+  // away from the user. Only this child receives Accessibility writes.
+  private static func testDisplayDrop(_ child: Fixture, screens: [Region], store: WorkspaceStore)
+    throws
+  {
+    let main = screens[0]
+    guard
+      let other = screens.dropFirst().first(where: {
+        ($0.bounds.minX == main.bounds.maxX || $0.bounds.maxX == main.bounds.minX)
+          && min(main.bounds.maxY, $0.area.maxY) - max(main.area.minY, $0.area.minY) > 120
+      })
+    else { return }
+    let ref = child.ref
+    let access = WindowAccess()
+    let memory = WorkspaceMemory(store: store)
+    memory.configure(.follow)
+    let tiler = Tiler(access: access, rules: Rules(), onlyPIDs: [ref.pid], memory: memory)
+    defer { tiler.stop() }
+    func scan(_ drag: WindowDrag? = nil) throws {
+      if let error = tiler.scan(screens, force: true, drag: drag) { throw Failure.test(error) }
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    }
+    try scan()
+    try scan()
+    guard let from = visibleFrame(of: ref), from.near(main.area),
+      let inventory = Inventory(screens: screens, onlyPIDs: [ref.pid]),
+      inventory.active.contains(where: { $0.display == other.display })
+    else { throw Failure.test("Needs ordinary desktops on both displays") }
+    let right = other.bounds.minX == main.bounds.maxX
+    let start = CGPoint(x: right ? from.maxX - 70 : from.minX + 70, y: from.minY + 16)
+    let end = CGPoint(
+      x: right ? other.bounds.minX + 60 : other.bounds.maxX - 60,
+      y: max(main.area.minY, other.area.minY) + 48)
+    let across = from.offsetBy(dx: end.x - start.x, dy: end.y - start.y)
+    access.place([PlacementRequest(ref, across)])
+    try requireTest(
+      waitUntil { visibleFrame(of: ref)?.near(across) == true }, "Cannot stage a partial drop")
+    try scan(WindowDrag(start: start, end: end, behavior: .swap, resize: true))
+    try scan()
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.9))
+    try scan()
+    try requireTest(
+      visibleFrame(of: ref)?.near(other.area) == true, "Drop snapped back to the old display")
+    memory.flush(force: true)
+    let home = try store.load().profiles.first?.homes.first
+    try requireTest(home?.desktop.display == other.display, "Did not learn the new display")
+    print("Live partial display drop, retiling and new saved home passed")
   }
 }

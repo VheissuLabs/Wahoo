@@ -63,6 +63,39 @@ struct DisplayMove: Equatable {
     return try projection(to: key, window: w, in: scene, engine: engine)
   }
 
+  // A wide tile can still have most of its area on the old display when
+  // its title bar is dropped on the next one. Only complete the transfer
+  // if the same window actually travelled with the pointer. Text drags,
+  // resizes, floats and windows already on the new display are left alone.
+  static func drop(
+    _ drag: WindowDrag, from before: TileSnapshot, to after: TileSnapshot, engine: TileEngine
+  ) -> DisplayMove? {
+    guard drag.behavior == .swap, after.displays.count > 1,
+      before.displays == after.displays, before.active == after.active,
+      let display = after.displays.first(where: { $0.value.contains(drag.end) })?.key
+    else { return nil }
+    let destinations = after.active.filter { $0.display == display }
+    guard destinations.count == 1, let destination = destinations.first else { return nil }
+    let previous = before.byID
+    let dx = drag.end.x - drag.start.x
+    let dy = drag.end.y - drag.start.y
+    guard abs(dx) > 2 || abs(dy) > 2 else { return nil }
+    let moved = after.windows.filter { w in
+      guard w.visible, w.resizable, w.board.display != display, after.active.contains(w.board),
+        after.displays[w.board.display]?.contains(drag.start) == true,
+        after.owners[w.id] == w.pid, let prior = previous[w.id], prior.ref == w.ref, prior.visible,
+        prior.board == w.board, !before.incomplete.contains(w.board),
+        engine.placement(w) == .tile, engine.targets[w.id]?.near(prior.frame) == true,
+        prior.frame.contains(drag.start), w.frame.contains(drag.end),
+        w.frame.size == prior.frame.size,
+        !w.frame.near(prior.frame, tolerance: 2)
+      else { return false }
+      return prior.frame.offsetBy(dx: dx, dy: dy).near(w.frame, tolerance: 3)
+    }
+    guard moved.count == 1, let w = moved.first else { return nil }
+    return try? projection(to: destination, window: w, in: after, engine: engine)
+  }
+
   // Both explicit and remembered transfers check that the destination
   // still has room for all its tiles before touching a real window.
   static func projection(

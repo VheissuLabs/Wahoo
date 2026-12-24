@@ -107,6 +107,7 @@ func trace(_ message: String) { print(message) }
         }
         try capture(page.rawValue.replacingOccurrences(of: " ", with: ""))
         if page == .layout && output != nil {
+          let beforePreviews = model.preferences
           // An offscreen window can draw halfway through the direction change
           // even after its normal animation duration. Capture the final layout.
           var snapshot = Transaction(animation: nil)
@@ -150,7 +151,7 @@ func trace(_ message: String) { print(message) }
           window.setContentSize(minimum)
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           try capture("Layout-compact")
-          model.preferences.edgePadding = nil
+          model.preferences = beforePreviews
           window.setContentSize(NSSize(width: 824, height: 664))
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
         }
@@ -464,7 +465,7 @@ func trace(_ message: String) { print(message) }
       ("ctrl+shift+5", .shortcut(.move)), ("ctrl+5", .missionControl), ("classic", .presets),
       ("undoLayout", .shortcut(.changes)), ("desktop 7", .shortcut(.desktop)),
       ("script directory", .scripts), ("script folders", .scripts),
-      ("workspaceMemory", .memory), ("restore positions", .memory),
+      ("workspaceMemory", .memory), ("restore positions", .memory), ("return and follow", .memory),
       ("diagnostics", .access), ("brew", .updates),
     ] {
       type(query)
@@ -1134,7 +1135,7 @@ func trace(_ message: String) { print(message) }
 
   @MainActor static func checkWorkspaceChoice(interactive: Bool, output: URL?) throws {
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 414, height: 305),
+      contentRect: NSRect(x: 0, y: 0, width: 414, height: 390),
       styleMask: [.titled], backing: .buffered, defer: false)
     prepareFixture(window)
     window.isReleasedWhenClosed = false
@@ -1144,6 +1145,7 @@ func trace(_ message: String) { print(message) }
     defer { window.close() }
     for (name, expected) in [
       ("Cancel", WorkspaceMode.off), ("MemoryStay", .stay), ("MemoryReturn", .restore),
+      ("MemoryFollow", .follow),
     ] {
       var confirmed: WorkspaceMode?
       var closed = false
@@ -1163,7 +1165,7 @@ func trace(_ message: String) { print(message) }
       }
     }
     let model = SettingsModel(Preferences())
-    model.preferences.workspaceMemory = .restore
+    model.preferences.workspaceMemory = .follow
     model.workspaceStatus = WorkspaceStatus(hasFile: true, setups: 2)
     window.setContentSize(NSSize(width: 528, height: 510))
     host.rootView = AnyView(Form { WorkspaceMemorySettings(model: model) }.formStyle(.grouped))

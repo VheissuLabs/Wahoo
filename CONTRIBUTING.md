@@ -39,7 +39,9 @@ The Settings probe and live tiler checks need Accessibility permission for the t
 
 `make test-memory` uses simulated screens and temporary storage. `make test-memory-live` needs two ordinary desktops on the main display. It relaunches disposable apps, checks tile and floating geometry, and returns one window to another Space without switching your view. It leaves the real workspace file alone.
 
-With a second display showing an ordinary desktop, the live tiler also moves a disposable window across displays and back, checks both layouts and verifies the active Spaces did not change. With one display it skips that check.
+With a second display showing an ordinary desktop, the live tiler also moves a disposable window across displays and back, checks both layouts and verifies the active Spaces did not change. On side-by-side displays, the memory check stages a partial drop using Accessibility and verifies the new saved home. With one display it skips these checks.
+
+**Optional foreground check.** `make test-memory-follow-live` briefly activates a disposable app, follows it to another desktop, checks keyboard focus and switches back. Run it separately when you can leave the keyboard and mouse idle. Enable Mission Control’s Control–number shortcuts for the source and destination first. It uses temporary storage.
 
 ```sh
 make test-settings-live

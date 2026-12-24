@@ -1204,6 +1204,33 @@ func checkDisplayTransfers(shared: Bool) throws {
     .previous, window: moving, in: scene, engine: engine, pinned: false)
   precondition(move == reverse && move.destination == external && dest.contains(move.frame))
   precondition(move.frame.minX < 0 && move.frame.width < dest.width && engine.targets == original)
+  // Drop just across the seam while most of the window is still on "main".
+  let start = CGPoint(x: left.minX + 100, y: left.minY + 12)
+  let end = CGPoint(x: -48, y: start.y + 18)
+  let drag = WindowDrag(start: start, end: end, behavior: .swap, resize: true)
+  var dropped = scene
+  dropped.windows[0].frame = left.offsetBy(dx: end.x - start.x, dy: end.y - start.y)
+  precondition(small.contains(CGPoint(x: dropped.windows[0].frame.midX, y: left.midY)))
+  precondition(DisplayMove.drop(drag, from: scene, to: dropped, engine: engine) == move)
+  for behavior in [DragBehavior.float, .snapBack] {
+    let other = WindowDrag(start: start, end: end, behavior: behavior, resize: true)
+    precondition(DisplayMove.drop(other, from: scene, to: dropped, engine: engine) == nil)
+  }
+  for cause in [
+    "text", "resize", "owner", "already moved", "unavailable", "incomplete", "unrelated",
+  ] {
+    var changed = dropped
+    switch cause {
+    case "text": changed = scene
+    case "resize": changed.windows[0].frame.size.width += 10
+    case "owner": changed.owners[moving.id] = 222
+    case "already moved": changed.windows[0].board = external
+    case "unavailable": changed.active.remove(external)
+    case "incomplete": changed.incomplete.insert(external)
+    default: changed.windows[0].frame.origin.x -= 25
+    }
+    precondition(DisplayMove.drop(drag, from: scene, to: changed, engine: engine) == nil, cause)
+  }
   var floating = scene
   floating.focused = slack.id
   let chat = try DisplayMove.plan(.next, window: slack, in: floating, engine: engine, pinned: false)

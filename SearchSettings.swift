@@ -70,7 +70,7 @@ struct SettingsResult: Identifiable, Equatable {
     Self(.displays, .general, "Displays", "connect monitor refresh dock refreshDock"),
     Self(
       .memory, .general, "Workspace Memory",
-      "workspaceMemory remember restore forget restart relaunch app window positions floating tiles split monitor display desktops spaces"
+      "workspaceMemory remember restore return and follow reopened apps forget restart relaunch app window positions floating tiles split monitor display desktops spaces"
     ),
     Self(
       .configuration, .general, "Configuration",

@@ -207,7 +207,7 @@ struct Configuration: Equatable {
     p.outlineOpacity = doc.outlineOpacity
     p.refreshDock = doc.refreshDock
     guard let name = doc.workspaceMemory, let memory = WorkspaceMode(rawValue: name) else {
-      throw Problem("Choose off, stay or restore for workspaceMemory.")
+      throw Problem("Choose off, stay, restore or follow for workspaceMemory.")
     }
     p.workspaceMemory = memory
     p.showNumber = doc.showNumber

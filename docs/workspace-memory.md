@@ -13,14 +13,30 @@ Workspace Memory is optional and starts **off**. It works with all five layouts 
 | Choice | What happens |
 | --- | --- |
 | **Keep it where it opens** | Wahoo can restore an arrangement on the current desktop and display. It leaves each app on the desktop and display where it opens. |
-| **Return it to its saved desktop when safe** | Wahoo can also move a single window to its saved desktop or display. Your view stays on the current Space. |
+| **Return when safe** | Wahoo can also move a single window to its saved desktop or display. Your view stays on the current Space. |
+| **Return and follow** | Wahoo switches to the saved desktop if the returning window still has focus when the move starts. Background windows return quietly. Available in 0.8.3 and later. |
 
-Change this choice under **When an app opens elsewhere**. It applies to all apps and persists across launches. Canceling the first prompt leaves Workspace Memory off.
+Change this choice under **When an app opens elsewhere**. It applies to all apps and persists across launches. The first option is called **Keep it there** in this menu. Canceling the first prompt leaves Workspace Memory off. Upgrading preserves your current choice.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="memory-general-dark.png">
-  <img src="memory-general-light.png" width="824" alt="General settings with Workspace Memory enabled, Return when safe selected and two saved display setups">
+  <img src="memory-general-light.png" width="824" alt="General settings with Workspace Memory enabled, Return and follow selected and two saved display setups">
 </picture>
+
+## Try Return and follow
+
+1. Choose **Return and follow** in **Settings → General → Workspace Memory**. In **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**, enable **Switch to Desktop 3** with **⌃3**. You can use any ordinary desktop from 1 through 9 with its matching Control shortcut.
+2. Open a test app with one resizable window on Desktop 3. Give Wahoo a moment to learn the location, then quit the app.
+3. Go to Desktop 1 and reopen it. Leave the app focused. Wahoo should take you to Desktop 3 with the window ready for input.
+4. Try again and switch to another app before Wahoo moves the window. This time the window should return to Desktop 3 while you stay on Desktop 1.
+
+If the destination shortcut is disabled or remapped, Wahoo keeps the focused window with you. Enable the shortcut and reopen the app to try again. When the saved destination is already visible on a different display, Wahoo can move the window there without switching Spaces.
+
+## Change a window’s home
+
+Move the window to another desktop with Mission Control or drag its title bar to another display. With **Swap tiles**, release the pointer on the display you want even if most of the tile is still on the original screen. Let the window settle on the visible destination before quitting the app. The next time it reopens, Wahoo uses the new location.
+
+Dragging a tile within one desktop still follows your [mouse settings](../README.md#mouse-controls). Drop it onto another tile to swap, or hold Option with the default settings to float it.
 
 ## Try a 60/40 split
 
@@ -40,7 +56,7 @@ Wahoo learns automatically from settled, visible desktops. It keeps different gr
 
 ## When Wahoo leaves a window alone
 
-Wahoo waits briefly for launch windows to settle before attempting a return. It checks the window owner, Space membership and available room again. It never follows a returning window, creates a Space or simulates a drag for a remembered move. Move the window yourself afterward and Wahoo learns the new location.
+Wahoo waits briefly for launch windows to settle before attempting a return. It checks the window owner, Space membership and available room again. Only **Return and follow** can switch desktops automatically. Wahoo never creates a Space or simulates a drag for a remembered move.
 
 If two windows belong to one app, Wahoo cannot tell which is which by app ID. It skips that app and any saved tile group that depends on it. Normal tiling still works. Window titles never serve as an identity.
 

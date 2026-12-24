@@ -73,6 +73,8 @@ import Foundation
     try checkRelaunch(store("pair"))
     try checkFloating(store("floating"))
     try checkReturns(store("returns"))
+    try checkFollow(store("follow"))
+    try checkManualTransfer(store("manual"))
     try checkBothDesktops(store("both"))
     try checkProfiles(store("profiles"))
     try checkAmbiguity(store("duplicates"))
@@ -248,6 +250,116 @@ import Foundation
     print(
       "Return choice, launch delay, one attempt, explicit move, missing Space and sibling cancellation passed"
     )
+  }
+
+  static func checkFollow(_ store: WorkspaceStore) throws {
+    var engine = TileEngine(layout: .pinwheel)
+    let memory = WorkspaceMemory(store: store)
+    memory.configure(.follow)
+    var home = scene([window(a, 10, on: second)])
+    home.active = [second]
+    scan(memory, &engine, &home)
+    let w = window(a, 20)
+    var opened = scene([w])
+    scan(memory, &engine, &opened)
+    precondition(!memory.due(now: 0.5) && memory.due(now: 0.8))
+    let deferred = memory.nextReturn(
+      in: opened, context: WorkspaceContext(opened)!, engine: engine, action: .focus(.right),
+      now: 0.9)
+    precondition(deferred == nil && memory.due(now: 0.9))
+    let request = memory.nextReturn(
+      in: opened, context: WorkspaceContext(opened)!, engine: engine, now: 1)!
+    precondition(request.window == w.ref && request.destination == second)
+    for mode in WorkspaceMode.allCases {
+      let expected: WorkspaceReturn.Action =
+        mode == .follow ? .follow : mode == .restore ? .move : .keep
+      precondition(request.action(mode: mode, frontmost: w.pid, focused: w.id) == expected)
+    }
+    precondition(request.action(mode: .follow, frontmost: w.pid, focused: nil) == .keep)
+    precondition(request.action(mode: .follow, frontmost: w.pid, focused: 99) == .keep)
+    precondition(request.action(mode: .follow, frontmost: 44, focused: nil) == .move)
+    precondition(request.action(mode: .follow, frontmost: 44, focused: w.id) == .move)
+    let display = WorkspaceReturn(window: w.ref, source: first, destination: external)
+    precondition(display.action(mode: .follow, frontmost: w.pid, focused: w.id) == .move)
+    let source = Desktop(id: first.space, number: 1, display: 0, active: true, uuid: uuid)
+    let target = Desktop(id: second.space, number: 2, display: 0, active: false, uuid: secondUUID)
+    precondition(request.followTarget(in: opened, desktops: [source, target]) == target)
+    for changed in [
+      Desktop(id: 121, number: 2, display: 0, active: false, uuid: secondUUID),
+      Desktop(id: second.space, number: 2, display: 0, active: false, uuid: UUID()),
+      Desktop(id: second.space, number: 3, display: 0, active: false, uuid: secondUUID),
+      Desktop(id: second.space, number: 2, display: 1, active: false, uuid: secondUUID),
+      Desktop(id: second.space, number: nil, display: 0, active: false, uuid: secondUUID),
+    ] {
+      precondition(request.followTarget(in: opened, desktops: [source, changed]) == nil)
+    }
+    // A missing shortcut or a rolled-back follow must not erase a home.
+    memory.keptInPlace(request)
+    scan(memory, &engine, &opened, at: 2)
+    precondition(!memory.due(now: 4))
+    memory.flush(force: true)
+    let saved = try store.load()
+    precondition(saved.profiles[0].homes.first?.desktop.space == secondUUID)
+    var reopened = scene([window(a, 21)])
+    scan(memory, &engine, &reopened, at: 5)
+    precondition(memory.due(now: 6))
+    memory.configure(.restore)
+    precondition(!memory.due(now: 6))
+    var edited = scene([window(a, 22)])
+    scan(memory, &engine, &edited, at: 7)
+    precondition(memory.due(now: 8))
+    let canceled = memory.nextReturn(
+      in: edited, context: WorkspaceContext(edited)!, engine: engine, action: .swap(.right), now: 8)
+    precondition(canceled == nil && !memory.due(now: 9))
+    print(
+      "Foreground follow, background returns, desktop identity, disabled switching and relaunch passed"
+    )
+  }
+
+  static func checkManualTransfer(_ store: WorkspaceStore) throws {
+    for mode in [WorkspaceMode.restore, .follow] {
+      let memory = WorkspaceMemory(store: store)
+      memory.configure(mode)
+      var engine = TileEngine(layout: .pinwheel)
+      var original = scene([window(a, 71)])
+      scan(memory, &engine, &original)
+      // WindowServer can omit the dragged window during a Space transition.
+      // The release can arrive before the destination has an AX window.
+      var between = scene([])
+      scan(memory, &engine, &between, at: 1, editing: true)
+      var dropped = scene([window(a, 71, on: second)])
+      dropped.active = [second]
+      scan(memory, &engine, &dropped, at: 1.4)
+      precondition(!memory.due(now: 3), "A manual drop was mistaken for a relaunch")
+      memory.flush(force: true)
+      let saved = try store.load()
+      precondition(saved.profiles[0].homes.first?.desktop.space == secondUUID)
+      var relaunched = scene([window(a, 72)])
+      scan(memory, &engine, &relaunched, at: 4)
+      let next = memory.nextReturn(
+        in: relaunched, context: WorkspaceContext(relaunched)!, engine: engine, now: 5)
+      precondition(next?.destination == second, "The next launch must use the new home")
+      // A user can immediately move the same window back before the next
+      // inspection of the automatic return.
+      memory.returned(next!)
+      scan(memory, &engine, &relaunched, at: 6)
+      precondition(!memory.due(now: 7), "Automatic returns must be one-shot")
+      // A switch can invalidate the mouse-up coordinates before AX
+      // finishes identifying a brand new window.
+      var immediate = scene([window(a, 73, on: second)])
+      immediate.active = [second]
+      memory.draggedAcrossSpaces()
+      scan(memory, &engine, &immediate, at: 8)
+      precondition(!memory.due(now: 9))
+      memory.flush(force: true)
+      let moved = try store.load()
+      precondition(moved.profiles[0].homes.first?.desktop.space == secondUUID)
+      var later = scene([window(a, 74)])
+      scan(memory, &engine, &later, at: 10)
+      precondition(memory.due(now: 11), "Manual override must not block the next launch")
+      try store.forget()
+    }
+    print("Manual drops across transient Space gaps, new homes and immediate move-back passed")
   }
 
   static func checkBothDesktops(_ store: WorkspaceStore) throws {

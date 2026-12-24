@@ -44,6 +44,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private lazy var focusIndicator = FocusIndicator(panel: outline)
   private lazy var dropPreview = DropPreview(panel: outline)
   private var mouseDown: CGPoint?
+  private var dragging = false
   private var pendingDrag: WindowDrag?
   private let windowEvents = WindowEvents()
   private var topology = DisplayChanges()
@@ -344,6 +345,11 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
           guard let self else { return }
           if name == NSWorkspace.activeSpaceDidChangeNotification {
             self.windowsWithNeighbors.removeAll()
+            // Drop coordinates from another Space are stale, but the
+            // user's transfer still takes precedence over a queued return.
+            if self.dragging || self.pendingDrag != nil {
+              self.queue.async { self.memory.draggedAcrossSpaces() }
+            }
             self.cancelDrag()
           }
           if name == NSWorkspace.didTerminateApplicationNotification && !self.unavailable.isEmpty {
@@ -409,11 +415,11 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func screenIDs() -> Set<String> { Set(Region.screens().map(\.display)) }
 
   private func screensChanged() {
-    cancelDrag()
     guard topology.observe(screenIDs()) else {
       schedule()
       return
     }
+    cancelDrag()
     waitForScreens(2)
   }
 
@@ -636,6 +642,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         self.mousePressed(at: point)
       case .leftMouseDragged:
         if self.mouseDown == nil { self.mousePressed(at: point) }
+        self.dragging = self.mouseDown != nil
       case .leftMouseUp:
         if self.mouseReleased(at: point, option: event.modifierFlags.contains(.option)) {
           self.schedule()
@@ -649,6 +656,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     focusIndicator.cancel()
     dropPreview.cancel()
     mouseDown = nil
+    dragging = false
     pendingDrag = nil
   }
 
@@ -657,6 +665,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
     mouseDown = point
+    dragging = false
     guard preferences.outlineOpacity > 0,
       preferences.showDropOutline || preferences.showFocusOutline
     else { return }
@@ -674,6 +683,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     dropPreview.cancel()
     guard let start = mouseDown else { return false }
     mouseDown = nil
+    dragging = false
     guard !paused, !busy, !recovering, !topology.settling else { return false }
     guard abs(start.x - point.x) > 2 || abs(start.y - point.y) > 2 else {
       refreshFocus()

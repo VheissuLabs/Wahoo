@@ -128,6 +128,12 @@ On Apple silicon running macOS 27.4, a disposable app attached a child panel acr
 
 Offscreen tests compared all 16 combinations of window edges touching the usable screen boundary at 1× and 2×. Each rendered outline matched the uninterrupted reference pixel for pixel. On one physical display, a separate check verified window order and bounds at 0, 1.5 and 4 points of padding across all 16 combinations. Dismissing the outline removed every piece. Both architectures passed static checks. Intel hardware and older macOS versions still need runtime testing.
 
+## Evidence for 0.8.3
+
+On Apple silicon running macOS 27.4 with two displays and separate Spaces, a disposable foreground window returned to its saved desktop. The test checked the active Space and the window with keyboard focus, then switched back. A second display stayed on its original desktop. Background returns in both modes left both active desktops unchanged.
+
+On the same Mac, the test placed a disposable window partly across the display boundary using Accessibility and supplied the corresponding drag coordinates. Wahoo tiled the window on the destination display and stored the new location. Simulated tests covered a temporary disappearance during a Space change, an immediate move back, a focus shortcut during launch, a failed switch and display drops with shared and separate Spaces. Both architectures passed static checks. Runtime checks used Apple silicon only.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

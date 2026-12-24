@@ -1,5 +1,15 @@
 # What changed in Wahoo
 
+## 0.8.3
+
+[Download Wahoo 0.8.3](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.3) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Follow an app when you reopen it.** In **Settings → General → Workspace Memory**, choose [Return and follow](workspace-memory.md#try-return-and-follow). If the window still has focus when Wahoo moves it, you go to its saved desktop too. Background windows return quietly. If the matching Control–number shortcut is unavailable, Wahoo keeps the focused window with you.
+
+**Keep a window where you drop it.** A brief gap in the window list during a desktop move could make the same window look newly opened. Wahoo now recognizes it across that gap. With **Swap tiles**, you can also [drop a title bar onto another display](workspace-memory.md#change-a-windows-home) while most of the tile is still on the first one.
+
+Existing choices stay in place and Workspace Memory still starts off. The new [`"follow"` setting](configuration.md#workspace-memory) needs Wahoo 0.8.3 or later on every Mac sharing your file.
+
 ## 0.8.2
 
 [Download Wahoo 0.8.2](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.2) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

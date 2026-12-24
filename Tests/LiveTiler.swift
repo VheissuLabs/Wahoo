@@ -45,7 +45,16 @@ private final class FixtureWindow: NSWindow {
       }
       window.title = "Wahoo disposable test \(getpid())"
       window.isReleasedWhenClosed = false
-      window.orderBack(nil)
+      let foreground = CommandLine.arguments.contains("--foreground")
+      if foreground {
+        window.makeKeyAndOrderFront(nil)
+        DispatchQueue.main.async {
+          app.activate()
+          window.makeKeyAndOrderFront(nil)
+        }
+      } else {
+        window.orderBack(nil)
+      }
       signal(SIGUSR1, SIG_IGN)
       let close = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
       close.setEventHandler { window.close() }
@@ -85,15 +94,22 @@ private final class FixtureWindow: NSWindow {
       change.resume()
       print(window.windowNumber)
       fflush(stdout)
-      RunLoop.current.run(until: Date(timeIntervalSinceNow: 45))
+      if foreground {
+        _ = Timer.scheduledTimer(withTimeInterval: 45, repeats: false) { _ in app.stop(nil) }
+        app.run()
+      } else {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 45))
+      }
       close.cancel()
       change.cancel()
       window.close()
       return
     }
     do {
-      if CommandLine.arguments.contains("--workspace-memory") {
-        try testWorkspaceMemory()
+      if CommandLine.arguments.contains("--workspace-memory")
+        || CommandLine.arguments.contains("--workspace-follow")
+      {
+        try testWorkspaceMemory(follow: CommandLine.arguments.contains("--workspace-follow"))
       } else if CommandLine.arguments.contains("--primary-layouts") {
         try testPrimaryLayouts()
       } else {
@@ -110,7 +126,7 @@ private final class FixtureWindow: NSWindow {
     let ref: WindowRef
     init(
       origin: CGPoint? = nil, lateAX: Bool = false, wideMinimum: Bool = false,
-      executable: URL? = nil
+      executable: URL? = nil, foreground: Bool = false
     ) throws {
       let child = Process()
       let pipe = Pipe()
@@ -118,6 +134,7 @@ private final class FixtureWindow: NSWindow {
       child.arguments = ["--fixture"]
       if let origin { child.arguments = ["--fixture", "\(origin.x)", "\(origin.y)"] }
       if lateAX { child.arguments?.append("--late-ax") }
+      if foreground { child.arguments?.append("--foreground") }
       if wideMinimum { child.arguments?.append("--wide-minimum") }
       child.standardOutput = pipe
       try child.run()

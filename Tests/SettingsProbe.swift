@@ -257,13 +257,17 @@ case "Cancel": press("AXButton", "Cancel")
 case "Restore":
   press("AXButton", "Restore Default")
   press("AXButton", "Save")
-case "MemoryStay", "MemoryReturn":
+case "MemoryStay", "MemoryReturn", "MemoryFollow":
   precondition(read(control("AXRadioButton", "Keep it where it opens"), "AXValue") as? Int == 1)
   if page == "MemoryReturn" {
-    press("AXRadioButton", "Return it to its saved desktop when safe")
+    press("AXRadioButton", "Return when safe")
+  } else if page == "MemoryFollow" {
+    press("AXRadioButton", "Return and follow")
   }
   press("AXButton", "memory.confirm")
 case "MemoryOff":
+  precondition(
+    read(control("AXPopUpButton", "memory.return"), "AXValue") as? String == "Return and follow")
   _ = control("AXButton", "memory.forget")
   press("AXCheckBox", "Remember window arrangements")
   _ = control("AXButton", "memory.forget")

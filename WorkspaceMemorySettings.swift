@@ -29,7 +29,8 @@ struct WorkspaceMemorySettings: View {
       if enabled {
         Picker("When an app opens elsewhere", selection: $model.preferences.workspaceMemory) {
           Text("Keep it there").tag(WorkspaceMode.stay)
-          Text("Return when safe").tag(WorkspaceMode.restore)
+          Text(WorkspaceMode.restore.label).tag(WorkspaceMode.restore)
+          Text(WorkspaceMode.follow.label).tag(WorkspaceMode.follow)
         }.accessibilityIdentifier("memory.return")
       }
       if let warning = model.workspaceStatus.warning { SettingsWarning(warning) }
@@ -59,9 +60,25 @@ struct WorkspaceMemorySettings: View {
       Text("Workspace Memory")
     } footer: {
       if enabled {
-        Text(
-          "Wahoo saves app, display and desktop IDs and window positions on this Mac. Saved arrangements exclude window titles and contents."
-        )
+        VStack(alignment: .leading, spacing: 5) {
+          if model.preferences.workspaceMemory == .follow {
+            Text(
+              "If the window still has focus, Wahoo switches to its saved desktop. Background apps return quietly."
+            )
+            if !model.missingDesktopKeys.isEmpty {
+              Text(
+                "To follow a window, enable its desktop’s Control–number shortcut in Mission Control."
+              )
+            }
+          } else if model.preferences.workspaceMemory == .restore {
+            Text(
+              "Wahoo returns the window to its saved desktop and keeps your current desktop in view."
+            )
+          }
+          Text(
+            "Wahoo saves app, display and desktop IDs and window positions on this Mac. Saved arrangements exclude window titles and contents."
+          )
+        }
       }
     }
   }
@@ -76,15 +93,20 @@ struct WorkspaceChoice: View {
       Text("When an app reopens on another desktop")
         .font(.headline)
       Text(
-        "Wahoo can return a single window to its saved desktop or display without switching your view. It skips apps with multiple windows."
+        "Wahoo can return a single window to its saved desktop or display. It skips apps with multiple windows."
       )
       .fixedSize(horizontal: false, vertical: true)
       Picker("When an app reopens", selection: $choice) {
         Text("Keep it where it opens").tag(WorkspaceMode.stay)
-        Text("Return it to its saved desktop when safe").tag(WorkspaceMode.restore)
+        Text(WorkspaceMode.restore.label).tag(WorkspaceMode.restore)
+        Text(WorkspaceMode.follow.label).tag(WorkspaceMode.follow)
       }.pickerStyle(.radioGroup).labelsHidden()
       Text(
-        "Wahoo remembers this choice for all apps. It saves app and desktop identifiers and window geometry on this Mac. It never saves window titles in Workspace Memory."
+        "Return when safe keeps your current desktop in view. Return and follow switches desktops only if the window still has focus. Background apps return quietly."
+      )
+      .fixedSize(horizontal: false, vertical: true)
+      Text(
+        "This choice applies to all apps. Wahoo saves app, display and desktop IDs and window positions locally. Window titles stay out of Workspace Memory."
       )
       .font(.callout).foregroundStyle(.secondary)
       .fixedSize(horizontal: false, vertical: true)

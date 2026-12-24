@@ -57,13 +57,16 @@ $(livebin): $(engine) Bridge.o Bridge.h Info.plist Tests/LiveTiler.swift Tests/L
 	sed -e 's/Wahoo/LiveTiler/g' -e 's/com.vheissulabs.wahoo/com.vheissulabs.livetiler/g' Info.plist > $(liveapp)/Info.plist
 	swiftc $(flags) -import-objc-header Bridge.h $(engine) Tests/LiveTiler.swift Tests/LiveWorkspace.swift Bridge.o -o $@
 
-.PHONY: test-tiler test-primary test-memory-live
+.PHONY: test-tiler test-primary test-memory-live test-memory-follow-live
 test-tiler: $(livebin)
 	$(livebin)
 test-primary: $(livebin)
 	$(livebin) --primary-layouts
 test-memory-live: $(livebin)
 	$(livebin) --workspace-memory
+# Explicitly opt in. This test changes focus and switches desktops.
+test-memory-follow-live: $(livebin)
+	$(livebin) --workspace-follow
 
 .PHONY: test-controls
 test-controls: .cache/native-controls

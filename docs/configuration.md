@@ -73,6 +73,7 @@ In Wahoo 0.8.0 or later, **General → Remember window arrangements** asks what 
 | `"off"` | Default. Leave existing arrangements on disk and stop learning or restoring. Wahoo omits the key when saving. |
 | `"stay"` | Remember matching tile groups and floating positions within the desktop and display where the window opens. |
 | `"restore"` | Also try to return an unambiguous single window to its saved desktop or display without switching your view. |
+| `"follow"` | **Return and follow** in 0.8.3 or later. Switch to the saved desktop only if the window has focus when the move starts. Background windows return quietly. [Set up the matching Mission Control shortcut](workspace-memory.md#try-return-and-follow). |
 
 For example, to remember layouts while keeping windows where they open, add this setting.
 
@@ -85,6 +86,8 @@ For example, to remember layouts while keeping windows where they open, add this
 Setting a mode in the file or importing it supplies the choice directly. Each Mac learns its own arrangements. To clear them, choose **General → Workspace Memory → Forget…**. [Try a 60/40 split](workspace-memory.md#try-a-6040-split) · [What Wahoo stores](trust.md#what-stays-on-disk)
 
 ## Sharing settings between versions
+
+**Sharing with Wahoo 0.8.0 through 0.8.2?** These versions reject `"follow"`. Choose `"restore"` for quiet returns or `"stay"` to keep windows where they open until every Mac sharing the file runs 0.8.3 or later. Upgrades preserve your choice.
 
 **Sharing with Wahoo 0.7.0 or earlier?** Leave out `workspaceMemory` until every Mac sharing the file runs 0.8.0 or later. Older builds reject the new key even if you set it to `"off"`.
 
@@ -351,7 +354,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `hideFocusWhenAlone` | `false` | Hide the focus outline with one visible window, including floaters in the count |
 | `outlineColor` | `"accent"` | macOS accent or a six-digit sRGB color such as `"#2563EB"` |
 | `outlineOpacity` | `100` | Shared opacity for both outlines, 0–100 percent |
-| `workspaceMemory` | `"off"` (omitted) | [Workspace Memory](#workspace-memory) accepts `"off"`, `"stay"` or `"restore"` |
+| `workspaceMemory` | `"off"` (omitted) | [Workspace Memory](#workspace-memory) accepts `"off"`, `"stay"`, `"restore"` or `"follow"` |
 | `refreshDock` | `true` | Restart the Dock once after an added display settles |
 | `showNumber` | `false` | Show the desktop number in the menu bar for two seconds after a switch |
 | `openAtLogin` | `false` | Request startup at login. macOS may require approval in Login Items |
