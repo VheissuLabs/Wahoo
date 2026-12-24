@@ -1,6 +1,6 @@
 # Before you give Wahoo Accessibility access
 
-Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide covers Wahoo 0.6.0. Earlier guides are available for [0.5.0](https://github.com/VheissuLabs/Wahoo/blob/v0.5.0/docs/trust.md), [0.4.1](https://github.com/VheissuLabs/Wahoo/blob/v0.4.1/docs/trust.md), [0.4.0](https://github.com/VheissuLabs/Wahoo/blob/v0.4.0/docs/trust.md), [0.3.5](https://github.com/VheissuLabs/Wahoo/blob/v0.3.5/docs/trust.md), [0.3.4](https://github.com/VheissuLabs/Wahoo/blob/v0.3.4/docs/trust.md), [0.3.3](https://github.com/VheissuLabs/Wahoo/blob/v0.3.3/docs/trust.md), [0.3.2](https://github.com/VheissuLabs/Wahoo/blob/v0.3.2/docs/trust.md), [0.3.1](https://github.com/VheissuLabs/Wahoo/blob/v0.3.1/docs/trust.md), [0.3.0](https://github.com/VheissuLabs/Wahoo/blob/v0.3.0/docs/trust.md), [0.2.0](https://github.com/VheissuLabs/Wahoo/blob/v0.2.0/docs/trust.md) and [0.1.1](https://github.com/VheissuLabs/Wahoo/blob/v0.1.1/docs/trust.md).
+Wahoo uses Accessibility to read and change windows in other apps. That is a broad permission. This guide covers Wahoo 0.7.0. Earlier guides are available for [0.6.0](https://github.com/VheissuLabs/Wahoo/blob/v0.6.0/docs/trust.md), [0.5.0](https://github.com/VheissuLabs/Wahoo/blob/v0.5.0/docs/trust.md), [0.4.1](https://github.com/VheissuLabs/Wahoo/blob/v0.4.1/docs/trust.md), [0.4.0](https://github.com/VheissuLabs/Wahoo/blob/v0.4.0/docs/trust.md), [0.3.5](https://github.com/VheissuLabs/Wahoo/blob/v0.3.5/docs/trust.md), [0.3.4](https://github.com/VheissuLabs/Wahoo/blob/v0.3.4/docs/trust.md), [0.3.3](https://github.com/VheissuLabs/Wahoo/blob/v0.3.3/docs/trust.md), [0.3.2](https://github.com/VheissuLabs/Wahoo/blob/v0.3.2/docs/trust.md), [0.3.1](https://github.com/VheissuLabs/Wahoo/blob/v0.3.1/docs/trust.md), [0.3.0](https://github.com/VheissuLabs/Wahoo/blob/v0.3.0/docs/trust.md), [0.2.0](https://github.com/VheissuLabs/Wahoo/blob/v0.2.0/docs/trust.md) and [0.1.1](https://github.com/VheissuLabs/Wahoo/blob/v0.1.1/docs/trust.md).
 
 **Wahoo runs locally.** The app has no account, analytics, crash uploader or built-in update check. It does not send your window titles, shortcuts, settings or logs to VheissuLabs. It can manage windows offline with System Integrity Protection enabled. Downloads, Homebrew, macOS security checks and optional tools such as Raycast have their own network behavior.
 
@@ -9,6 +9,7 @@ Wahoo uses Accessibility to read and change windows in other apps. That is a bro
 | Feature | What happens on your Mac | Check the code |
 | --- | --- | --- |
 | Tiling and focus | Wahoo reads app names, window titles, identifiers, sizes, positions, visibility, focus and desktop membership. It checks inactive desktops as well, so the space a window leaves can close up. It moves, resizes and focuses windows. | [Inventory](../Inventory.swift) · [Accessibility](../WindowAccess.swift) · [Window events](../WorkspaceEvents.swift) |
+| [Match macOS](configuration.md#window-spacing) | When spacing is on and Match macOS is selected, Wahoo reads two local Window Manager preferences, `EnableTiledWindowMargins` and `TiledWindowSpacing`. It never writes to either. | [Spacing](../Preferences.swift) · [Layout updates](../Controls.swift) |
 | Browser detection | When a title matches a settings panel, Wahoo checks whether the app declares support for both HTTP and HTTPS in its local bundle. It remembers the result in memory. This check never reads the address bar, page content or browsing history. | [Window inspection](../WindowAccess.swift) · [Placement rules](../Rules.swift) |
 | Desktop moves | Wahoo reads Mission Control shortcuts and Dock assignments. It can briefly assign an app to a Space, send a Control–number shortcut or simulate a title-bar drag and restore the pointer. It checks Accessibility hit targets beside window controls or a title before dragging. It uses private macOS interfaces that can change with an OS update. | [Spaces](../NativeSpaces.swift) · [Desktop keys](../DesktopKeys.swift) · [Drag](../Titlebar.swift) · [Private interfaces](../Bridge.m) |
 | Shortcuts | Wahoo registers each enabled combination with macOS, up to two per action. It has no system-wide typing recorder. When you edit a shortcut, a temporary listener handles key presses delivered to Wahoo while the recorder is open. | [Registration](../KeyBridge.swift) · [Recorder](../ShortcutSettings.swift) |
@@ -43,7 +44,7 @@ The **Check layout** popover can show the local app names behind a delay. It kee
 Compare the SHA-256 of the file you downloaded with the matching entry in `SHA256SUMS` on the [same release](https://github.com/VheissuLabs/Wahoo/releases). For example, in the directory containing the disk image, run
 
 ```sh
-shasum -a 256 Wahoo-0.6.0.dmg
+shasum -a 256 Wahoo-0.7.0.dmg
 ```
 
 After copying the app to Applications, you can check its signature and ask macOS to assess it before opening it.

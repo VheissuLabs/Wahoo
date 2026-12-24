@@ -61,17 +61,18 @@ struct SupportReview: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 15) {
-      Text("Support summary").font(.title3.weight(.semibold))
+      Text("Support Summary").font(.headline)
       Text(
         "Review the text before copying it into a bug report. Wahoo sends nothing automatically."
       )
       .fixedSize(horizontal: false, vertical: true)
-      Text(verbatim: summary.text)
-        .font(.system(.callout, design: .monospaced))
-        .lineSpacing(4).textSelection(.enabled)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+      GroupBox {
+        Text(verbatim: summary.text)
+          .font(.system(.callout, design: .monospaced))
+          .lineSpacing(4).textSelection(.enabled)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(6).frame(maxWidth: .infinity, alignment: .leading)
+      }
       HStack {
         Button("Copy Summary") { copied = summary.copy(to: board) }
           .accessibilityIdentifier("diagnostics.copy")
@@ -79,9 +80,9 @@ struct SupportReview: View {
           Text(copied ? "Copied" : "Couldn’t copy").foregroundStyle(.secondary)
         }
         Spacer()
-        Button("Done", action: dismiss).keyboardShortcut(.cancelAction)
+        Button("Done", action: dismiss).keyboardShortcut(.defaultAction)
       }
     }
-    .padding(22).frame(width: 450)
+    .padding(20).frame(width: 450).onExitCommand(perform: dismiss)
   }
 }

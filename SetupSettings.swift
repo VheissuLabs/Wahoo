@@ -6,25 +6,25 @@ struct SetupSettings: View {
 
   private var firstLayout: some View {
     let prefs = model.preferences
-    return PreferenceBox {
-      HStack(spacing: 18) {
-        LayoutThumbnail(layout: prefs.layout, count: 3, prefs: prefs, selected: true)
-          .frame(width: 152, height: 96).accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 6) {
-          Text("Try \(prefs.layout.rawValue) with three windows").font(.headline)
-          Text(
-            "Open three resizable windows on a desktop using your default layout. Finder and chat apps float by default."
-          )
-          .font(.callout).foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-          Button("Choose a Layout") { go(.layout) }
-            .accessibilityIdentifier("setup.layout").padding(.top, 3)
-        }
-        Spacer(minLength: 0)
-      }.padding(.vertical, 16)
-    }
-    .accessibilityHint(
-      prefs.layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection))
+    return HStack(spacing: 16) {
+      LayoutThumbnail(
+        layout: prefs.layout, count: 3, prefs: prefs, spacing: model.spacing, selected: true
+      )
+      .frame(width: 130, height: 82).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 6) {
+        Text("\(prefs.layout.rawValue) with three windows")
+        Text(
+          "Open three resizable windows on a desktop using your default layout. Finder and chat apps float by default."
+        )
+        .font(.callout).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        Button("Choose a Layout") { go(.layout) }
+          .accessibilityIdentifier("setup.layout").padding(.top, 3)
+      }
+      Spacer(minLength: 0)
+    }.padding(.vertical, 5)
+      .accessibilityHint(
+        prefs.layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection))
   }
 
   private var desktopMessage: String {
@@ -59,64 +59,60 @@ struct SetupSettings: View {
   }
 
   var body: some View {
-    PaneHeader("Set up Wahoo") {
-      Button("Check Again") {
-        model.checkDesktopKeys()
-        model.retry?()
-      }
-      .accessibilityIdentifier("setup.check")
-    }
-    SettingsScroll(spacing: 18) {
-      HStack(spacing: 7) {
-        Image(systemName: "square.grid.2x2.fill").foregroundStyle(Color.accentColor)
-          .accessibilityHidden(true)
-        Text("Open the four-tile menu in the menu bar to return to Settings.")
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      }
-      PreferenceBox {
+    Form {
+      Section {
         step(
-          "Accessibility", symbol: "accessibility", ready: !model.needsAccess,
+          "Accessibility", ready: !model.needsAccess,
           text: model.needsAccess
-            ? "Allow Wahoo to read window titles and move, resize and focus windows. Enable it in Privacy & Security → Accessibility."
-            : "Wahoo has permission to arrange your windows."
+            ? "Turn on Wahoo in Privacy & Security → Accessibility so it can read window titles and arrange windows."
+            : "Wahoo can move, resize and focus windows."
         ) {
           if model.needsAccess {
             Button("Open Accessibility…") { model.requestAccess?() }
               .accessibilityIdentifier("setup.access")
           }
-        }
+        }.settingsTarget(.setup)
         if model.needsAccess {
           Button("Show this copy in Finder") {
             NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
-          }.buttonStyle(.link).padding(.leading, 34).padding(.bottom, 12)
+          }
         }
         if let error = model.configError {
-          Divider()
-          step("Settings file", symbol: "doc", ready: false, text: error) {
+          step("Settings file", ready: false, text: error) {
             Button("Review File") { go(.general) }
           }
         }
-        Divider()
         step(
-          "Mission Control", symbol: "rectangle.3.group",
+          "Mission Control",
           ready: model.desktopNumbers.count > 1 && model.missingDesktopKeys.isEmpty,
           text: desktopMessage
         ) {
           Button("Keyboard Settings…", action: Self.openKeyboardSettings)
         }
-        Divider()
         step(
-          "Global shortcuts", symbol: "keyboard",
+          "Global shortcuts",
           ready: !model.needsAccess && model.rulesReadable
             && !model.paused && model.conflicts.isEmpty && model.activeKeys > 0,
           text: shortcutMessage
         ) {
-          Button("Review Shortcuts") { go(.keys) }
-            .accessibilityIdentifier("setup.shortcuts")
+          Button("Review Shortcuts") { go(.keys) }.accessibilityIdentifier("setup.shortcuts")
         }
-      }.settingsTarget(.setup)
-      firstLayout.settingsTarget(.firstLayout)
-    }.onAppear { model.checkDesktopKeys() }
+      } header: {
+        HStack {
+          Text("Set Up Wahoo")
+          Spacer()
+          Button("Check Again") {
+            model.checkDesktopKeys()
+            model.retry?()
+          }.accessibilityIdentifier("setup.check")
+        }
+      } footer: {
+        Text("Use the four-tile icon in the menu bar to return to Settings.")
+      }
+      Section("Try Your First Layout") {
+        firstLayout.settingsTarget(.firstLayout)
+      }
+    }.formStyle(.grouped).onAppear { model.checkDesktopKeys() }
   }
 
   static func openKeyboardSettings() {
@@ -126,20 +122,18 @@ struct SetupSettings: View {
   }
 
   private func step<Control: View>(
-    _ title: String, symbol: String, ready: Bool, text: String,
-    @ViewBuilder control: () -> Control
+    _ title: String, ready: Bool, text: String, @ViewBuilder control: () -> Control
   ) -> some View {
-    HStack(alignment: .top, spacing: 12) {
-      Image(systemName: ready ? "checkmark.circle.fill" : symbol)
-        .font(.system(size: 17)).foregroundStyle(ready ? Color.green : Color.accentColor)
-        .frame(width: 22).accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 5) {
-        Text(title).fontWeight(.semibold)
-        Text(text).font(.callout).foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      Image(systemName: ready ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+        .foregroundStyle(ready ? Color.green : Color.orange)
+        .accessibilityLabel(ready ? "Ready" : "Needs attention")
+      LabeledContent {
+        control()
+      } label: {
+        Text(title)
+        Text(text).fixedSize(horizontal: false, vertical: true)
       }
-      Spacer(minLength: 4)
-      control()
-    }.padding(.vertical, 16)
+    }
   }
 }

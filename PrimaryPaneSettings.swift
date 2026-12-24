@@ -23,22 +23,24 @@ struct PrimaryPaneSettings: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      Text("Primary panes").font(.title3.weight(.semibold))
+      Text("Primary Panes").font(.headline)
       Text(
         "The first tile is primary. To swap it, focus another tile and choose Arrange window → Make primary. Settings apply across desktops for each layout."
       )
       .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
-      PreferenceBox {
-        ForEach(TileLayout.allCases, id: \.self) { layout in
-          if let defaults = layout.pane() {
-            if layout != .tall { Divider() }
-            row(
-              layout,
-              pane: Binding(
-                get: { draft[layout] ?? defaults },
-                set: { draft[layout] = $0 == defaults ? nil : $0 }))
+      GroupBox {
+        VStack(spacing: 0) {
+          ForEach(TileLayout.allCases, id: \.self) { layout in
+            if let defaults = layout.pane() {
+              if layout != .tall { Divider() }
+              row(
+                layout,
+                pane: Binding(
+                  get: { draft[layout] ?? defaults },
+                  set: { draft[layout] = $0 == defaults ? nil : $0 }))
+            }
           }
-        }
+        }.padding(.horizontal, 6)
       }
       if let error = model.configError { Text(error).foregroundStyle(.orange) }
       if model.preferences.primaryPanes != original {
@@ -68,8 +70,10 @@ struct PrimaryPaneSettings: View {
     let dimension = layout == .wide ? "Height" : "Width"
     let label = "\(layout.rawValue) primary \(dimension.lowercased())"
     return HStack(spacing: 20) {
-      LayoutThumbnail(layout: layout, count: 5, prefs: preview, selected: true)
-        .frame(width: 146, height: 82).accessibilityHidden(true)
+      LayoutThumbnail(
+        layout: layout, count: 5, prefs: preview, spacing: model.spacing, selected: true
+      )
+      .frame(width: 146, height: 82).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 10) {
         HStack {
           Text(layout.rawValue).fontWeight(.semibold)
@@ -98,6 +102,6 @@ struct PrimaryPaneSettings: View {
             width: 38, alignment: .trailing)
         }
       }
-    }.padding(.vertical, 14)
+    }.padding(.vertical, 9)
   }
 }

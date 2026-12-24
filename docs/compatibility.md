@@ -100,6 +100,14 @@ On Apple silicon running macOS 27.4, a hidden Settings window exercised a divide
 
 The shortcut tests exercised 44 actions with 88 combinations through a simulated registration service. They checked both focus bindings, secondary-only actions, conflicting keys, cancellation, clearing and config round trips. Separate tests delivered Carbon events inside the test process and ran the 44 Raycast scripts against a test receiver. The checks did not require an external keyboard layer. Intel hardware and older macOS releases still need independent testing.
 
+## Evidence for 0.7.0
+
+On Apple silicon running macOS 27.4, the Settings tests exercised the native sidebar, Back and Forward, search, both shortcut slots and the Spacing switch. All six panes were rendered in light and dark appearances. A test with a simulated system margin verified that switching back to Custom restored the saved gap and all four pixel margins. The configuration tests checked that system changes leave the file untouched.
+
+With two displays connected, two disposable windows changed from their original spacing to zero, then 13 points, then zero. Both returned to their original positions and sizes. Live checks also covered moves between displays and reflow on inactive desktops. Separate simulations preserved manual swaps and floating windows through spacing changes in all five layouts.
+
+The universal app targets macOS 14 and later. Both architectures were checked statically. Runtime checks on Intel hardware and older macOS releases remain open.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

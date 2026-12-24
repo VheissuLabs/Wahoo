@@ -45,7 +45,8 @@ struct SettingsResult: Identifiable, Equatable {
       "adjust panes tall wide centered size width height position primaryPanes"),
     Self(
       .spacing, .layout, "Spacing",
-      "between windows gap gaps screen edges padding pixels points per edge edgePadding margins"),
+      "between windows gap gaps screen edges padding pixels points per edge edgePadding margins spacingEnabled spacingMode custom match macOS tiled windows have margins off no gaps"
+    ),
     Self(.mouse, .layout, "Mouse", "drag swap tiles float option resize snap divider dragToResize"),
     Self(
       .outlines, .layout, "Outlines",
@@ -105,20 +106,22 @@ struct SettingsResult: Identifiable, Equatable {
         if let combination { return chord == combination }
         let name = preferences.shortcuts[key.id] == nil ? key.name : ""
         let words = [
-          group.rawValue, "Shortcuts", key.id, key.slotLabel, key.actionLabel, name,
+          group.rawValue, "Shortcuts", group.isQuick ? "Quick actions" : "",
+          key.id, key.slotLabel, key.actionLabel, name,
           chord?.label ?? "",
           chord?.text ?? "",
         ]
         return matches(words.joined(separator: " "))
       }
       guard let first = keys.first else { continue }
-      var entry = Self(.shortcut(group), .keys, group.rawValue, "")
+      let title = group.isQuick ? first.actionLabel : group.rawValue
+      var entry = Self(.shortcut(group), .keys, title, "")
       if keys.allSatisfy({ $0.command == first.command }) {
         let labels = keys.compactMap { preferences.binding(for: $0)?.label }
         let label = labels.isEmpty ? "Unassigned" : labels.joined(separator: " or ")
-        entry.detail = group == .toggle ? label : "\(first.actionLabel)  \(label)"
+        entry.detail = group.isQuick ? label : "\(first.actionLabel)  \(label)"
       }
-      if matches(group.rawValue) { titles.append(entry) } else { related.append(entry) }
+      if matches(title) { titles.append(entry) } else { related.append(entry) }
     }
 
     // A specific script leads to its command name. Broader searches show
@@ -153,7 +156,8 @@ final class SettingsNavigation: NSObject, ObservableObject, NSSearchFieldDelegat
     self.model = model
     self.page = page
     super.init()
-    field.placeholderString = "Search settings"
+    field.placeholderString = "Search"
+    field.controlSize = .large
     field.setAccessibilityLabel("Search settings")
     field.setAccessibilityIdentifier("settings.search")
     field.toolTip = "Find a setting or shortcut (⌘F)"
@@ -165,10 +169,43 @@ final class SettingsNavigation: NSObject, ObservableObject, NSSearchFieldDelegat
   var searching: Bool { !query.isEmpty }
   var results: [SettingsResult] { SettingsResult.matching(query, preferences: model.preferences) }
 
+  // Keep page history in the window only. Searches, settings and file
+  // paths never go into a defaults database or the Back menu.
+  private var earlier: [SettingsPage] = []
+  private var later: [SettingsPage] = []
+  var didNavigate: (() -> Void)?
+  var canGoBack: Bool { searching || !earlier.isEmpty }
+  var canGoForward: Bool { !searching && !later.isEmpty }
+
   func show(_ page: SettingsPage, target: SettingsTarget? = nil) {
     if searching { cancel() }
-    self.page = page
+    if self.page != page {
+      earlier.append(self.page)
+      later.removeAll()
+      self.page = page
+    }
     jump = target.map { SettingsJump(target: $0) }
+    didNavigate?()
+  }
+
+  func back() {
+    if searching {
+      cancel()
+      return
+    }
+    guard let previous = earlier.popLast() else { return }
+    later.append(page)
+    jump = nil
+    page = previous
+    didNavigate?()
+  }
+
+  func forward() {
+    guard !searching, let next = later.popLast() else { return }
+    earlier.append(page)
+    jump = nil
+    page = next
+    didNavigate?()
   }
 
   func open(_ result: SettingsResult) { show(result.page, target: result.id) }
@@ -177,12 +214,15 @@ final class SettingsNavigation: NSObject, ObservableObject, NSSearchFieldDelegat
     field.stringValue = ""
     query = ""
     selected = 0
+    didNavigate?()
     if field.currentEditor() != nil { field.window?.makeFirstResponder(nil) }
   }
 
   func controlTextDidChange(_ notification: Notification) {
+    let wasSearching = searching
     query = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     selected = 0
+    if searching != wasSearching { didNavigate?() }
   }
 
   // Handle navigation only while this search field is being edited. No
@@ -215,56 +255,41 @@ struct SettingsSearchField: NSViewRepresentable {
 struct SettingsResults: View {
   @ObservedObject var navigation: SettingsNavigation
   let results: [SettingsResult]
-  @State private var hover: SettingsTarget?
 
   var body: some View {
-    VStack(spacing: 0) {
-      PaneHeader("Search Results") {
-        Text("\(results.count) " + (results.count == 1 ? "match" : "matches"))
-          .font(.callout).foregroundStyle(.secondary).monospacedDigit()
-        Button("Done") { navigation.cancel() }
-      }
-      if results.isEmpty {
-        ContentUnavailableView(
-          "No settings found", systemImage: "magnifyingglass",
-          description: Text("Try a setting, an action or a keyboard shortcut."))
-      } else {
-        ScrollViewReader { reader in
-          SettingsScroll {
-            ForEach(Array(results.enumerated()), id: \.element.id) { index, entry in
-              let selected = index == navigation.selected
-              Button {
-                navigation.open(entry)
-              } label: {
-                HStack(spacing: 12) {
-                  PageIcon(page: entry.page)
-                  VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title).fontWeight(.medium)
-                    Text(entry.subtitle).font(.callout).foregroundStyle(.secondary)
-                  }
-                  Spacer()
-                  Image(systemName: selected ? "return" : "chevron.right")
-                    .font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+    if results.isEmpty {
+      ContentUnavailableView(
+        "No settings found", systemImage: "magnifyingglass",
+        description: Text("Try a setting, an action or a keyboard shortcut."))
+    } else {
+      ScrollViewReader { reader in
+        List(selection: .constant(navigation.selected)) {
+          ForEach(Array(results.enumerated()), id: \.element.id) { index, entry in
+            Button {
+              navigation.open(entry)
+            } label: {
+              HStack(spacing: 10) {
+                PageIcon(page: entry.page)
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(entry.title)
+                  Text(entry.subtitle).font(.callout).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 12).frame(height: 54)
-                .background(
-                  selected
-                    ? Color.accentColor.opacity(0.14)
-                    : Color.primary.opacity(hover == entry.id ? 0.06 : 0),
-                  in: RoundedRectangle(cornerRadius: 10)
-                )
-                .contentShape(Rectangle())
+                Spacer()
+                if index == navigation.selected {
+                  Image(systemName: "return").foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                }
               }
-              .buttonStyle(.plain)
-              .onHover { hover = $0 ? entry.id : nil }
-              .accessibilityIdentifier("result." + entry.title)
-              .accessibilityAddTraits(selected ? .isSelected : [])
-              .id(index)
+              .padding(.vertical, 5).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("result." + entry.title)
+            .tag(index).id(index)
           }
-          .onChange(of: navigation.selected) { reader.scrollTo(navigation.selected) }
-          .onChange(of: navigation.query) { reader.scrollTo(0, anchor: .top) }
         }
+        .listStyle(.inset)
+        .onChange(of: navigation.selected) { reader.scrollTo(navigation.selected) }
+        .onChange(of: navigation.query) { reader.scrollTo(0, anchor: .top) }
       }
     }
   }

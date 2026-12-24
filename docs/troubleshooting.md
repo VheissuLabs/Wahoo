@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## macOS says App Update Required
 
-If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.6.0 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.7.0 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
 
 1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
 2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
@@ -16,7 +16,7 @@ If Wahoo is running as **Apple** and the record points to a known Intel test, yo
 
 Wahoo lives in the menu bar. Look for a four-tile icon or open Wahoo again to show Settings. A warning triangle can point to an access problem, a configuration error or a [layout that is waiting for macOS](#a-tile-is-the-wrong-size).
 
-Click the orange button at the bottom of the Settings sidebar, or choose the warning at the top of the menu.
+Click the warning at the bottom of the Settings sidebar or at the top of the menu.
 
 <p>
   <img src="accessibility-help.png" width="390" alt="Accessibility warning with the exact Wahoo app path and a button to open Accessibility Settings">
@@ -62,7 +62,7 @@ Wahoo can detect a popup when macOS lists it as a separate window above the focu
 
 In 0.3.0 and earlier, Wahoo could float a whole browser window when a tab title contained “Settings” or “Preferences”. The other tile then filled the desktop behind it. The same thing could happen with a document or a terminal title. [Update to 0.3.1](../README.md#install) to get the narrower title check.
 
-If a window still floats, focus it and open the four-tile menu. **Tile this window** puts it back in the layout for this session. The default shortcut is **⇧⌥Space**. If only one tab triggers the change, check **This window title** for a saved rule. An [exact-title rule](configuration.md#window-rules) takes priority over **All [app] windows**.
+If a window still floats, focus it and open the four-tile menu. **Tile this window** puts it back in the layout for this session. The default shortcut is **⌥⇧Space**. If only one tab triggers the change, check **This window title** for a saved rule. An [exact-title rule](configuration.md#window-rules) takes priority over **All [app] windows**.
 
 ## An app takes a moment to tile after reopening
 
@@ -88,6 +88,7 @@ If the delay repeats, note the app, how long the window was visible before it ti
 
 ## The layout looks different from the preview
 
+- **Gaps disappeared.** Check [Layout → Spacing](configuration.md#window-spacing). With the switch off, Wahoo leaves no gaps. With **Match macOS** selected, it also uses zero if tiled window margins are off in Desktop & Dock or you’re on macOS 14. Select **Custom** to bring back your saved numbers.
 - **A desktop ignores the new layout.** Check **Settings → Layout → Desktops…**. Choose **Default** for that number to follow the gallery, keyboard and Raycast selections.
 - **Centered looks like two columns.** Open a third tiled window. Wahoo uses both halves for a pair and puts the primary in the middle when the third tile arrives.
 - **A different window should be primary.** Focus the tile you want and choose **Arrange window → Make primary**. This appears for secondary tiles in Tall, Wide and Centered. A floating window must be tiled first.

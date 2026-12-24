@@ -3,22 +3,15 @@ import SwiftUI
 struct IssueButton: View {
   let issue: SettingsModel.Issue
   let action: () -> Void
-  @State private var hover = false
-
   var body: some View {
     Button(action: action) {
-      HStack(spacing: 7) {
+      Label {
+        Text(issue.label)
+      } icon: {
         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-        Text(issue.label).font(.callout.weight(.semibold))
-        Spacer(minLength: 1)
-        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-      }
-      .padding(.horizontal, 9).frame(height: 34)
-      .background(Color.orange.opacity(hover ? 0.24 : 0.13), in: RoundedRectangle(cornerRadius: 9))
-      .contentShape(Rectangle())
+      }.frame(maxWidth: .infinity)
     }
-    .buttonStyle(.plain)
-    .onHover { hover = $0 }
+    .buttonStyle(.bordered)
     .help(issue.title + ". Click for details and next steps.")
     .accessibilityIdentifier("status.issue")
     .accessibilityLabel(issue.title)
@@ -117,10 +110,11 @@ struct IssueDetails: View {
   }
 
   private func location(_ url: URL) -> some View {
-    Text(verbatim: (url.path as NSString).abbreviatingWithTildeInPath)
-      .font(.system(.callout, design: .monospaced))
-      .textSelection(.enabled)
-      .padding(9).frame(maxWidth: .infinity, alignment: .leading)
-      .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+    GroupBox {
+      Text(verbatim: (url.path as NSString).abbreviatingWithTildeInPath)
+        .font(.system(.callout, design: .monospaced))
+        .textSelection(.enabled)
+        .padding(3).frame(maxWidth: .infinity, alignment: .leading)
+    }
   }
 }

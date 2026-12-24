@@ -1,5 +1,19 @@
 # What changed in Wahoo
 
+## 0.7.0
+
+[Download Wahoo 0.7.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.7.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Navigate Settings with Back and Forward.** All six panes use the macOS sidebar, toolbar and grouped controls. Use **⌘[** and **⌘]** to revisit panes. Press **⌘F** to [find a setting](../README.md#find-a-setting) or **Escape** to leave search. Drag the sidebar divider to resize it or double-click to restore its width.
+
+**Compare layouts at a glance.** With up to four preview windows, all five layouts fit in one row. Move the slider to five or more windows and the previews expand into two rows so you can read the smaller tiles.
+
+**Turn spacing on or off.** In [Layout → Spacing](configuration.md#window-spacing), turn the switch off for zero gaps and margins. Turn it back on to use **Custom** or **Match macOS**. Wahoo remembers your custom values in both modes.
+
+**Edit shortcuts in one list.** [Shortcuts](shortcuts.md) puts **Toggle floating** and **Open Settings** at the top. Click the keycaps to change a binding or **+** to add one. The recorder shows which action and slot you’re editing. Uncheck one combination to release it or use the group switch to turn off every assigned shortcut in the group.
+
+Your current bindings, disabled keys and custom spacing carry over. No new permissions are required. If you sync your settings with an older copy, [check file compatibility](configuration.md#sharing-settings-between-versions) before turning off spacing or selecting Match macOS.
+
 ## 0.6.0
 
 [Download Wahoo 0.6.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.6.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

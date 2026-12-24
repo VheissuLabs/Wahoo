@@ -69,6 +69,9 @@ func selectLayout(_ name: String) {
   }
 }
 switch page {
+case "Back", "Forward":
+  precondition(read(control("AXButton", page), "AXEnabled") as? Bool == true)
+  press("AXButton", page)
 case "Preview":
   let slider = control("AXSlider", "Preview windows")
   func check(_ count: Int) {
@@ -108,7 +111,25 @@ case "DirectionOverride":
   precondition(read(control("AXRadioButton", "Mirrored"), "AXValue") as? Int == 1)
 case "Shared": press("AXRadioButton", "All")
 case "PerEdge": press("AXRadioButton", "Per edge")
-case "ResetSpacing": press("AXLink", "spacing.reset")
+case "SpacingOff", "SpacingOn":
+  let on = page == "SpacingOn"
+  press("AXCheckBox", "spacing.enabled")
+  precondition(read(control("AXCheckBox", "spacing.enabled"), "AXValue") as? Int == (on ? 1 : 0))
+  let choices = nodes(window).filter {
+    read($0, "AXRole") as? String == "AXRadioButton"
+      && read($0, "AXDescription") as? String == "Match macOS"
+  }
+  precondition(choices.count == (on ? 1 : 0))
+case "MatchMac", "CustomSpacing":
+  let custom = page == "CustomSpacing"
+  let mode = custom ? "Custom" : "Match macOS"
+  press("AXRadioButton", mode)
+  precondition(read(control("AXRadioButton", mode), "AXValue") as? Int == 1)
+  let ids = nodes(window).compactMap { read($0, "AXIdentifier") as? String }
+  for id in ["padding.Top", "padding.Bottom", "padding.Left", "padding.Right", "spacing.reset"] {
+    precondition(ids.contains(id) == custom, "Unexpected visibility for " + id)
+  }
+case "ResetSpacing": press("AXButton", "spacing.reset")
 case "Layout":
   for name in ["Tall", "Wide", "Centered", "Pinwheel", "Dwindle"] {
     selectLayout(name)
@@ -119,7 +140,7 @@ case "Layout":
     print("Expected one shared outline color well, found \(wells.count)")
     exit(5)
   }
-  press("AXLink", "Reset Color")
+  press("AXButton", "Reset Color")
   press("AXSlider", "Outline opacity", action: kAXDecrementAction)
   press("AXCheckBox", "Hide focus outline for a single window")
   press("AXCheckBox", "Show focused window outline")
@@ -140,8 +161,26 @@ case "SearchMaximize":
   _ = control("AXButton", "Change Arrange window Maximize or restore")
 case "Window Rules": press("AXRadioButton", "Tile")
 case "Shortcuts":
+  let identifiers = nodes(window).compactMap { read($0, "AXIdentifier") as? String }
+  for id in ["toggleFloat", "settings"] {
+    for prefix in ["shortcut.", "shortcut.second."] {
+      precondition(
+        identifiers.filter { $0 == prefix + id }.count == 1, "Expected one " + prefix + id)
+    }
+  }
+  for name in ["Toggle floating", "Wahoo Settings", "Open Settings"] {
+    precondition(!identifiers.contains("expand." + name), "Duplicate disclosure for " + name)
+  }
+  let floating = control("AXCheckBox", "Toggle floating")
+  press("AXCheckBox", "Toggle floating")
+  precondition(read(floating, "AXValue") as? Int == 0)
+  press("AXCheckBox", "Toggle floating")
+  precondition(read(floating, "AXValue") as? Int == 1)
+  let desktops = control("AXCheckBox", "Switch desktops")
+  precondition(read(desktops, "AXValue") as? Int == 1)
   press("AXCheckBox", "Switch desktops")
-  press("AXButton", "expand.Stack in a lower corner")
+  precondition(read(control("AXCheckBox", "Switch desktops"), "AXValue") as? Int == 0)
+  press("AXDisclosureTriangle", "expand.Stack in a lower corner")
   let actions = nodes(window).compactMap { read($0, "AXDescription") as? String }
   for side in ["left", "right"] {
     guard actions.contains("Change Stack in a lower corner Bottom " + side) else {
@@ -150,9 +189,23 @@ case "Shortcuts":
     }
   }
   _ = control("AXButton", "shortcut.second.stack.left")
-  press("AXButton", "expand.Focus a window")
+  press("AXDisclosureTriangle", "expand.Focus a window")
   _ = control("AXButton", "shortcut.focus.left")
   _ = control("AXButton", "shortcut.arrow.left")
+  // Multiple expanded groups share one set of column labels.
+  // AppKit can expose a heading as a label instead of a string value.
+  let labels = nodes(window).filter { node in
+    let role = read(node, "AXRole") as? String
+    return role == "AXHeading" || role == "AXStaticText"
+  }.map { node in
+    Set(["AXTitle", "AXDescription", "AXValue"].compactMap { read(node, $0) as? String })
+  }
+  for name in ["Action", "Primary", "Secondary", "Toggle floating", "Open Settings"] {
+    guard labels.filter({ $0.contains(name) }).count == 1 else {
+      print("Expected a single label for \(name). Found \(labels)")
+      exit(6)
+    }
+  }
   let first = control("AXCheckBox", "Focus a window Left")
   let second = control("AXCheckBox", "Secondary Focus a window Left")
   press("AXCheckBox", "Secondary Focus a window Left")
@@ -207,22 +260,28 @@ case "Raycast":
     ("Arrange windows", "Make Window Primary"),
     ("Layouts and Settings", "Open Wahoo Settings"),
   ] {
-    press("AXButton", "raycast." + name)
+    press("AXDisclosureTriangle", "raycast." + name)
     guard nodes(window).contains(where: { read($0, "AXValue") as? String == title }) else {
       print("Missing command in \(name)")
       exit(9)
     }
-    press("AXButton", "raycast." + name)
+    press("AXDisclosureTriangle", "raycast." + name)
   }
   precondition(read(control("AXCheckBox", "Enable Raycast commands"), "AXValue") as? Int == 0)
   press("AXCheckBox", "Enable Raycast commands")
 case "Setup":
   press("AXButton", "setup.check")
   press("AXButton", "setup.shortcuts")
-  press("AXButton", "expand.Focus a window")
+  press("AXDisclosureTriangle", "expand.Focus a window")
 case "General":
   press("AXCheckBox", "Show desktop number")
-  press("AXButton", "page.Layout")
+  let row = nodes(window).first { row in
+    read(row, "AXRole") as? String == "AXRow"
+      && nodes(row).contains { read($0, "AXIdentifier") as? String == "page.Layout" }
+  }!
+  precondition(
+    AXUIElementSetAttributeValue(row, "AXSelected" as CFString, kCFBooleanTrue) == .success)
+  Thread.sleep(forTimeInterval: 0.16)
   press("AXButton", "Pinwheel")
 default: exit(2)
 }

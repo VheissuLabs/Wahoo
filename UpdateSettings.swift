@@ -52,32 +52,26 @@ struct UpdateSettings: View {
   private let command = "brew upgrade --cask wahoo"
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 9) {
-      SectionLabel("Updates", symbol: "arrow.down.circle")
-      PreferenceBox {
-        switch installation {
-        case .homebrew:
-          PreferenceRow("Managed by Homebrew", command) {
-            Button(copied ? "Copied" : "Copy Command") {
-              let board = NSPasteboard.general
-              board.clearContents()
-              copied = board.setString(command, forType: .string)
-              DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
-            }.help("Copy the upgrade command to run in Terminal")
-          }
-        case .development:
-          PreferenceRow("Development build", "Rebuild from source to test local changes.") {
-            Image(systemName: "hammer").foregroundStyle(.secondary)
-          }
-        case .direct:
-          PreferenceRow(
-            "Direct download", "Open the latest Wahoo release on GitHub in your browser."
-          ) {
-            Link(
-              "View Latest Release",
-              destination: URL(string: "https://github.com/VheissuLabs/Wahoo/releases/latest")!)
-          }
-        }
+    switch installation {
+    case .homebrew:
+      LabeledContent {
+        Button(copied ? "Copied" : "Copy Command") {
+          let board = NSPasteboard.general
+          board.clearContents()
+          copied = board.setString(command, forType: .string)
+          DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
+        }.help("Copy the upgrade command to run in Terminal")
+      } label: {
+        Text("Managed by Homebrew")
+        Text(command)
+      }
+    case .development:
+      LabeledContent("Development build", value: "Rebuild from source")
+    case .direct:
+      LabeledContent("Direct download") {
+        Link(
+          "View Latest Release",
+          destination: URL(string: "https://github.com/VheissuLabs/Wahoo/releases/latest")!)
       }
     }
   }

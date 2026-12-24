@@ -19,6 +19,8 @@ struct Configuration: Equatable {
     let pinwheelDirection: String?
     let desktopLayouts: [String: String]?
     let primaryPanes: [String: PrimaryPane]?
+    let spacingEnabled: Bool?
+    let spacingMode: String?
     let gap, padding: Int
     let edgePadding: EdgePadding?
     let drag: String
@@ -43,6 +45,8 @@ struct Configuration: Equatable {
       primaryPanes: p.primaryPanes.isEmpty
         ? nil
         : Dictionary(uniqueKeysWithValues: p.primaryPanes.map { ($0.key.rawValue, $0.value) }),
+      spacingEnabled: p.spacingEnabled ? nil : false,
+      spacingMode: p.spacingMode == .custom ? nil : p.spacingMode.rawValue,
       gap: p.gap, padding: p.padding, edgePadding: p.edgePadding,
       drag: p.drag.rawValue, dragToResize: p.dragToResize, showFocusOutline: p.showFocusOutline,
       showDropOutline: p.showDropOutline, hideFocusWhenAlone: p.hideFocusWhenAlone,
@@ -66,6 +70,8 @@ struct Configuration: Equatable {
     // readable by releases that predate these settings.
     fields["desktopLayouts"] = [String: String]()
     fields["pinwheelDirection"] = PinwheelDirection.clockwise.rawValue
+    fields["spacingEnabled"] = true
+    fields["spacingMode"] = SpacingMode.custom.rawValue
     fields["primaryPanes"] = [String: Any]()
     if let value = input["primaryPanes"] {
       guard let overrides = value as? [String: Any] else {
@@ -137,6 +143,12 @@ struct Configuration: Equatable {
     guard let drag = DragBehavior(rawValue: doc.drag) else {
       throw Problem("Invalid drag behavior in config.json.")
     }
+    guard let spacingEnabled = doc.spacingEnabled else {
+      throw Problem("Use true or false for spacingEnabled.")
+    }
+    guard let mode = doc.spacingMode, let spacingMode = SpacingMode(rawValue: mode) else {
+      throw Problem("Choose custom or macOS for spacingMode.")
+    }
     guard Preferences.spacing.contains(doc.gap), Preferences.spacing.contains(doc.padding) else {
       throw Problem("Use 0–40 points for gap and padding.")
     }
@@ -161,6 +173,8 @@ struct Configuration: Equatable {
       if let mode = TileLayout(rawValue: name), mode.pane() != pane { p.primaryPanes[mode] = pane }
     }
     p.drag = drag
+    p.spacingEnabled = spacingEnabled
+    p.spacingMode = spacingMode
     p.gap = doc.gap
     p.padding = doc.padding
     p.edgePadding = doc.edgePadding

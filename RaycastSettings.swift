@@ -10,34 +10,20 @@ struct RaycastSettings: View {
   }
 
   var body: some View {
-    PaneHeader("Raycast") {
-      Text("\(RaycastAction.all.count) commands").monospacedDigit().foregroundStyle(.secondary)
-    }
-    SettingsScroll(spacing: 20) {
-      PreferenceBox {
-        PreferenceRow(
-          "Enable Raycast commands",
-          "Let local scripts control Wahoo while it’s running. Wahoo shortcuts stay active."
-        ) {
-          Toggle("Enable Raycast commands", isOn: $model.preferences.raycastCommands)
-            .labelsHidden().toggleStyle(.switch)
-        }
-        if let error = model.raycastError {
-          Divider()
-          Label(error, systemImage: "exclamationmark.triangle")
-            .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-        }
-      }.settingsTarget(.raycast)
-      VStack(alignment: .leading, spacing: 9) {
-        SectionLabel("Connect Raycast")
-        PreferenceBox {
-          step(1, "In Raycast Settings, open Extensions and choose + → Add Script Directory.")
-          Divider()
-          step(
-            2,
-            "Copy the folder path. In the folder picker, press ⇧⌘G, paste the path and press Return. Select the folder."
+    Form {
+      Section {
+        Toggle(isOn: $model.preferences.raycastCommands) {
+          Text("Enable Raycast commands")
+          Text(
+            "Allow local scripts to control Wahoo while it’s running. Your Wahoo shortcuts stay active."
           )
+        }.accessibilityLabel("Enable Raycast commands").settingsTarget(.raycast)
+        if let error = model.raycastError { SettingsWarning(error) }
+      }
+      Section {
+        Text("In Raycast Settings, open Extensions and choose + → Add Script Directory.")
+          .fixedSize(horizontal: false, vertical: true).settingsTarget(.scripts)
+        LabeledContent {
           HStack {
             Button(copied ? "Copied" : "Copy Folder Path") {
               guard let folder else { return }
@@ -49,28 +35,30 @@ struct RaycastSettings: View {
             Button("Show in Finder") {
               if let folder { NSWorkspace.shared.open(folder) }
             }
-          }.padding(.leading, 32).padding(.bottom, 14)
-          Divider()
-          step(
-            3,
-            "In Raycast, try “Open Wahoo Settings” to check the connection."
+          }
+        } label: {
+          Text("Script directory")
+          Text(
+            "Press ⇧⌘G in the folder picker and paste the path. Press Return and select the folder."
           )
         }
-      }.settingsTarget(.scripts)
-      VStack(alignment: .leading, spacing: 9) {
-        SectionLabel("Available actions")
-        PreferenceBox {
-          ForEach(CommandGroup.allCases, id: \.self) { group in
-            if group != .move { Divider() }
-            commands(in: group)
-          }
+      } header: {
+        Text("Connect Raycast")
+      } footer: {
+        Text("To check the connection, run “Open Wahoo Settings” in Raycast.")
+      }
+      Section {
+        ForEach(CommandGroup.allCases, id: \.self) { group in
+          commands(in: group)
         }
+      } header: {
+        Text("Available Actions").settingsTarget(.actions)
+      } footer: {
         Text(
-          "To use Raycast hotkeys, turn off the same keys in Wahoo → Shortcuts first."
-        )
-        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      }.settingsTarget(.actions)
+          "To use a Raycast hotkey, turn off the same key combination in Wahoo’s Shortcuts pane.")
+      }
     }
+    .formStyle(.grouped)
     .onChange(of: target, initial: true) {
       switch target {
       case .commands(let group):
@@ -82,46 +70,39 @@ struct RaycastSettings: View {
     }
   }
 
-  // Display exactly the titles in the bundled directory. Browsing this
-  // list works with the integration switched off and never runs a script.
+  // Browsing works with the integration switched off and never runs a script.
   @ViewBuilder private func commands(in group: CommandGroup) -> some View {
     let actions = group.actions
-    let open = expanded.contains(group)
-    Button {
-      if open { expanded.remove(group) } else { expanded.insert(group) }
+    let open = Binding(
+      get: { expanded.contains(group) },
+      set: { show in
+        if show { expanded.insert(group) } else { expanded.remove(group) }
+      })
+    DisclosureGroup(isExpanded: open) {
+      EmptyView()
     } label: {
-      HStack(spacing: 9) {
-        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-          .rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(.secondary)
-          .frame(width: 10)
-        Image(systemName: group.symbol).foregroundStyle(Color.accentColor).frame(width: 20)
-        Text(group.rawValue).fontWeight(.medium)
+      HStack {
+        Text(group.rawValue)
         Spacer()
         Text("\(actions.count)").monospacedDigit().foregroundStyle(.secondary)
-      }.frame(height: 42).contentShape(Rectangle())
-    }.buttonStyle(.plain)
-      .accessibilityIdentifier("raycast." + group.rawValue)
-      .accessibilityValue(open ? "Expanded" : "Collapsed")
-      .help("Show or hide the exact command names in Raycast")
-      .settingsTarget(.commands(group))
-    if open {
-      VStack(alignment: .leading, spacing: 7) {
-        ForEach(actions, id: \.id) { action in
-          Text(action.title).textSelection(.enabled).settingsTarget(.command(action.id))
-        }
-      }.font(.callout).foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 48).padding(.bottom, 14)
+      }
     }
-  }
+    .accessibilityAction { open.wrappedValue.toggle() }
+    .accessibilityIdentifier("raycast." + group.rawValue)
+    .help("Show or hide the exact command names in Raycast")
+    .settingsTarget(.commands(group))
 
-  private func step(_ number: Int, _ description: String) -> some View {
-    HStack(alignment: .top, spacing: 10) {
-      Text("\(number)").font(.callout.weight(.semibold)).foregroundStyle(Color.accentColor)
-        .frame(width: 22, height: 22).background(Color.accentColor.opacity(0.12), in: Circle())
-      Text(description).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
-      Spacer(minLength: 0)
-    }.padding(.vertical, 12)
+    // Keep commands as individual form rows so search can scroll to one
+    // name and VoiceOver can select it separately from the disclosure.
+    if open.wrappedValue {
+      ForEach(actions, id: \.id) { action in
+        Text(action.title)
+          .textSelection(.enabled)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.leading, 20)
+          .settingsTarget(.command(action.id))
+      }
+    }
   }
 }
 
@@ -139,12 +120,4 @@ enum CommandGroup: String, CaseIterable {
     }
   }
   var actions: [RaycastAction] { RaycastAction.all.filter { CommandGroup($0) == self } }
-
-  var symbol: String {
-    switch self {
-    case .move: "display.2"
-    case .arrange: "macwindow.on.rectangle"
-    case .layouts: "rectangle.split.2x2"
-    }
-  }
 }

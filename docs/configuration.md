@@ -36,6 +36,8 @@ The sidebar width stays in local macOS preferences alongside the window frame. D
 
 ## Sharing settings between versions
 
+**Sharing with Wahoo 0.6.0 or earlier?** Older builds reject `spacingEnabled` and `spacingMode`. Turning **Spacing** on and selecting **Custom** omits both fields on save. For zero gaps on those builds, set `gap` and `padding` to `0` and remove `edgePadding`.
+
 **Still using 0.5.0 or earlier on another Mac?** Keep `settings` and IDs starting with `second.` out of `shortcuts` and `disabledKeys` in the shared file until every Mac supports them. Older versions reject unknown IDs. You can keep using `focus.*` and `arrow.*`.
 
 **Using Wahoo 0.3.5 or earlier on another Mac?** Leave out [`pinwheelDirection`](#pinwheel-direction) until every Mac sharing the file runs 0.4.0 or later. Selecting **Clockwise** in Settings removes the field on save.
@@ -90,9 +92,34 @@ To leave ⌘1 to your browser, keep the screenshot shortcut ⇧⌘5, and move th
 
 Turning off a Wahoo shortcut frees it for other apps. A disabled action keeps its chosen binding, so it comes back with the same key when enabled again. You can exchange two bindings in one save. Every action needs a unique combination, including disabled actions.
 
+## Window spacing
+
+In Wahoo 0.7.0 or later, open **Settings → Layout** and turn **Spacing** off to make tiles meet each other and the edges of the usable desktop. The menu bar and Dock still have room. Wahoo remembers your mode, gap and margins. Turning the switch back on restores them.
+
+To turn spacing off from your dotfiles, add this field to your existing configuration.
+
+```json
+{
+  "spacingEnabled": false
+}
+```
+
+With **Spacing** on, **Custom** uses your saved `gap`, `padding` and optional `edgePadding`. Existing files start in this mode. To follow each Mac’s own setting, use **Match macOS**.
+
+```json
+{
+  "spacingEnabled": true,
+  "spacingMode": "macOS"
+}
+```
+
+Wahoo still arranges the windows. It reads [Tiled windows have margins in Desktop & Dock](https://support.apple.com/en-gb/guide/mac-help/mchlp1119/mac) and applies the same spacing between tiles and around the desktop. Changes take effect while Wahoo runs. When system margins are off, the gap is zero. When they’re on, Wahoo uses the saved system value or 8 points if none is available. On macOS 14, **Match macOS** uses zero.
+
+The system value stays on that Mac. Switching modes leaves your custom numbers in the file and your macOS preferences untouched. To return to your own numbers, select **Custom** or set `"spacingMode": "custom"` with spacing enabled.
+
 ## Screen edge padding
 
-In **Settings → Layout → Spacing**, leave **Screen edges** on **All** for a single margin. Select **Per edge** to edit **Top**, **Right**, **Bottom** and **Left**. Type a whole number from 0 to 80 or use the small arrows. **Between windows** remains independent.
+In **Settings → Layout → Spacing → Custom**, leave **Screen edges** on **All** for a single margin. Select **Per edge** to edit **Top**, **Right**, **Bottom** and **Left**. Type a whole number from 0 to 80 or use the small arrows. **Between windows** remains independent.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="layout-edges-dark.png">
@@ -260,8 +287,10 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `pinwheelDirection` | `"clockwise"` (omitted) | [Pinwheel direction](#pinwheel-direction), either `"clockwise"` or `"mirrored"` |
 | `desktopLayouts` | Omitted | [Map of desktop numbers to layout names](#a-different-layout-on-one-desktop) |
 | `primaryPanes` | Omitted | [Position and size](#primary-panes) for Tall, Wide and Centered |
-| `gap` | `8` | Space between tiles, 0–40 points |
-| `padding` | `8` | Shared margin around the desktop, 0–40 points |
+| `spacingEnabled` | `true` (omitted) | Set to `false` for zero gaps and margins in either mode |
+| `spacingMode` | `"custom"` (omitted) | [Window spacing](#window-spacing) uses your numbers with `"custom"` or the system value with `"macOS"` |
+| `gap` | `8` | Custom space between tiles, 0–40 points |
+| `padding` | `8` | Custom shared margin around the desktop, 0–40 points |
 | `edgePadding` | Omitted | [Four separate margins](#screen-edge-padding), each 0–80 in `pt` or `px`. Takes precedence over `padding` |
 | `drag` | `"Swap tiles"` | `"Swap tiles"`, `"Float window"` or `"Snap back"` |
 | `dragToResize` | `true` | Drag an inside edge to resize neighboring tiles |

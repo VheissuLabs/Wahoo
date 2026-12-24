@@ -483,6 +483,27 @@ private final class FixtureWindow: NSWindow {
         _ = try settled(a.ref, at: originalA, tolerance: 0.1)
         _ = try settled(b.ref, at: originalB, tolerance: 0.1)
         print("Live pixel padding, one-point move, unchanged gap and exact restoration passed")
+        // Apply zero and uniform spacing to the fixtures without editing
+        // the user's Window Manager preferences or their Wahoo config.
+        for points: CGFloat in [0, 13, 0] {
+          var regions = screens
+          let adjusted = area.insetBy(dx: points, dy: points)
+          regions[0] = Region(
+            display: screens[0].display, bounds: screens[0].bounds, area: adjusted)
+          pointer.select(.pinwheel, gap: points)
+          try scan(regions: regions)
+          let one = try settled(a.ref, at: pointer.engine.targets[a.ref.id]!, tolerance: 0.1)
+          let two = try settled(b.ref, at: pointer.engine.targets[b.ref.id]!, tolerance: 0.1)
+          try requireTest(
+            one.union(two) == adjusted && (one.minX < two.minX) == (originalA.minX < originalB.minX)
+              && abs(one.midX - two.midX) - (one.width + two.width) / 2 == points,
+            "Changing spacing moved a tile to the other side or left an unexpected gap")
+        }
+        pointer.select(.pinwheel, gap: defaultGap)
+        try scan()
+        _ = try settled(a.ref, at: originalA, tolerance: 0.1)
+        _ = try settled(b.ref, at: originalB, tolerance: 0.1)
+        print("Live zero and uniform spacing kept tile order and restored both frames exactly")
         // Use a copy of the live engine and supply focus for this fixture
         // only. Never activate the helper over the user's frontmost app.
         var actions = pointer.engine

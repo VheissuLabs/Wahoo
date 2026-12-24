@@ -7,9 +7,19 @@ func trace(_ message: String) { print(message) }
   // Accessibility can lose an ordinary hidden window during a Space switch.
   // Keep the probe's own fixtures available without activating them.
   @MainActor static func prepareFixture(_ window: NSWindow) {
-    window.title = "Wahoo Settings Fixture"
+    window.setAccessibilityTitle("Wahoo Settings Fixture")
     window.alphaValue = 0
     window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+  }
+
+  // Include the system toolbar without taking focus or capturing the screen.
+  @MainActor static func captureWindow(_ window: NSWindow, to path: URL) throws {
+    let frame = window.contentView!.superview!
+    guard let pixels = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else {
+      preconditionFailure("Could not draw \(path.lastPathComponent) at \(frame.bounds.size)")
+    }
+    frame.cacheDisplay(in: frame.bounds, to: pixels)
+    try pixels.representation(using: .png, properties: [:])!.write(to: path)
   }
 
   @MainActor static func main() throws {
@@ -29,6 +39,7 @@ func trace(_ message: String) { print(message) }
     }
     try checkConfiguration()
     checkPreviews()
+    checkSpacingGeometry()
     checkShortcutGroups()
     try checkPresets()
     let app = NSApplication.shared
@@ -49,7 +60,7 @@ func trace(_ message: String) { print(message) }
     try checkPanes(interactive: interactive, output: output)
     try checkTransferUI(interactive: interactive, output: output)
     if interactive { try checkRecorder() }
-    let model = SettingsModel(Preferences())
+    let model = SettingsModel(Preferences(), readSystemMargin: { 13 })
     if interactive { model.preferences.outlineColor = .systemTeal }
     model.setRule = { [weak model] rule, remove in
       let name = WindowName(app: rule.app, bundle: rule.key, title: rule.title ?? "")
@@ -91,11 +102,7 @@ func trace(_ message: String) { print(message) }
             window.minSize == minimum && view.bounds.width >= minimum.width
               && view.bounds.height >= minimum.height,
             "Invalid bounds for \(name) after resize")
-          guard let pixels = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
-            preconditionFailure("Could not draw \(name) at \(view.bounds.size)")
-          }
-          view.cacheDisplay(in: view.bounds, to: pixels)
-          try pixels.representation(using: .png, properties: [:])!.write(to: path)
+          try captureWindow(window, to: path)
         }
         try capture(page.rawValue.replacingOccurrences(of: " ", with: ""))
         if page == .layout && output != nil {
@@ -117,7 +124,15 @@ func trace(_ message: String) { print(message) }
           }
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           try capture("Layout-edges")
-          let split = view as! SettingsSplitView
+          model.preferences.spacingMode = .macOS
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Layout-system")
+          model.preferences.spacingEnabled = false
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Layout-off")
+          model.preferences.spacingMode = .custom
+          model.preferences.spacingEnabled = true
+          let split = owner.split
           split.setPosition(360, ofDividerAt: 0)
           model.preferences.outlineColor = .systemTeal
           model.preferences.desktopLayouts = [1: .tall, 2: .wide]
@@ -144,7 +159,7 @@ func trace(_ message: String) { print(message) }
           window.setContentSize(minimum)
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           precondition(window.minSize == minimum && view.bounds.size == minimum)
-          let split = view as! SettingsSplitView
+          let split = owner.split
           split.setPosition(360, ofDividerAt: 0)
           RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
           precondition(split.arrangedSubviews[1].frame.width == 528)
@@ -171,6 +186,21 @@ func trace(_ message: String) { print(message) }
             let edges = EdgePadding(top: 9, right: 10, bottom: 11, left: 12, unit: .pixels)
             precondition(model.preferences.edgePadding == edges && model.preferences.gap == 19)
             try capture("Layout-ten")
+            let custom = model.preferences
+            try runProbe("SpacingOff")
+            precondition(model.spacing == .uniform(0))
+            try runProbe("SpacingOn")
+            precondition(model.preferences == custom)
+            try runProbe("MatchMac")
+            precondition(model.spacing == .uniform(13))
+            try runProbe("SpacingOff")
+            precondition(model.spacing == .uniform(0) && model.preferences.spacingMode == .macOS)
+            try runProbe("SpacingOn")
+            precondition(model.spacing == .uniform(13))
+            try runProbe("CustomSpacing")
+            precondition(model.preferences == custom)
+            precondition(model.spacing == WindowSpacing(gap: 19, padding: edges))
+            print("Spacing switch, macOS margins and restoration of per-edge pixels passed")
             try runProbe("Shared")
             precondition(model.preferences.edgePadding == nil && model.preferences.padding == 8)
             try runProbe("PerEdge")
@@ -227,7 +257,7 @@ func trace(_ message: String) { print(message) }
     let owner = SettingsWindow(model: model, page: .keys, defaults: store)
     let window = owner.window
     let navigation = owner.navigation
-    let split = window.contentView as! SettingsSplitView
+    let split = owner.split
     let sidebar = split.arrangedSubviews[0]
     let detail = split.arrangedSubviews[1]
     let key = SettingsSplitView.widthKey
@@ -238,7 +268,7 @@ func trace(_ message: String) { print(message) }
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
       split.layoutSubtreeIfNeeded()
       precondition(!window.isKeyWindow && window.minSize == NSSize(width: 760, height: 540))
-      precondition(sidebar.frame.maxX + split.dividerThickness == detail.frame.minX)
+      precondition((0...split.dividerThickness).contains(detail.frame.minX - sidebar.frame.maxX))
       precondition(detail.frame.width >= 528 && detail.frame.maxX == split.bounds.width)
     }
     func capture(_ name: String) throws {
@@ -246,11 +276,8 @@ func trace(_ message: String) { print(message) }
       for style in [NSAppearance.Name.aqua, .darkAqua] {
         window.appearance = NSAppearance(named: style)
         settle()
-        let image = split.bitmapImageRepForCachingDisplay(in: split.bounds)!
-        split.cacheDisplay(in: split.bounds, to: image)
-        let path = output.appendingPathComponent(
-          name + (style == .aqua ? "-light.png" : "-dark.png"))
-        try image.representation(using: .png, properties: [:])!.write(to: path)
+        let name = name + (style == .aqua ? "-light.png" : "-dark.png")
+        try captureWindow(window, to: output.appendingPathComponent(name))
       }
     }
     let now = ProcessInfo.processInfo.systemUptime
@@ -262,8 +289,16 @@ func trace(_ message: String) { print(message) }
         clickCount: count, pressure: 1)!
     }
     settle()
+    if #available(macOS 26.0, *) {
+      let close = window.standardWindowButton(.closeButton)!
+      let frame = split.convert(close.bounds, from: close)
+      precondition(frame.minX > 7 && frame.maxX < sidebar.frame.width)
+      precondition(window.toolbarStyle == .unified && window.toolbar != nil)
+    }
     precondition(sidebar.frame.width == 196 && store.object(forKey: key) == nil)
-    precondition(split.hitTest(NSPoint(x: 192, y: 208)) === split)
+    for x: CGFloat in [192, 196, 200] {
+      precondition(split.hitTest(NSPoint(x: x, y: 208)) === split)
+    }
     precondition(split.hitTest(NSPoint(x: 182, y: 208)) !== split)
     if interactive {
       // Events stay in this fixture's app queue. Never move the actual pointer.
@@ -274,11 +309,19 @@ func trace(_ message: String) { print(message) }
       split.setPosition(274, ofDividerAt: 0)
     }
     settle()
-    precondition(sidebar.frame.width == 274 && store.double(forKey: key) == 274)
+    // AppKit centers its divider on the pointer, which can leave a half point at 2x.
+    let chosen = sidebar.frame.width
+    precondition(abs(chosen - 274) <= split.dividerThickness)
+    precondition(store.double(forKey: key) == chosen)
     let reopened = SettingsWindow(model: model, defaults: store)
     precondition(
-      (reopened.window.contentView as! SettingsSplitView).arrangedSubviews[0].frame.width == 274)
+      reopened.split.arrangedSubviews[0].frame.width == chosen)
     reopened.window.close()
+    if output != nil && !interactive {
+      window.setContentSize(NSSize(width: 1360, height: 1010))
+      settle()
+      try capture("Shortcuts-wide")
+    }
     navigation.show(.keys, target: .shortcut(.focus))
     settle()
     navigation.jump = nil
@@ -289,13 +332,13 @@ func trace(_ message: String) { print(message) }
     navigation.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
     window.setContentSize(NSSize(width: 760, height: 540))
     settle()
-    precondition(detail.frame.width == 528 && store.double(forKey: key) == 274)
+    precondition(detail.frame.width == 528 && store.double(forKey: key) == chosen)
     precondition(navigation.results.first?.id == .shortcut(.focus))
     navigation.cancel()
     try capture("Shortcuts-tight")
     window.setContentSize(NSSize(width: 980, height: 680))
     settle()
-    precondition(sidebar.frame.width == 274 && navigation.page == .keys)
+    precondition(sidebar.frame.width == chosen && navigation.page == .keys)
     navigation.show(.rules)
     settle()
     try capture("Sidebar-wide")
@@ -369,14 +412,35 @@ func trace(_ message: String) { print(message) }
       for style in [NSAppearance.Name.aqua, .darkAqua] {
         window.appearance = NSAppearance(named: style)
         settle()
-        let pixels = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
-        view.cacheDisplay(in: view.bounds, to: pixels)
         let file = name + (style == .aqua ? "-light.png" : "-dark.png")
-        try pixels.representation(using: .png, properties: [:])!.write(
-          to: output.appendingPathComponent(file))
+        try captureWindow(window, to: output.appendingPathComponent(file))
       }
     }
     settle()
+    precondition(!nav.canGoBack && !nav.canGoForward && window.title == "General")
+    nav.show(.rules)
+    nav.show(.rules)
+    settle()
+    precondition(window.title == "Window Rules" && nav.canGoBack && !nav.canGoForward)
+    if interactive { try runProbe("Back") } else { nav.back() }
+    settle()
+    precondition(nav.page == .general && !nav.canGoBack && nav.canGoForward)
+    type("window")
+    settle()
+    precondition(window.title == "Search Results" && nav.canGoBack && !nav.canGoForward)
+    if interactive { try runProbe("Back") } else { nav.back() }
+    settle()
+    precondition(window.title == "General" && !nav.searching && field.stringValue.isEmpty)
+    if interactive { try runProbe("Forward") } else { nav.forward() }
+    settle()
+    precondition(nav.page == .rules && !nav.canGoForward)
+    nav.back()
+    nav.show(.keys)
+    precondition(!nav.canGoForward)
+    nav.back()
+    settle()
+    precondition(nav.page == .general && changes == 0)
+    print("Native toolbar, page history, search cancellation and branching passed")
     // Exercise the native field editor locally without a key window,
     // synthetic events, or changing the foreground app.
     precondition(window.makeFirstResponder(field) && !window.isKeyWindow)
@@ -391,6 +455,7 @@ func trace(_ message: String) { print(message) }
     }
     for (query, target) in [
       ("edgePadding", SettingsTarget.spacing), ("  pAdDinG  ", .spacing),
+      ("match macOS", .spacing), ("no gaps", .spacing), ("tiled windows have margins", .spacing),
       ("layout opacity", .outlines), ("outlineColor", .outlines), ("mouse", .mouse),
       ("mirror", .layouts), ("tall", .primary), ("desktopLayouts", .desktops),
       ("import", .configuration), ("bottom left", .shortcut(.stack)),
@@ -402,6 +467,12 @@ func trace(_ message: String) { print(message) }
       type(query)
       precondition(nav.results.first?.id == target, "Unexpected match for \(query)")
     }
+    type("quick actions")
+    precondition(nav.results.map(\.id) == [.shortcut(.toggle), .shortcut(.app)])
+    precondition(nav.results.map(\.title) == ["Toggle floating", "Open Settings"])
+    precondition(nav.results.map(\.subtitle) == ["Shortcuts · ⌥⇧Space", "Shortcuts · Unassigned"])
+    type("Wahoo Settings")
+    precondition(nav.results.contains { $0.id == .shortcut(.app) && $0.title == "Open Settings" })
     type("bottom left")
     precondition(nav.results.first?.subtitle.contains("Bottom left") == true)
     type("arrow.left")
@@ -423,7 +494,8 @@ func trace(_ message: String) { print(message) }
     }
     let config = try JSONSerialization.jsonObject(with: Configuration().encoded()) as! [String: Any]
     for field in Array(config.keys) + [
-      "desktopLayouts", "edgePadding", "pinwheelDirection", "primaryPanes",
+      "desktopLayouts", "edgePadding", "pinwheelDirection", "primaryPanes", "spacingMode",
+      "spacingEnabled",
     ] {
       let results = SettingsResult.matching(field, preferences: model.preferences)
       precondition(!results.isEmpty, "Missing setting \(field)")
@@ -472,6 +544,11 @@ func trace(_ message: String) { print(message) }
     settle()
     precondition(!nav.searching && nav.page == .layout && nav.jump?.target == .outlines)
     try capture("Search-outlines")
+    type("Match macOS")
+    send(#selector(NSResponder.insertNewline(_:)))
+    settle()
+    precondition(nav.page == .layout && nav.jump?.target == .spacing)
+    try capture("Search-spacing")
     type("bottom left")
     settle()
     try capture("Search-corner")
@@ -511,6 +588,83 @@ func trace(_ message: String) { print(message) }
     )
   }
 
+  // Apply each change to the same two tiles and a floating window, keeping
+  // the menu bar outside the usable screen just as Region.screens does.
+  @MainActor static func checkSpacingGeometry() {
+    let board = BoardKey(display: "Test", space: 42)
+    let screen = CGRect(x: 0, y: 30, width: 1600, height: 1000)
+    let windows = ["Editor", "Browser", "Messages"].enumerated().map { index, app in
+      TileWindow(
+        id: ID(index + 1), pid: 123, name: WindowName(app: app, bundle: "", title: ""),
+        board: board, frame: CGRect(x: 160, y: 130, width: 600, height: 450),
+        resizable: true, visible: true)
+    }
+    var prefs = Preferences()
+    prefs.gap = 16
+    prefs.edgePadding = EdgePadding(top: 10, right: 6, bottom: 12, left: 8, unit: .pixels)
+    func distance(_ a: CGRect, _ b: CGRect) -> CGFloat {
+      let horizontal = max(a.minX, b.minX) - min(a.maxX, b.maxX)
+      let vertical = max(a.minY, b.minY) - min(a.maxY, b.maxY)
+      return max(horizontal, vertical)
+    }
+    for (layout, direction) in TileLayout.allCases.map({ ($0, PinwheelDirection.clockwise) })
+      + [(.pinwheel, .mirrored)]
+    {
+      var scene = TileSnapshot(
+        areas: [:], windows: windows, owners: [1: 123, 2: 123, 3: 123], focused: 1)
+      var engine = TileEngine(layout: layout, pinwheelDirection: direction)
+      prefs.layout = layout
+      prefs.pinwheelDirection = direction
+      func apply(
+        _ enabled: Bool, _ mode: SpacingMode, _ amount: Int,
+        expected area: CGRect, gap: CGFloat
+      ) {
+        prefs.spacingEnabled = enabled
+        prefs.spacingMode = mode
+        let spacing = prefs.resolvedSpacing(systemMargin: amount)
+        scene.areas[board] = spacing.padding.inset(
+          screen, pointsPerPixel: CGSize(width: 0.5, height: 0.5))
+        engine.gap = spacing.gap
+        let changes = engine.arrange(scene)
+        precondition(changes[3] == nil && engine.targets.count == 2)
+        let a = engine.targets[1]!
+        let b = engine.targets[2]!
+        precondition(a.union(b) == area && distance(a, b) == gap)
+        for index in scene.windows.indices {
+          if let frame = changes[scene.windows[index].id] { scene.windows[index].frame = frame }
+        }
+        precondition(engine.arrange(scene).isEmpty)
+        let preview = LayoutPreview.frames(
+          layout, count: 2, prefs: prefs, spacing: spacing,
+          size: screen.size, displayScale: 2)
+        let first = preview[1]!
+        let second = preview[2]!
+        precondition(distance(first, second) == 2 * gap)
+        if gap == 0 {
+          precondition(first.union(second) == CGRect(origin: .zero, size: screen.size))
+        }
+      }
+      let custom = CGRect(x: 4, y: 35, width: 1593, height: 989)
+      apply(true, .custom, 13, expected: custom, gap: 16)
+      // A spacing change must keep a manual swap, even in mirrored Pinwheel.
+      let original = engine.targets
+      engine.swap(scene.windows[0], with: 2)
+      apply(true, .custom, 13, expected: custom, gap: 16)
+      precondition(engine.targets[1] == original[2] && engine.targets[2] == original[1])
+      apply(false, .custom, 13, expected: screen, gap: 0)
+      apply(true, .macOS, 13, expected: screen.insetBy(dx: 13, dy: 13), gap: 13)
+      apply(true, .macOS, 0, expected: screen, gap: 0)
+      apply(true, .custom, 0, expected: custom, gap: 16)
+      precondition(engine.targets[1] == original[2] && engine.targets[2] == original[1])
+      let largest = LayoutPreview.frames(
+        layout, count: 10, prefs: prefs, spacing: .uniform(EdgePadding.range.upperBound),
+        size: CGSize(width: 224, height: LayoutPreview.height(layout, count: 10)), displayScale: 2)
+      precondition(
+        largest.count == 10, "Missing preview tiles at maximum system spacing in \(layout)")
+    }
+    print("All five layouts preserved swaps and floating windows across spacing changes")
+  }
+
   @MainActor static func checkPreviews() {
     var prefs = Preferences()
     let asymmetric = EdgePadding(top: 0, right: 7, bottom: 80, left: 26, unit: .pixels)
@@ -525,10 +679,11 @@ func trace(_ message: String) { print(message) }
           for scale: CGFloat in [1, 2] {
             for count in 1...10 {
               let size = CGSize(
-                width: layout.pane() == nil ? 224 : 142,
+                width: count <= 4 ? 78 : layout.pane() == nil ? 224 : 142,
                 height: LayoutPreview.height(layout, count: count))
               let frames = LayoutPreview.frames(
-                layout, count: count, prefs: prefs, size: size, displayScale: scale)
+                layout, count: count, prefs: prefs, spacing: prefs.resolvedSpacing(), size: size,
+                displayScale: scale)
               precondition(frames.count == count, "Missing preview tile in \(layout) at \(count)")
               if layout == .pinwheel && count == 4 {
                 precondition(frames[1]!.minX == frames[4]!.minX)
@@ -607,6 +762,13 @@ func trace(_ message: String) { print(message) }
       model.layoutDesktops = [1, 2, 3, 4]
       model.preferences.desktopLayouts = [2: .tall, 3: .wide, 4: .centered]
       try render(DesktopLayoutSettings(model: model) {}, as: "Desktops")
+      try render(PresetPreview(model: model, preset: .vim) {}, as: "Shortcut-preset")
+      for group in ShortcutGroup.quick {
+        let key = group.actions[0]
+        try render(
+          ShortcutRecorder(model: model, key: key, available: { _ in true }) {},
+          as: "Shortcut-recorder-" + key.id)
+      }
     }
     if interactive { print("Primary pane edits, cancel, single apply and reset passed") }
   }
@@ -717,7 +879,7 @@ func trace(_ message: String) { print(message) }
     model.configError = "Invalid file at /Users/private/config.json"
     func sample() -> SupportSummary {
       SupportSummary(
-        model: model, installation: .homebrew, version: "0.6.0",
+        model: model, installation: .homebrew, version: "0.7.0",
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
@@ -729,7 +891,7 @@ func trace(_ message: String) { print(message) }
     precondition(summary.text.contains("Pinwheel direction clockwise"))
     model.preferences.pinwheelDirection = .mirrored
     precondition(sample().text.contains("Pinwheel direction mirrored"))
-    precondition(summary.text.contains("0.6.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
+    precondition(summary.text.contains("0.7.0 · Homebrew") && summary.text.contains("macOS 15.6.1"))
     precondition(summary.text.contains("31 of 32 active · conflicts 1"))
     precondition(
       summary.text.contains("desktop overrides 1") && summary.text.contains("window details 1"))
@@ -799,7 +961,7 @@ func trace(_ message: String) { print(message) }
       let before = model.preferences
       transitions.removeAll()
       let window = NSWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 448, height: 254),
+        contentRect: NSRect(x: 0, y: 0, width: 448, height: 300),
         styleMask: [.titled], backing: .buffered, defer: false)
       window.isReleasedWhenClosed = false
       prepareFixture(window)
@@ -851,7 +1013,16 @@ func trace(_ message: String) { print(message) }
   }
 
   @MainActor static func checkShortcutGroups() {
-    let slots = ShortcutGroup.allCases.flatMap(\.keys)
+    let groups = ShortcutGroup.quick + ShortcutGroup.windows + ShortcutGroup.desktops
+    precondition(groups.count == ShortcutGroup.allCases.count)
+    precondition(Set(groups) == Set(ShortcutGroup.allCases))
+    for group in groups {
+      precondition(group.isQuick ? group.actions.count == 1 : group.actions.count > 1)
+      if group.isQuick {
+        precondition(group.keys.allSatisfy { $0.shortcutTitle() == $0.actionLabel })
+      }
+    }
+    let slots = groups.flatMap(\.keys)
     precondition(slots.map(\.id).sorted() == Hotkey.all.map(\.id).sorted())
     for key in Hotkey.actions {
       precondition(key.actionLabel == key.secondary.actionLabel)

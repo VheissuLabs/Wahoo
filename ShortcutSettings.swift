@@ -65,7 +65,7 @@ struct PresetPreview: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
-    .frame(width: 370).padding(22)
+    .frame(width: 364).padding(20)
   }
 }
 
@@ -99,37 +99,26 @@ enum ShortcutGroup: String, CaseIterable {
   var actions: [Hotkey] { Hotkey.actions.filter { ShortcutGroup($0) == self } }
   var keys: [Hotkey] { actions.flatMap { [$0, $0.secondary] } }
 
-  var symbol: String {
+  var legend: String {
     switch self {
-    case .desktop: "rectangle.3.group"
-    case .move: "rectangle.portrait.and.arrow.forward"
-    case .focus: "scope"
-    case .app: "gearshape"
-    case .swap: "arrow.left.arrow.right"
-    case .stack: "square.split.2x1"
-    case .toggle: "macwindow.on.rectangle"
-    case .resize: "arrow.up.left.and.arrow.down.right"
-    case .changes: "rectangle.3.group.fill"
-    case .display: "display.2"
-    case .layouts: "rectangle.split.2x2"
-    }
-  }
-
-  var legend: [String] {
-    switch self {
-    case .desktop: ["⌘", "1–9"]
-    case .move: ["⇧", "⌘", "1–9"]
-    case .focus: ["⌥", "H J K L", "← ↓ ↑ →"]
-    case .swap: ["⇧", "⌥", "H", "J", "K", "L"]
-    case .toggle: ["⇧", "⌥", "Space"]
-    case .stack: ["⌃", "⌥", "⇧", "H", "L"]
-    case .resize, .changes, .display, .layouts, .app: ["Unassigned"]
+    case .desktop: "⌘ 1–9"
+    case .move: "⇧⌘ 1–9"
+    case .focus: "⌥ H J K L    ·    ⌥ ← ↓ ↑ →"
+    case .swap: "⌥⇧ H J K L"
+    case .stack: "⌃⌥⇧ H L"
+    case .toggle, .resize, .changes, .display, .layouts, .app: "Unassigned"
     }
   }
 }
 
 extension Hotkey {
   var slotLabel: String { isSecondary ? "Secondary" : "Primary" }
+
+  func shortcutTitle(separator: String = " · ") -> String {
+    let group = ShortcutGroup(self)
+    return group.isQuick ? actionLabel : group.rawValue + separator + actionLabel
+  }
+
   var actionLabel: String {
     switch command {
     case .settings: "Open Settings"
@@ -146,54 +135,19 @@ extension Hotkey {
   }
 }
 
-private struct ShortcutHeading: View {
-  let group: ShortcutGroup
-  let open: Bool
-  let assigned: Int
-  let enabled: Int
-  let conflict: Bool
-  let legend: [String]
+// A single action goes directly in the two-column editor. Only groups
+// with more than one action need a disclosure or a group switch.
+extension ShortcutGroup {
+  static let quick: [Self] = [.toggle, .app]
+  static let windows: [Self] = [.focus, .swap, .stack, .resize, .changes, .layouts]
+  static let desktops: [Self] = [.desktop, .move, .display]
+  var isQuick: Bool { Self.quick.contains(self) }
 
-  var body: some View {
-    HStack(spacing: 9) {
-      Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-        .rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(.secondary)
-        .frame(width: 10)
-      Image(systemName: group.symbol).font(.system(size: 14, weight: .medium))
-        .foregroundStyle(Color.accentColor).frame(width: 19)
-      Text(group.rawValue).fontWeight(open ? .semibold : .regular)
-      if conflict {
-        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-          .help("A shortcut in this group is already in use")
-      }
-      if enabled > 0 && enabled < assigned {
-        Text("\(enabled)/\(assigned)").font(.caption).foregroundStyle(.secondary)
-      }
-      Spacer(minLength: 2)
-      if assigned == 0 {
-        Text(open ? "Unassigned" : "Assign shortcuts")
-          .font(.callout.weight(.medium))
-          .foregroundStyle(open ? Color.secondary : Color.accentColor)
-      } else {
-        ShortcutLegend(legend: legend).opacity(enabled == 0 ? 0.62 : 1)
-      }
-    }.frame(minHeight: 42).contentShape(Rectangle())
-  }
-}
-
-private struct ShortcutLegend: View {
-  let legend: [String]
-  var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 3) {
-        ForEach(Array(legend.enumerated()), id: \.offset) { _, key in
-          Text(key).font(.system(size: 12, weight: .medium, design: .rounded))
-            .padding(.horizontal, 5).frame(minWidth: 22, minHeight: 22)
-            .background(SettingsSurface.canvas, in: RoundedRectangle(cornerRadius: 5))
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.13)))
-        }
-      }.fixedSize()
-      Text("Custom").font(.callout).foregroundStyle(.secondary)
+  var hint: String? {
+    switch self {
+    case .stack: "With three Pinwheel tiles, place the focused tile at the bottom of either column."
+    case .layouts: "Desktops with their own layout keep it when you change the default."
+    default: nil
     }
   }
 }
@@ -202,64 +156,70 @@ struct ShortcutSettings: View {
   @ObservedObject var model: SettingsModel
   @Environment(\.settingsTarget) private var target
   @State private var expanded: Set<ShortcutGroup> = []
-  @State private var hover: ShortcutGroup?
   @State private var editing: Hotkey?
   @State private var preset: ShortcutPreset?
   private var disabled: Set<String> { model.preferences.disabledKeys }
-  private var missing: [Int] {
-    model.missingDesktopKeys
-  }
+  private var missing: [Int] { model.missingDesktopKeys }
+
   var body: some View {
-    PaneHeader("Shortcuts") {
-      Text(
-        model.paused
-          ? "Paused" : "\(model.activeKeys) of \(model.preferences.assignedKeys.count) active"
-      )
-      .foregroundStyle(.secondary).monospacedDigit()
-      Menu("Presets") {
-        ForEach(ShortcutPreset.allCases) { choice in
-          Button(choice.rawValue + "…") { preset = choice }
-        }
-        Divider()
-        Button("Reset Keys") { model.preferences.shortcuts = [:] }
-          .disabled(model.preferences.shortcuts.isEmpty)
-        Button("Enable All") { model.preferences.disabledKeys = [] }
-          .disabled(disabled.isEmpty)
-      }.fixedSize().settingsTarget(.presets)
-    }
-    SettingsScroll(spacing: 16) {
-      if !model.conflicts.isEmpty {
-        PreferenceBox {
-          PreferenceRow("Already in use", model.conflicts.joined(separator: "   ")) {
-            Button("Retry") { model.retry?() }
+    GeometryReader { proxy in
+      let width = min(172, max(126, (proxy.size.width - 268) / 2))
+      Form {
+        Section {
+          HStack {
+            Text(
+              model.paused
+                ? "Shortcuts paused"
+                : "\(model.activeKeys) of \(model.preferences.assignedKeys.count) shortcuts active"
+            )
+            .monospacedDigit()
+            Spacer()
+            presets
+          }.settingsTarget(.presets)
+          if !model.conflicts.isEmpty {
+            HStack {
+              SettingsWarning("Already in use  " + model.conflicts.joined(separator: "   "))
+              Spacer()
+              Button("Retry") { model.retry?() }
+            }
           }
         }
-      }
-      Text(
-        "Each action can have two shortcuts. Open a group to record or disable either one."
-      )
-      .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      PreferenceBox {
-        ForEach(ShortcutGroup.allCases, id: \.self) { group in
-          if group != .desktop { Divider() }
-          VStack(spacing: 0) { row(group) }.settingsTarget(.shortcut(group))
+        Section {
+          ForEach(ShortcutGroup.quick, id: \.self) { group in
+            if let key = group.actions.first {
+              action(key, width: width).settingsTarget(.shortcut(group))
+            }
+          }
+          ForEach(ShortcutGroup.windows + ShortcutGroup.desktops, id: \.self) { group in
+            shortcuts(group, width: width)
+          }
+        } header: {
+          HStack(spacing: 8) {
+            Text("Action").accessibilityAddTraits(.isHeader)
+            Spacer()
+            Text("Primary").frame(width: width).accessibilityAddTraits(.isHeader)
+            Text("Secondary").frame(width: width).accessibilityAddTraits(.isHeader)
+          }
+        }
+        Section {
+          LabeledContent {
+            Button("Keyboard Settings…", action: SetupSettings.openKeyboardSettings)
+          } label: {
+            Text("Mission Control")
+            Text(
+              model.desktopNumbers.isEmpty
+                ? "Switch to an ordinary desktop to check your keys."
+                : missing.isEmpty
+                  ? "Control–number is ready for your current desktops."
+                  : "Enable Switch to Desktop for \(missing.map(String.init).joined(separator: ", ")) under Keyboard Shortcuts → Mission Control."
+            )
+          }.settingsTarget(.missionControl)
         }
       }
-      PreferenceBox {
-        PreferenceRow(
-          "Mission Control",
-          model.desktopNumbers.isEmpty
-            ? "Switch to an ordinary desktop to check your keys."
-            : missing.isEmpty
-              ? "Control–number is ready for your current desktops."
-              : "Enable Switch to Desktop for \(missing.map(String.init).joined(separator: ", ")) under Keyboard Shortcuts → Mission Control."
-        ) {
-          Button("Keyboard Settings…", action: SetupSettings.openKeyboardSettings)
-        }
-      }.settingsTarget(.missionControl)
+      .formStyle(.grouped)
     }
     .onChange(of: target, initial: true) {
-      if case .shortcut(let group) = target { expanded.insert(group) }
+      if case .shortcut(let group) = target, !group.isQuick { expanded.insert(group) }
     }
     .sheet(item: $editing) { key in
       ShortcutRecorder(model: model, key: key) { editing = nil }
@@ -269,134 +229,195 @@ struct ShortcutSettings: View {
     }
   }
 
-  @ViewBuilder private func row(_ group: ShortcutGroup) -> some View {
-    let keys = group.keys
-    let assigned = keys.filter { model.preferences.binding(for: $0) != nil }
-    let enabled = assigned.filter { !disabled.contains($0.id) }.count
-    let customized = keys.contains { model.preferences.shortcuts[$0.id] != nil }
-    let legend =
-      customized ? keys.compactMap { model.preferences.binding(for: $0)?.label } : group.legend
-    let open = expanded.contains(group)
+  private var presets: some View {
+    Menu("Presets") {
+      ForEach(ShortcutPreset.allCases) { choice in
+        Button(choice.rawValue + "…") { preset = choice }
+      }
+      Divider()
+      Button("Reset Keys") { model.preferences.shortcuts = [:] }.disabled(
+        model.preferences.shortcuts.isEmpty)
+      Button("Enable All") { model.preferences.disabledKeys = [] }.disabled(disabled.isEmpty)
+    }.fixedSize()
+  }
+
+  private func shortcuts(_ group: ShortcutGroup, width: CGFloat) -> some View {
+    let open = Binding(
+      get: { expanded.contains(group) },
+      set: { show in
+        if show { expanded.insert(group) } else { expanded.remove(group) }
+      })
+    let assigned = group.keys.filter { model.preferences.binding(for: $0) != nil }
+    let enabledCount = assigned.filter { !disabled.contains($0.id) }.count
     let conflict = assigned.contains {
       model.conflicts.contains(model.preferences.shortcuts[$0.id]?.label ?? $0.name)
     }
-    HStack(spacing: 12) {
-      Button {
-        if open { expanded.remove(group) } else { expanded.insert(group) }
-      } label: {
-        ShortcutHeading(
-          group: group, open: open, assigned: assigned.count, enabled: enabled,
-          conflict: conflict, legend: legend)
-      }.buttonStyle(.plain)
-        .onHover { hover = $0 ? group : nil }
-        .accessibilityLabel(group.rawValue + " " + legend.joined(separator: " "))
-        .accessibilityValue(open ? "Expanded" : "Collapsed")
-        .accessibilityHint(
-          conflict ? "A shortcut is already in use" : "Show or hide individual shortcuts"
-        )
+    let custom = assigned.contains { model.preferences.shortcuts[$0.id] != nil }
+    let summary =
+      enabledCount < assigned.count
+      ? "\(enabledCount) of \(assigned.count) on"
+      : custom ? "\(assigned.count) assigned" : group.legend
+    // Keep the switch and editors outside the disclosure label. SwiftUI
+    // combines interactive descendants of a label into the triangle's AX node.
+    return Group {
+      HStack(spacing: 12) {
+        DisclosureGroup(isExpanded: open) {
+          EmptyView()
+        } label: {
+          HStack(spacing: 10) {
+            Text(group.rawValue).layoutPriority(1)
+            Spacer(minLength: 0)
+            if conflict {
+              Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                .help("A shortcut in this group is already in use")
+            }
+            if !open.wrappedValue {
+              Text(summary).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+            }
+          }
+        }
         .accessibilityIdentifier("expand." + group.rawValue)
-      if !assigned.isEmpty { toggle(assigned, title: group.rawValue) }
+        .accessibilityAction { open.wrappedValue.toggle() }
+        if !assigned.isEmpty {
+          let selection = enabled(assigned)
+          Toggle(group.rawValue, isOn: selection)
+            .labelsHidden().toggleStyle(.switch)
+            .accessibilityAction { selection.wrappedValue.toggle() }
+            .help("Enable or disable all assigned shortcuts in this group")
+        }
+      }.settingsTarget(.shortcut(group))
+      if open.wrappedValue {
+        if let hint = group.hint {
+          Text(hint).font(.callout).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true).padding(.leading, 20)
+        }
+        ForEach(group.actions) { key in
+          action(key, width: width).padding(.leading, 20)
+        }
+      }
     }
-    .background(
-      Color.primary.opacity(hover == group ? 0.04 : 0),
-      in: RoundedRectangle(cornerRadius: 7))
-    if open { actions(group) }
   }
 
-  @ViewBuilder private func actions(_ group: ShortcutGroup) -> some View {
-    if group == .layouts {
-      Text("Desktops with their own layout keep it when you change the default.")
-        .font(.callout).foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 47).padding(.bottom, 6)
+  private func action(_ key: Hotkey, width: CGFloat) -> some View {
+    HStack(spacing: 8) {
+      Text(key.actionLabel).fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 0)
+      bindingButton(key).frame(width: width)
+      bindingButton(key.secondary).frame(width: width)
     }
-    if group == .stack {
-      Text(
-        "With three Pinwheel tiles, put the focused tile below another window on the chosen side."
-      )
-      .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 47).padding(.bottom, 6)
-    }
-    VStack(spacing: 8) {
-      HStack(spacing: 12) {
-        Spacer()
-        Text("Primary").frame(width: 130)
-        Text("Secondary").frame(width: 130)
-      }
-      .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-      ForEach(group.actions) { key in
-        HStack(spacing: 12) {
-          Text(key.actionLabel).fixedSize(horizontal: false, vertical: true)
-          Spacer(minLength: 0)
-          bindingButton(key)
-          bindingButton(key.secondary)
-        }
-        .frame(minHeight: 28)
-      }
-    }
-    .padding(.leading, 28).padding(.bottom, 13)
   }
 
   private func bindingButton(_ key: Hotkey) -> some View {
-    let group = ShortcutGroup(key)
-    let binding = model.preferences.binding(for: key)
-    let label = binding.map { _ in model.preferences.shortcuts[key.id]?.label ?? key.name }
-    let conflict = label.map { model.conflicts.contains($0) } ?? false
-    let action = group.rawValue + " " + key.actionLabel
+    // The display order is the same as the recorder. Check conflicts
+    // against the registration label, including legacy modifier order.
+    let label = model.preferences.binding(for: key)?.label
+    let action = key.shortcutTitle(separator: " ")
     let title = key.isSecondary ? "Secondary " + action : action
-    return HStack(spacing: 7) {
-      Button {
-        editing = key
-      } label: {
-        if let label {
-          // Keep the actual key visible even with four modifiers and a warning.
-          ViewThatFits(in: .horizontal) {
-            Text(label).fixedSize()
-            Text(label).font(.caption).fixedSize()
-            let modifiers = label.prefix { "⌃⌥⇧⌘".contains($0) }
-            VStack(spacing: 0) {
-              if !modifiers.isEmpty { Text(modifiers) }
-              Text(label.dropFirst(modifiers.count)).lineLimit(1).minimumScaleFactor(0.75)
-            }.font(.caption)
-          }.monospacedDigit().frame(maxWidth: .infinity)
-        } else if key.isSecondary {
-          Label("Add", systemImage: "plus").foregroundStyle(Color.accentColor)
-            .frame(maxWidth: .infinity)
-        } else {
-          Text("Record…").frame(maxWidth: .infinity)
-        }
+    let conflict =
+      label != nil
+      && model.conflicts.contains(model.preferences.shortcuts[key.id]?.label ?? key.name)
+    return ShortcutBinding(
+      key: key, label: label, title: title, conflict: conflict,
+      enabled: enabled([key]), edit: { editing = key })
+  }
+
+  private func enabled(_ keys: [Hotkey]) -> Binding<Bool> {
+    let ids = Set(keys.map(\.id))
+    return Binding(
+      get: { !ids.isSubset(of: disabled) },
+      set: { on in
+        model.preferences.disabledKeys = on ? disabled.subtracting(ids) : disabled.union(ids)
+      })
+  }
+}
+
+// Prefer individual keycaps. Fit rare four-modifier and keypad shortcuts
+// without cutting off the key at the end of the combination.
+private struct Keycaps: View {
+  let label: String
+
+  var body: some View {
+    let modifiers = label.prefix { "⌃⌥⇧⌘".contains($0) }
+    let name = String(label.dropFirst(modifiers.count))
+    let keys = modifiers.map(String.init) + [name]
+    ViewThatFits(in: .horizontal) {
+      sequence(keys, compact: false)
+      sequence(keys, compact: true)
+      cap(Text(label).font(.callout.weight(.medium))).fixedSize()
+      cap(
+        VStack(spacing: 0) {
+          if !modifiers.isEmpty { Text(modifiers) }
+          Text(name).lineLimit(1).minimumScaleFactor(0.75)
+        }.font(.caption)
+      )
+    }
+  }
+
+  private func sequence(_ keys: [String], compact: Bool) -> some View {
+    HStack(spacing: 3) {
+      ForEach(keys, id: \.self) { key in
+        cap(Text(key), compact: compact)
       }
-      .overlay(alignment: .topLeading) {
-        if conflict {
-          Image(systemName: "exclamationmark.triangle.fill")
-            .font(.caption).foregroundStyle(.orange)
-            .background(.background, in: Circle()).offset(x: -6, y: -5)
-            .allowsHitTesting(false).accessibilityHidden(true)
-        }
+    }
+    .font(compact ? .callout : .body)
+    .fixedSize()
+  }
+
+  private func cap(_ content: some View, compact: Bool = false) -> some View {
+    content.padding(.horizontal, compact ? 3 : 5).padding(.vertical, 2)
+      .frame(minWidth: compact ? 18 : 22, minHeight: 21)
+      .background(Color(nsColor: .controlColor), in: RoundedRectangle(cornerRadius: 4))
+      .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(.separator))
+  }
+}
+
+private struct ShortcutBinding: View {
+  let key: Hotkey
+  let label: String?
+  let title: String
+  let conflict: Bool
+  @Binding var enabled: Bool
+  let edit: () -> Void
+
+  private var helpText: String {
+    if conflict, let label { return "\(label) is already in use" }
+    let action = "Record the \(key.slotLabel.lowercased()) shortcut for \(key.shortcutTitle())"
+    return [label, action].compactMap { $0 }.joined(separator: " · ")
+  }
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if label != nil {
+        Toggle(title, isOn: $enabled)
+          .labelsHidden().toggleStyle(.checkbox)
+          .help(
+            "Enable or disable the \(key.slotLabel.lowercased()) shortcut for \(key.shortcutTitle())"
+          )
       }
+      Button(action: edit) {
+        Group {
+          if let label {
+            Keycaps(label: label)
+              .foregroundStyle(enabled ? Color.primary : Color.secondary)
+          } else {
+            Image(systemName: "plus.circle")
+              .font(.title3).foregroundStyle(.secondary)
+              .frame(minWidth: 44)
+          }
+        }
+        .frame(minHeight: 24).contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
       .accessibilityLabel("Change " + title)
       .accessibilityValue((label ?? "Unassigned") + (conflict ? ", in use" : ""))
       .accessibilityIdentifier("shortcut." + key.id)
-      .help(
-        conflict
-          ? "\(label ?? "") is already in use"
-          : [label, "Record the \(key.slotLabel.lowercased()) shortcut for \(key.actionLabel)"]
-            .compactMap { $0 }.joined(separator: " · "))
-      if binding != nil {
-        toggle([key], title: title).controlSize(.small)
+      .accessibilityHint(Text("Record the \(key.slotLabel.lowercased()) shortcut"))
+      .help(helpText)
+      if conflict {
+        Image(systemName: "exclamationmark.triangle.fill")
+          .foregroundStyle(.orange).help(helpText)
       }
-    }.frame(width: 130)
-  }
-
-  private func toggle(_ keys: [Hotkey], title: String) -> some View {
-    let group = Set(keys.map(\.id))
-    return Toggle(
-      title,
-      isOn: Binding(
-        get: { !group.isSubset(of: disabled) },
-        set: { on in
-          model.preferences.disabledKeys = on ? disabled.subtracting(group) : disabled.union(group)
-        })
-    ).labelsHidden().toggleStyle(.switch)
+    }
   }
 }
 
@@ -413,41 +434,55 @@ struct ShortcutRecorder: View {
   @State private var error: String?
 
   private var current: KeyChord? { model.preferences.binding(for: key) }
-  private var title: String {
-    let group = ShortcutGroup(key)
-    return group == .toggle ? key.actionLabel : "\(group.rawValue) · \(key.actionLabel)"
+  private var guidance: String {
+    if let current {
+      if let standard = key.chord, standard != current {
+        return "Current \(current.label)     Default \(standard.label)"
+      }
+      return "Current shortcut  \(current.label)"
+    }
+    return "Use Control, Option or Command with a key, or press a function key."
   }
 
   var body: some View {
-    VStack(spacing: 14) {
-      VStack(spacing: 4) {
-        Text(title).font(.headline)
+    VStack(alignment: .leading, spacing: 16) {
+      VStack(alignment: .leading, spacing: 4) {
+        Text(key.shortcutTitle()).font(.headline).accessibilityAddTraits(.isHeader)
         Text(key.slotLabel + " shortcut").font(.callout).foregroundStyle(.secondary)
       }
-      Text(clearing ? "Unassigned" : (candidate?.label ?? "Press a shortcut"))
-        .font(.system(size: 18, weight: .medium, design: .rounded))
-        .foregroundStyle(candidate == nil ? Color.secondary : Color.primary)
-        .frame(maxWidth: .infinity, minHeight: 56)
-        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor))
-      if let error = error ?? model.configError {
-        Text(error).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-      } else {
-        Text(
-          "Current \(current?.label ?? "Unassigned")   ·   Default \(key.chord?.label ?? "Unassigned")"
-        )
-        .font(.callout).foregroundStyle(.secondary)
+      VStack(spacing: 9) {
+        GroupBox {
+          Group {
+            if clearing {
+              Text("Unassigned").foregroundStyle(.secondary)
+            } else if let candidate {
+              Keycaps(label: candidate.label)
+                .accessibilityElement(children: .ignore).accessibilityLabel(candidate.label)
+            } else {
+              Label("Press a shortcut", systemImage: "keyboard").foregroundStyle(.secondary)
+            }
+          }
+          .font(.body)
+          .frame(maxWidth: .infinity, minHeight: 46)
+        }
+        if let error = error ?? model.configError {
+          Label(error, systemImage: "exclamationmark.triangle.fill")
+            .foregroundStyle(.orange)
+        } else {
+          Text(guidance).foregroundStyle(.secondary)
+        }
       }
+      .font(.callout).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
       HStack {
         if let standard = key.chord {
           Button("Restore Default") { offer(standard) }
-            .disabled(current == standard && candidate == nil)
-        } else {
+            .disabled((candidate ?? current) == standard)
+        } else if current != nil {
           Button("Clear Shortcut") {
             candidate = nil
             error = nil
             clearing = true
-          }.disabled(current == nil)
+          }.disabled(clearing)
         }
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -464,9 +499,8 @@ struct ShortcutRecorder: View {
           !clearing && (candidate == nil || candidate == current))
       }
     }
-    .multilineTextAlignment(.center)
-    .frame(width: 368)
-    .padding(22)
+    .frame(width: 372)
+    .padding(20)
     .onAppear { start() }
     .onDisappear { stop() }
     .onReceive(
@@ -487,7 +521,7 @@ struct ShortcutRecorder: View {
         error = "The \(owner.slotLabel.lowercased()) shortcut already uses \(value.label)."
       } else {
         error =
-          "Already assigned to \(ShortcutGroup(owner).rawValue) · \(owner.actionLabel) (\(owner.slotLabel.lowercased()))."
+          "Already assigned to \(owner.shortcutTitle()) (\(owner.slotLabel.lowercased()))."
       }
     } else if value != current && !available(value) {
       error = "macOS or another app is using \(value.label). Try a different shortcut."

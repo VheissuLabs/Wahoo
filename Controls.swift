@@ -219,7 +219,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if tiler == nil {
       tiler = Tiler(
         access: WindowAccess(), rules: rules, layout: preferences.layout,
-        gap: CGFloat(preferences.gap), desktopLayouts: preferences.desktopLayouts,
+        gap: state.spacing.gap, desktopLayouts: preferences.desktopLayouts,
         primaryPanes: preferences.primaryPanes,
         pinwheelDirection: preferences.pinwheelDirection,
         recoverPaneSizes: Preferences.layoutOverride() == nil)
@@ -267,18 +267,26 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     {
       refreshFocus()
     }
-    guard let service = tiler,
-      old.layout != next.layout || old.gap != next.gap || old.screenPadding != next.screenPadding
+    guard tiler != nil,
+      old.layout != next.layout
+        || old.resolvedSpacing(systemMargin: state.systemMargin) != state.spacing
         || old.desktopLayouts != next.desktopLayouts || old.primaryPanes != next.primaryPanes
         || old.pinwheelDirection != next.pinwheelDirection
     else { return }
+    updateLayout()
+    if old.layout != next.layout { report("Wahoo · \(next.layout.rawValue)") }
+  }
+
+  private func updateLayout() {
+    guard let service = tiler else { return }
     cancelDrag()
+    let next = preferences
+    let gap = state.spacing.gap
     queue.async {
       service.select(
-        next.layout, gap: CGFloat(next.gap), desktopLayouts: next.desktopLayouts,
+        next.layout, gap: gap, desktopLayouts: next.desktopLayouts,
         primaryPanes: next.primaryPanes, pinwheelDirection: next.pinwheelDirection)
     }
-    if old.layout != next.layout { report("Wahoo · \(next.layout.rawValue)") }
     schedule()
   }
 
@@ -537,7 +545,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     bannerID += 1
     trace("Desktop \(number) move=\(move)")
     let front = NSWorkspace.shared.frontmostApplication
-    let screens = preferences.screens
+    let screens = state.spacing.screens
     queue.async {
       let layout = { _ = service.scan(screens, force: true) }
       let result =
@@ -581,6 +589,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
       self?.checkAccess()
       if let self, self.mouseDown == nil, self.pendingDrag == nil {
+        if self.state.refreshSystemMargin() { self.updateLayout() }
         self.focusIndicator.refreshCoveringFrames()
       }
       self?.schedule(force: false)
@@ -698,7 +707,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       if self.mouseDown != nil, let event = CGEvent(source: nil) {
         _ = self.mouseReleased(at: event.location, option: event.flags.contains(.maskAlternate))
       }
-      let screens = self.preferences.screens
+      let screens = self.state.spacing.screens
       let force = self.forceScan
       let drag = self.pendingDrag
       self.forceScan = false
@@ -746,7 +755,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       completion?("Wahoo is busy. Try again.")
       return
     }
-    let screens = preferences.screens
+    let screens = state.spacing.screens
     queue.async {
       let result = service.scan(screens, force: true, action: action, expected: expected)
       DispatchQueue.main.async {

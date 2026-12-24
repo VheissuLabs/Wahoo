@@ -38,48 +38,29 @@ struct RuleSettings: View {
   }
 
   var body: some View {
-    PaneHeader("Window Rules") {
-      HStack(spacing: 6) {
-        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-        TextField("Filter apps or titles", text: $query).textFieldStyle(.plain)
-          .accessibilityLabel("Filter apps or titles")
-          .onExitCommand { query = "" }
-        if !query.isEmpty {
-          Button {
-            query = ""
+    Form {
+      Section {
+        HStack(spacing: 12) {
+          RuleFilter(text: $query)
+          Menu {
+            Button("Choose Application…") { chooseApp() }
+            if !running.isEmpty {
+              Divider()
+              ForEach(running) { app in
+                Button(app.name) { adding = app }
+              }
+            }
           } label: {
-            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-          }
-          .buttonStyle(.plain).accessibilityLabel("Clear search")
-        }
+            Label("Add Rule", systemImage: "plus")
+          }.fixedSize().disabled(!model.rulesReadable)
+            .help("Choose a running app or browse for another application")
+        }.settingsTarget(.rules)
+        if let error = model.ruleError ?? pickerError { SettingsWarning(error) }
+      } footer: {
+        Text("Windows tile by default. An exact title takes priority over an app rule.")
       }
-      .padding(.horizontal, 9).frame(width: 174, height: 26)
-      .background(SettingsSurface.panel, in: Capsule())
-      .overlay(Capsule().strokeBorder(SettingsSurface.border))
-      Menu {
-        Button("Choose Application…") { chooseApp() }
-        if !running.isEmpty {
-          Divider()
-          ForEach(running) { app in
-            Button(app.name) { adding = app }
-          }
-        }
-      } label: {
-        Label("Add Rule", systemImage: "plus")
-      }.fixedSize().disabled(!model.rulesReadable)
-        .help("Choose a running app or browse for another application")
-        .settingsTarget(.rules)
-    }
-    SettingsScroll(spacing: 16) {
-      if let error = model.ruleError ?? pickerError {
-        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-      }
-      Text(
-        "Windows tile by default. An exact title takes priority over an app rule."
-      )
-      .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      if !custom.isEmpty { rows("Your rules", custom, builtIn: false) }
-      if !builtIns.isEmpty { rows("Floats by default", builtIns, builtIn: true) }
+      if !custom.isEmpty { rows("Your Rules", custom, builtIn: false) }
+      if !builtIns.isEmpty { rows("Floats by Default", builtIns, builtIn: true) }
       if custom.isEmpty && builtIns.isEmpty {
         ContentUnavailableView {
           Label("No matching rules", systemImage: "magnifyingglass")
@@ -87,42 +68,37 @@ struct RuleSettings: View {
           Text("Filter by app name, bundle ID or window title.")
         } actions: {
           Button("Clear Filter") { query = "" }
-        }.padding(.top, 54)
+        }
       }
-      if query.isEmpty {
-        Text(
-          "Settings and Preferences windows usually float. Fixed-size windows stay outside the layout."
-        )
-        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }.formStyle(.grouped)
+      .onAppear { updateApps() }
+      .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) {
+        _ in
+        updateApps()
       }
-    }
-    .onAppear { updateApps() }
-    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-      updateApps()
-    }
-    .sheet(item: $adding) { target in
-      AddRuleSheet(target: target, rules: model.rules) { rule in
-        query = ""
-        model.setRule?(rule, false)
+      .sheet(item: $adding) { target in
+        AddRuleSheet(target: target, rules: model.rules) { rule in
+          query = ""
+          model.setRule?(rule, false)
+        }
       }
-    }
   }
 
   private func rows(_ header: String, _ list: [PlacementRule], builtIn: Bool) -> some View {
-    VStack(alignment: .leading, spacing: 9) {
-      HStack {
-        SectionLabel(header)
-        Text("\(list.count)").font(.callout.weight(.medium)).monospacedDigit().foregroundStyle(
-          .secondary)
-      }
-      PreferenceBox {
-        ForEach(Array(list.enumerated()), id: \.element.identity) { index, rule in
-          if index > 0 { Divider() }
-          RuleRow(
-            rule: rule, builtIn: builtIn, saved: model.rules.entries.contains(rule),
-            edit: { rule, remove in model.setRule?(rule, remove) })
-        }
+    Section {
+      ForEach(list, id: \.identity) { rule in
+        RuleRow(
+          rule: rule, builtIn: builtIn, saved: model.rules.entries.contains(rule),
+          edit: { rule, remove in model.setRule?(rule, remove) })
       }.disabled(!model.rulesReadable)
+    } header: {
+      Text(header)
+    } footer: {
+      if builtIn && query.isEmpty {
+        Text(
+          "Settings and Preferences windows usually float. Fixed-size windows stay outside the layout."
+        )
+      }
     }
   }
 
@@ -155,6 +131,34 @@ struct RuleSettings: View {
   }
 }
 
+// Filter this pane independently of the sidebar's settings search.
+private struct RuleFilter: NSViewRepresentable {
+  @Binding var text: String
+
+  final class Coordinator: NSObject, NSSearchFieldDelegate {
+    let query: Binding<String>
+    init(_ query: Binding<String>) { self.query = query }
+    func controlTextDidChange(_ notification: Notification) {
+      if let field = notification.object as? NSSearchField {
+        query.wrappedValue = field.stringValue
+      }
+    }
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator($text) }
+  func makeNSView(context: Context) -> NSSearchField {
+    let field = NSSearchField()
+    field.placeholderString = "Filter apps or titles"
+    field.setAccessibilityLabel("Filter apps or titles")
+    field.delegate = context.coordinator
+    field.maximumRecents = 0
+    return field
+  }
+  func updateNSView(_ view: NSSearchField, context: Context) {
+    if view.stringValue != text { view.stringValue = text }
+  }
+}
+
 extension PlacementRule {
   fileprivate var identity: [String] { [key] + (title.map { [$0] } ?? []) }
 }
@@ -168,7 +172,7 @@ private struct RuleRow: View {
     HStack(spacing: 11) {
       ApplicationIcon(bundle: rule.key)
       VStack(alignment: .leading, spacing: 2) {
-        Text(rule.app).fontWeight(.medium).lineLimit(1)
+        Text(rule.app).lineLimit(1)
         if let title = rule.title {
           Text(title).lineLimit(1).truncationMode(.middle).font(.callout).foregroundStyle(
             .secondary
@@ -183,7 +187,7 @@ private struct RuleRow: View {
           Image(systemName: builtIn ? "arrow.counterclockwise" : "minus.circle")
             .frame(width: 19, height: 20)
         }
-        .buttonStyle(.plain).foregroundStyle(.secondary)
+        .buttonStyle(.borderless)
         .help(builtIn ? "Restore default" : "Remove rule")
         .accessibilityLabel((builtIn ? "Restore default for " : "Remove rule for ") + rule.app)
 
@@ -203,7 +207,7 @@ private struct RuleRow: View {
       }
       .labelsHidden().pickerStyle(.segmented).frame(width: 120)
     }
-    .padding(.vertical, 8).frame(minHeight: 45)
+
   }
 }
 
@@ -215,12 +219,9 @@ private struct ApplicationIcon: View {
       if let icon {
         Image(nsImage: icon).resizable()
       } else {
-        Image(systemName: "macwindow").font(.system(size: 13, weight: .medium))
-          .foregroundStyle(.secondary)
-          .frame(width: 22, height: 22)
-          .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+        Image(systemName: "macwindow").font(.title3).foregroundStyle(.secondary)
       }
-    }.frame(width: 26, height: 26).accessibilityHidden(true)
+    }.frame(width: 23, height: 23).accessibilityHidden(true)
       .task(id: bundle) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else {
           return
@@ -238,26 +239,35 @@ private struct AddRuleSheet: View {
   @State private var exact = false
   @State private var title = ""
   @State private var placement = Placement.float
+  @FocusState private var editingTitle: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       HStack(spacing: 10) {
         ApplicationIcon(bundle: target.key)
-        Text(target.name).font(.title2.bold()).lineLimit(1)
+        Text(target.name).font(.headline).lineLimit(1)
       }
-      Picker("Match", selection: $exact) {
-        Text("All windows").tag(false)
-        Text("Exact title").tag(true)
-      }.pickerStyle(.segmented)
-      if exact {
-        TextField("Window title", text: $title)
-        Text("Wahoo saves this title locally. Match capitalization and spacing exactly.")
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      }
-      Picker("Placement", selection: $placement) {
-        Text("Float").tag(Placement.float)
-        Text("Tile").tag(Placement.tile)
-      }.pickerStyle(.segmented)
+      Form {
+        Picker("Match", selection: $exact) {
+          Text("All windows").tag(false)
+          Text("Exact title").tag(true)
+        }.pickerStyle(.segmented)
+        if exact {
+          TextField("Window title", text: $title)
+            .textFieldStyle(.roundedBorder)
+            .focused($editingTitle)
+          LabeledContent("") {
+            Text("Wahoo stores this title locally. Match capitalization and spacing exactly.")
+              .font(.callout).foregroundStyle(.secondary).fixedSize(
+                horizontal: false, vertical: true)
+          }
+        }
+        Picker("Placement", selection: $placement) {
+          Text("Float").tag(Placement.float)
+          Text("Tile").tag(Placement.tile)
+        }.pickerStyle(.segmented)
+      }.formStyle(.columns)
+        .onChange(of: exact) { editingTitle = exact }
       HStack {
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -269,7 +279,7 @@ private struct AddRuleSheet: View {
         }.keyboardShortcut(.defaultAction).disabled(exact && title.isEmpty)
       }
     }
-    .frame(width: 340).padding(24)
+    .frame(width: 356).padding(20)
     .onAppear {
       let name = WindowName(app: target.name, bundle: target.key, title: "")
       placement =

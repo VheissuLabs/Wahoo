@@ -16,8 +16,11 @@ struct ConfigurationTransfer: View {
           panel.canChooseDirectories = false
           panel.allowsMultipleSelection = false
           panel.prompt = "Review"
-          guard panel.runModal() == .OK, let source = panel.url else { return }
-          prepare(from: source)
+          guard let window = NSApp.keyWindow else { return }
+          panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let source = panel.url else { return }
+            prepare(from: source)
+          }
         }.disabled(!model.rulesReadable || model.configError != nil)
         Button("Export…") { export() }.disabled(!model.rulesReadable)
         Spacer()
@@ -31,10 +34,9 @@ struct ConfigurationTransfer: View {
         Label("Exported \(exported)", systemImage: "checkmark.circle").font(.callout)
           .foregroundStyle(.secondary)
       }
-    }.padding(.vertical, 12)
-      .sheet(item: $review) { value in
-        ConfigurationReview(review: value, save: { try model.applyReview?($0) }) { review = nil }
-      }
+    }.sheet(item: $review) { value in
+      ConfigurationReview(review: value, save: { try model.applyReview?($0) }) { review = nil }
+    }
   }
 
   private func prepare(from url: URL?) {
@@ -50,13 +52,16 @@ struct ConfigurationTransfer: View {
     panel.prompt = "Export"
     panel.message =
       "The copy includes your last saved settings and rules. Exact-title rules may contain private names."
-    guard panel.runModal() == .OK, let destination = panel.url else { return }
-    error = nil
-    exported = nil
-    do {
-      try model.exportConfig?(destination)
-      exported = destination.lastPathComponent
-    } catch { self.error = error.localizedDescription }
+    guard let window = NSApp.keyWindow else { return }
+    panel.beginSheetModal(for: window) { response in
+      guard response == .OK, let destination = panel.url else { return }
+      error = nil
+      exported = nil
+      do {
+        try model.exportConfig?(destination)
+        exported = destination.lastPathComponent
+      } catch { self.error = error.localizedDescription }
+    }
   }
 }
 
@@ -72,7 +77,7 @@ struct ConfigurationReview: View {
     let resetting = review.source == nil
     VStack(alignment: .leading, spacing: 14) {
       Text(resetting ? "Reset Wahoo to defaults?" : "Import Wahoo settings?")
-        .font(.title3.weight(.semibold))
+        .font(.headline)
       if let name = review.source?.lastPathComponent {
         Text(name).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
       }
@@ -80,35 +85,40 @@ struct ConfigurationReview: View {
         "This replaces all saved settings and window rules, including linked dotfiles. Export first if you want to keep a copy."
       )
       .fixedSize(horizontal: false, vertical: true)
-      PreferenceBox {
-        if let edges = settings.edgePadding {
-          row("Layout", "\(settings.layout.rawValue) · gap \(settings.gap) pt")
-          row("Screen edges", edges.summary)
-        } else {
+      GroupBox {
+        VStack(spacing: 0) {
+          if !settings.spacingEnabled || settings.followsSystemMargins {
+            row("Layout", settings.layout.rawValue)
+            row("Spacing", settings.spacingEnabled ? "Match macOS" : "Off")
+          } else if let edges = settings.edgePadding {
+            row("Layout", "\(settings.layout.rawValue) · gap \(settings.gap) pt")
+            row("Screen edges", edges.summary)
+          } else {
+            row(
+              "Layout",
+              "\(settings.layout.rawValue) · gap \(settings.gap) · padding \(settings.padding)")
+          }
+          row("Pinwheel direction", settings.pinwheelDirection.label)
+          Divider()
           row(
-            "Layout",
-            "\(settings.layout.rawValue) · gap \(settings.gap) · padding \(settings.padding)")
-        }
-        row("Pinwheel direction", settings.pinwheelDirection.label)
-        Divider()
-        row(
-          "Shortcuts",
-          "\(settings.shortcuts.count) custom · \(settings.disabledKeys.count) disabled")
-        row(
-          "Window rules",
-          "\(rules.count) total · \(rules.filter { $0.title != nil }.count) exact titles")
-        Divider()
-        if !settings.desktopLayouts.isEmpty {
-          row("Desktop overrides", String(settings.desktopLayouts.count))
-        }
-        if !settings.primaryPanes.isEmpty {
-          let names = TileLayout.allCases.filter { settings.primaryPanes[$0] != nil }
-          row("Custom primary panes", names.map(\.rawValue).joined(separator: ", "))
-        }
-        row("Open at login", settings.openAtLogin ? "On" : "Off")
-        row("Refresh Dock on connect", settings.refreshDock ? "On" : "Off")
-        row("Accept local Raycast commands", settings.raycastCommands ? "On" : "Off")
-      }.padding(.vertical, 2)
+            "Shortcuts",
+            "\(settings.shortcuts.count) custom · \(settings.disabledKeys.count) disabled")
+          row(
+            "Window rules",
+            "\(rules.count) total · \(rules.filter { $0.title != nil }.count) exact titles")
+          Divider()
+          if !settings.desktopLayouts.isEmpty {
+            row("Desktop overrides", String(settings.desktopLayouts.count))
+          }
+          if !settings.primaryPanes.isEmpty {
+            let names = TileLayout.allCases.filter { settings.primaryPanes[$0] != nil }
+            row("Custom primary panes", names.map(\.rawValue).joined(separator: ", "))
+          }
+          row("Open at login", settings.openAtLogin ? "On" : "Off")
+          row("Refresh Dock on connect", settings.refreshDock ? "On" : "Off")
+          row("Accept local Raycast commands", settings.raycastCommands ? "On" : "Off")
+        }.padding(.horizontal, 4)
+      }
       if let error {
         Text(error).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
       }
@@ -126,10 +136,6 @@ struct ConfigurationReview: View {
   }
 
   private func row(_ title: String, _ value: String) -> some View {
-    HStack {
-      Text(title)
-      Spacer()
-      Text(value).foregroundStyle(.secondary)
-    }.padding(.vertical, 7)
+    LabeledContent(title, value: value).padding(.vertical, 6)
   }
 }

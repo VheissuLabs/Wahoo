@@ -1,6 +1,44 @@
 import Cocoa
 import Combine
 
+enum SpacingMode: String {
+  case custom, macOS
+}
+
+// Resolve the gap and the margins together. The engine and thumbnails must
+// use the same numbers, even if a system preference changes during a scan.
+struct WindowSpacing: Equatable {
+  let gap: CGFloat
+  let padding: EdgePadding
+
+  static func uniform(_ points: Int) -> Self {
+    Self(gap: CGFloat(points), padding: .uniform(points))
+  }
+
+  var screens: [Region] { Region.screens(padding: padding) }
+}
+
+enum SystemMargins {
+  // Read only the two tiling preferences. Their absence is normal before
+  // the user has changed the defaults in Desktop & Dock.
+  static func current() -> Int {
+    guard #available(macOS 15, *) else { return 0 }
+    let domain = "com.apple.WindowManager" as CFString
+    return points(
+      enabled: CFPreferencesCopyAppValue("EnableTiledWindowMargins" as CFString, domain)
+        as? NSNumber,
+      amount: CFPreferencesCopyAppValue("TiledWindowSpacing" as CFString, domain) as? NSNumber)
+  }
+
+  static func points(enabled: NSNumber?, amount: NSNumber?) -> Int {
+    guard enabled?.boolValue != false else { return 0 }
+    guard let amount, CFGetTypeID(amount) != CFBooleanGetTypeID(),
+      let points = amount as? Int, EdgePadding.range.contains(points)
+    else { return Int(defaultGap) }
+    return points
+  }
+}
+
 // A command-line layout override lasts for this launch only.
 struct Preferences: Equatable {
   static let spacing = 0...40
@@ -8,6 +46,8 @@ struct Preferences: Equatable {
   var pinwheelDirection: PinwheelDirection = .clockwise
   var desktopLayouts: [Int: TileLayout] = [:]
   var primaryPanes: [TileLayout: PrimaryPane] = [:]
+  var spacingEnabled = true
+  var spacingMode: SpacingMode = .custom
   var gap = Int(defaultGap)
   var padding = Int(defaultGap)
   var edgePadding: EdgePadding?
@@ -107,13 +147,24 @@ struct Preferences: Equatable {
     return prefs.overridingLayout(arguments: arguments)
   }
 
-  var screens: [Region] { Region.screens(padding: screenPadding) }
+  var followsSystemMargins: Bool { spacingEnabled && spacingMode == .macOS }
+
+  func resolvedSpacing(systemMargin: @autoclosure () -> Int = SystemMargins.current())
+    -> WindowSpacing
+  {
+    guard spacingEnabled else { return .uniform(0) }
+    if spacingMode == .macOS { return .uniform(systemMargin()) }
+    return WindowSpacing(gap: CGFloat(gap), padding: screenPadding)
+  }
 }
 
 final class SettingsModel: ObservableObject {
   @Published var preferences: Preferences {
     didSet {
       guard oldValue != preferences else { return }
+      if preferences.followsSystemMargins && !oldValue.followsSystemMargins {
+        refreshSystemMargin()
+      }
       preferencesChanged?(oldValue, preferences)
     }
   }
@@ -172,7 +223,29 @@ final class SettingsModel: ObservableObject {
   var retry: (() -> Void)?
   var requestAccess: (() -> Void)?
 
-  init(_ preferences: Preferences = Preferences()) { self.preferences = preferences }
+  // This value belongs to the current Mac. Do not write it to config.json
+  // or overwrite the custom numbers when the user changes modes.
+  private let readSystemMargin: () -> Int
+  @Published private(set) var systemMargin = 0
+  var spacing: WindowSpacing { preferences.resolvedSpacing(systemMargin: systemMargin) }
+
+  init(
+    _ preferences: Preferences = Preferences(),
+    readSystemMargin: @escaping () -> Int = SystemMargins.current
+  ) {
+    self.preferences = preferences
+    self.readSystemMargin = readSystemMargin
+    refreshSystemMargin()
+  }
+
+  @discardableResult
+  func refreshSystemMargin() -> Bool {
+    guard preferences.followsSystemMargins else { return false }
+    let current = readSystemMargin()
+    guard current != systemMargin else { return false }
+    systemMargin = current
+    return true
+  }
 
   func checkDesktopKeys() {
     layoutDesktops = Set(nativeDesktops().compactMap(\.number))

@@ -13,6 +13,7 @@ func checkConfiguration() throws {
   try checkInstallation(in: folder)
 
   let initial = Preferences.load(from: store, arguments: [])
+  try checkSpacing(in: folder)
   let mixed = try Configuration.decode(
     Data(#"{"layout":"Pinwheel","desktopLayouts":{"3":"Dwindle","5":"Pinwheel"}}"#.utf8))
   precondition(mixed.preferences.desktopLayouts == [3: .dwindle, 5: .pinwheel])
@@ -187,6 +188,9 @@ func checkConfiguration() throws {
   } catch is Configuration.Problem {}
   precondition((try? Data(contentsOf: real)) == bytes)
   let invalid = [
+    #"{"spacingEnabled":"false"}"#, #"{"spacingEnabled":1}"#, #"{"spacingEnabled":null}"#,
+    #"{"spacingMode":false}"#, #"{"spacingMode":"auto"}"#, #"{"spacingMode":null}"#,
+    #"{"spacingEnabled":false,"gap":-1}"#, #"{"spacingMode":"macOS","padding":41}"#,
     #"{"pinwheelDirection":null}"#, #"{"pinwheelDirection":"reverse"}"#,
     #"{"pinwheelDirection":true}"#, #"{"pinwheelDirection":["clockwise"]}"#,
     #"{"primaryPanes":null}"#, #"{"primaryPanes":[]}"#, #"{"primaryPanes":{"Tall":false}}"#,
@@ -273,15 +277,25 @@ func checkConfiguration() throws {
   precondition(stowed.saved.preferences.pinwheelDirection == .mirrored)
   precondition(stowed.saved.preferences.binding(for: lowerLeft)?.code == 32)
   precondition(stowed.saved.preferences.binding(for: lowerLeft.secondary)?.code == 123)
+  let prior = stowed.saved
+  var off = prior
+  off.preferences.spacingEnabled = false
+  off.preferences.spacingMode = .macOS
+  try off.encoded().write(to: real, options: .atomic)
+  wait { events == 2 }
+  precondition(stowed.saved == off && stowed.saved.preferences.resolvedSpacing() == .uniform(0))
+  try valid.write(to: real, options: .atomic)
+  wait { events == 3 }
+  precondition(stowed.saved == prior)
   let handle = try FileHandle(forWritingTo: real)
   try handle.truncate(atOffset: 0)
   try handle.write(contentsOf: bytes)
   try handle.close()
-  wait { events == 2 }
+  wait { events == 4 }
   precondition(stowed.saved == imported)
   try stowed.save(preserved)
   RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.35))
-  precondition(events == 2 && stowed.saved == preserved)
+  precondition(events == 4 && stowed.saved == preserved)
   let broken = folder.appendingPathComponent("broken.json")
   try manager.createSymbolicLink(atPath: broken.path, withDestinationPath: "deleted.json")
   precondition((try? ConfigurationFile(url: broken).load(create: true) { imported }) == nil)
@@ -293,10 +307,62 @@ func checkConfiguration() throws {
   )
 }
 
+private func checkSpacing(in folder: URL) throws {
+  let old = try Configuration.decode(
+    Data(
+      #"{"gap":16,"padding":7,"edgePadding":{"top":10,"right":6,"bottom":12,"left":8,"unit":"px"}}"#
+        .utf8))
+  let bytes = try old.encoded()
+  let text = String(decoding: bytes, as: UTF8.self)
+  precondition(!text.contains("spacingEnabled") && !text.contains("spacingMode"))
+  let explicit = try Configuration.decode(
+    Data(#"{"spacingEnabled":true,"spacingMode":"custom"}"#.utf8))
+  precondition(explicit == Configuration())
+  let file = ConfigurationFile(url: folder.appendingPathComponent("spacing.json"))
+  _ = try file.load(create: true) { old }
+  var margin = 11
+  var reads = 0
+  let model = SettingsModel(old.preferences) {
+    reads += 1
+    return margin
+  }
+  model.preferencesChanged = { before, after in
+    try! file.savePreferences(changing: before, to: after)
+  }
+  let custom = WindowSpacing(gap: 16, padding: old.preferences.edgePadding!)
+  precondition(model.spacing == custom && reads == 0)
+  model.preferences.spacingEnabled = false
+  precondition(model.spacing == .uniform(0) && !model.refreshSystemMargin() && reads == 0)
+  model.preferences.spacingEnabled = true
+  precondition(model.spacing == custom)
+  model.preferences.spacingMode = .macOS
+  precondition(model.spacing == .uniform(11) && reads == 1)
+  let matched = try Data(contentsOf: file.url)
+  margin = 0
+  precondition(model.refreshSystemMargin() && model.spacing == .uniform(0))
+  precondition(!model.refreshSystemMargin() && (try? Data(contentsOf: file.url)) == matched)
+  model.preferences.spacingEnabled = false
+  let saved = try file.read()
+  precondition(saved.preferences == model.preferences && saved.preferences.spacingMode == .macOS)
+  margin = 17
+  precondition(!model.refreshSystemMargin() && model.spacing == .uniform(0))
+  model.preferences.spacingEnabled = true
+  precondition(model.spacing == .uniform(17))
+  model.preferences.spacingMode = .custom
+  precondition(model.spacing == custom && (try? Data(contentsOf: file.url)) == bytes)
+  precondition(SystemMargins.points(enabled: false, amount: 12) == 0)
+  precondition(SystemMargins.points(enabled: true, amount: 12) == 12)
+  precondition(SystemMargins.points(enabled: nil, amount: nil) == 8)
+  for invalid: NSNumber in [-1, 5000, 1.5, true] {
+    precondition(SystemMargins.points(enabled: true, amount: invalid) == 8)
+  }
+  print("Spacing modes, system changes without writes and restoring custom pixel margins passed")
+}
+
 private func checkInstallation(in folder: URL) throws {
   let files = FileManager.default
   let room = folder.appendingPathComponent("test prefix/Caskroom")
-  let cask = room.appendingPathComponent("wahoo/0.6.0")
+  let cask = room.appendingPathComponent("wahoo/0.7.0")
   let bundle = folder.appendingPathComponent("Applications/Wahoo.app")
   let other = folder.appendingPathComponent("Downloads/Wahoo.app")
   for dir in [cask, bundle, other] {

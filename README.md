@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.6.0/Wahoo-0.6.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.6.0/Wahoo-0.6.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.7.0/Wahoo-0.7.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.7.0/Wahoo-0.7.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.6.0](docs/changes.md#060)** · Give any action [two shortcuts](docs/shortcuts.md#use-two-shortcuts-for-one-action) and drag the [Settings sidebar](#find-a-setting) to the width you like.
+**[New in 0.7.0](docs/changes.md#070)** · Navigate the redesigned Settings window with Back and Forward. [Remove gaps, choose your own margins or match macOS](#preview-and-spacing).
+
+[New in 0.6.0](docs/changes.md#060) · Give any action [two shortcuts](docs/shortcuts.md#use-two-shortcuts-for-one-action) and drag the [Settings sidebar](#find-a-setting) to the width you like.
 
 [New in 0.3.0](docs/changes.md#030) · Tall, Wide and Centered keep your main window in a [primary pane](docs/configuration.md#primary-panes). Fib is now called Pinwheel. [Sharing a config with an older Mac?](docs/configuration.md#sharing-settings-between-versions)
 
@@ -44,7 +46,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.6.0/Wahoo-0.6.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.6.0/Wahoo-0.6.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.7.0/Wahoo-0.7.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.7.0/Wahoo-0.7.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -62,17 +64,20 @@ Wahoo leaves your desktops in their existing order. Open the four-tile menu and 
 
 ## Find a setting
 
-Open **Settings** from Wahoo’s four-tile menu. Click **Search settings** or press **⌘F**. Type a few words, use **↑** and **↓** to choose a match, then press **Return**. Wahoo opens the right pane and briefly outlines the result. **Escape** in the search field returns you to the same place without changing your settings.
+Open **Settings** from Wahoo’s four-tile menu. Click the search field or press **⌘F**. Type a few words, use **↑** and **↓** to choose a match, then press **Return**. Wahoo opens the right pane and briefly outlines the result. **Escape** in the search field returns you to the same place without changing your settings.
+
+**Go back and forward** using the toolbar arrows or **⌘[** and **⌘]**. Back closes an active search first. Wahoo keeps the list of panes you visit in memory and leaves search terms out of it.
 
 **Resize the sidebar** by dragging the divider beside it. Wahoo remembers the width on this Mac. If you shrink the window, the sidebar makes room for the controls and returns to your preferred width when it fits. Double-click the divider to reset it.
 
 | Try searching for | Where you land |
 | --- | --- |
+| `no gaps` | **Layout → Spacing**, where you can turn off all gaps and margins |
 | `edgePadding` | **Layout → Spacing**, including point and pixel margins |
 | `opacity` | **Layout → Outlines**, with a live sample of your color and opacity |
 | `bottom left` | The expanded **Stack in a lower corner** shortcut group |
 | `cmd+shift+5` | The action currently assigned to that combination, if any |
-| `Raycast stack window at bottom left` | The exact command in **Raycast → Available actions** |
+| `Raycast stack window at bottom left` | The exact command in **Raycast → Available Actions** |
 
 <details>
 <summary>See the two results for “bottom left”</summary>
@@ -95,11 +100,11 @@ To find an app or a saved window title, use **Filter apps or titles** in **Windo
 | ⌘1–9 | Switch to an existing desktop |
 | ⇧⌘1–9 | Move the focused window there and follow it |
 | ⌥H / J / K / L or ⌥arrows | Focus left / down / up / right |
-| ⇧⌥H / J / K / L | Swap tiles in that direction |
+| ⌥⇧H / J / K / L | Swap tiles in that direction |
 | ⌃⌥⇧H / L | Put the focused tile at the bottom left / right with three Pinwheel tiles |
-| ⇧⌥Space | Toggle floating for the focused window |
+| ⌥⇧Space | Toggle floating for the focused window |
 
-**Each action has two independent shortcuts.** Under **Settings → Shortcuts → Focus a window**, try **⌥H** or **⌥←** to focus left. To add a second shortcut to another action, click **Add** in its **Secondary** column, press the keys and choose **Save**. Each switch controls just the combination beside it. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
+**Each action has two independent shortcuts.** In **Settings → Shortcuts**, edit **Toggle floating** or **Open Settings** at the top of the list. Expand **Focus a window** to see how **⌥H** and **⌥←** both focus left. To give any action a second shortcut, click **+** under **Secondary**, press the keys and choose **Save**. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
 
 **Pause Wahoo** suspends tiling, outlines and monitor recovery, and releases the shortcuts. **Resume Wahoo** registers your enabled shortcuts and retiles.
 
@@ -150,9 +155,12 @@ Choose **Layout → Desktops…** to [set a different layout for a desktop](docs
 
 ### Preview and spacing
 
-Move the **Preview** slider in **Settings → Layout** to compare all five layouts with 1–10 windows. It starts at four and changes only the illustrations. Click a card to set your default, or [assign a shortcut](docs/shortcuts.md#choose-a-layout-or-a-primary-window).
+Move the **Preview** slider in **Settings → Layout** to compare all five layouts with 1–10 windows. It starts at four and changes only the illustrations. Click a preview to set your default, or [assign a shortcut](docs/shortcuts.md#choose-a-layout-or-a-primary-window).
 
-Under **Spacing**, **Between windows** controls the gap between tiles. **Screen edges → All** uses one margin around the desktop. Choose **Per edge** to set [top, right, bottom and left](docs/configuration.md#screen-edge-padding) independently in points or pixels. The shared margin and window gap both start at 8 points.
+Turn **Spacing** off to remove both the gaps between tiles and the margins around the desktop. Turn it back on to restore your last [spacing mode](docs/configuration.md#window-spacing).
+
+- **Custom** starts with an 8-point gap and an 8-point margin. Adjust **Between windows** and **Screen edges** separately. Choose **Per edge** to set [each side](docs/configuration.md#screen-edge-padding) in points or pixels.
+- **Match macOS** follows **System Settings → Desktop & Dock → Tiled windows have margins**. Wahoo shows the current value and keeps your custom numbers for later.
 
 ### Change the three-window split
 
@@ -177,7 +185,7 @@ Turn on **Hide when alone** to suppress the focus outline on a desktop with just
 - Drag a tile by its title bar and release over the center of another tile to swap them. Drop over a gap to return the window to its slot.
 - With **three Pinwheel tiles**, drag either stacked window to the **top or bottom third of the tall window**. Release when the outline covers the slot you want. For example, drag window 3 to the lower third of window 1 to put 3 below 1 and give window 2 the entire right column. Drag it back to the lower third of 2 to reverse the move. A fourth window fills the open corner.
 - Hold **Option** as you drop a tile to float it at that position. An ordinary drag moves a floating window freely.
-- To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⇧⌥Space** or choose **Tile this window** in the menu. These actions affect only that window and leave saved app rules intact.
+- To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⌥⇧Space** or choose **Tile this window** in the menu. These actions affect only that window and leave saved app rules intact.
 - Drag an inside edge to resize adjacent tiles together. You can change the drag behavior or turn off divider resizing under **Layout**.
 
 ## Window rules

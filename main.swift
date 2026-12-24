@@ -86,7 +86,7 @@ if CommandLine.arguments.contains("--verify-native") {
     trace("Native check · Accessibility approval required")
     exit(2)
   }
-  let screens = diagnosticConfiguration().preferences.screens
+  let screens = diagnosticConfiguration().preferences.resolvedSpacing().screens
   let access = WindowAccess()
   guard let rooms = Inventory(screens: screens), let snapshot = rooms.snapshot(access) else {
     trace("Native check · window inventory unavailable")
@@ -104,7 +104,8 @@ if CommandLine.arguments.contains("--verify-native") {
 if CommandLine.arguments.contains("--preview") {
   let access = WindowAccess()
   let configuration = diagnosticConfiguration()
-  let screens = configuration.preferences.screens
+  let spacing = configuration.preferences.resolvedSpacing()
+  let screens = spacing.screens
   guard let inventory = Inventory(screens: screens), let snapshot = inventory.snapshot(access)
   else {
     print("Window inventory unavailable")
@@ -112,7 +113,7 @@ if CommandLine.arguments.contains("--preview") {
   }
   let preferences = configuration.preferences
   var engine = TileEngine(
-    layout: preferences.layout, gap: CGFloat(preferences.gap),
+    layout: preferences.layout, gap: spacing.gap,
     desktopLayouts: preferences.desktopLayouts, primaryPanes: preferences.primaryPanes,
     pinwheelDirection: preferences.pinwheelDirection,
     recoverPaneSizes: Preferences.layoutOverride() == nil)
@@ -142,9 +143,14 @@ if CommandLine.arguments.contains("--doctor") {
   print("Enabled Mission Control number keys:", (1...9).filter { desktopKey($0) != nil })
   let prefs = diagnosticConfiguration().preferences
   print("Pinwheel direction:", prefs.pinwheelDirection.rawValue)
+  let spacing = prefs.resolvedSpacing()
+  let mode = prefs.spacingEnabled ? prefs.spacingMode.rawValue : "off"
+  let padding =
+    prefs.spacingEnabled && !prefs.followsSystemMargins && prefs.edgePadding != nil
+    ? spacing.padding.summary : "\(spacing.padding.top) pt"
   print(
-    "Layout", prefs.layout.rawValue, "· gap", prefs.gap, "· padding",
-    prefs.edgePadding?.summary ?? "\(prefs.padding) pt")
+    "Layout", prefs.layout.rawValue, "· spacing", mode, "· gap", Int(spacing.gap), "· padding",
+    padding)
   print("Event posting allowed", CGPreflightPostEventAccess())
   print(
     "Desktop indices:",

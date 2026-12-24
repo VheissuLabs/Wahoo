@@ -1,36 +1,112 @@
 import Cocoa
 import SwiftUI
 
-// Only create the window on demand. Wahoo remains an accessory app and its own
-// preferences never participate in the user's tiling layout.
-final class SettingsWindow: NSObject, NSWindowDelegate {
+// Only create the window on demand. AppKit owns the title bar, sidebar
+// material, splitter and window controls. The panes supply their content.
+final class SettingsWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation {
   let window: NSWindow
   private let model: SettingsModel
   let navigation: SettingsNavigation
+  let split: SettingsSplitView
+  private let history = NSToolbarItemGroup(itemIdentifier: .init("Wahoo.history"))
 
   init(model: SettingsModel, page: SettingsPage = .layout, defaults: UserDefaults? = .standard) {
     self.model = model
     navigation = SettingsNavigation(model: model, page: page)
     let size = NSSize(width: 824, height: 664)
+    let frame = NSRect(origin: .zero, size: size)
+    split = SettingsSplitView(frame: frame)
     window = NSWindow(
-      contentRect: NSRect(origin: .zero, size: size),
+      contentRect: frame,
       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
       backing: .buffered, defer: true)
     super.init()
-    window.title = "Wahoo Settings"
-    window.titleVisibility = .hidden
-    window.titlebarAppearsTransparent = true
-    window.titlebarSeparatorStyle = .none
-    window.isMovableByWindowBackground = true
+    let controller = SettingsSplitController()
+    split.isVertical = true
+    split.dividerStyle = .thin
+    controller.splitView = split
+    let menu = NSHostingController(rootView: SettingsSidebar(model: model, navigation: navigation))
+    let content = NSHostingController(
+      rootView: SettingsDetail(model: model, navigation: navigation))
+    menu.sizingOptions = []
+    content.sizingOptions = []
+    let sidebar = NSSplitViewItem(sidebarWithViewController: menu)
+    sidebar.minimumThickness = SettingsSplitView.widths.lowerBound
+    sidebar.maximumThickness = SettingsSplitView.widths.upperBound
+    sidebar.canCollapse = false
+    sidebar.holdingPriority = .init(240)
+    let detail = NSSplitViewItem(viewController: content)
+    detail.minimumThickness = 528
+    controller.addSplitViewItem(sidebar)
+    controller.addSplitViewItem(detail)
+    window.contentViewController = controller
     window.isReleasedWhenClosed = false
     window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
     window.delegate = self
-    window.minSize = NSSize(width: 760, height: 540)
-    window.contentView = SettingsSplitView(
-      frame: NSRect(origin: .zero, size: size), model: model, navigation: navigation,
-      defaults: defaults)
+
+    history.isNavigational = true
+    history.selectionMode = .momentary
+    history.subitems = [
+      direction("Back", "chevron.backward", #selector(previousPane(_:))),
+      direction("Forward", "chevron.forward", #selector(nextPane(_:))),
+    ]
+    let toolbar = NSToolbar(identifier: "WahooSettings")
+    toolbar.displayMode = .iconOnly
+    toolbar.delegate = self
+    window.toolbarStyle = .unified
+    window.toolbar = toolbar
+    navigation.didNavigate = { [weak self] in self?.updateToolbar() }
+    updateToolbar()
+
+    window.contentMinSize = NSSize(width: 760, height: 540)
+    window.setContentSize(size)
     window.center()
     if defaults === UserDefaults.standard { window.setFrameAutosaveName("Wahoo Settings") }
+    split.configure(sidebar: menu.view, defaults: defaults)
+  }
+
+  private func direction(_ title: String, _ symbol: String, _ action: Selector) -> NSToolbarItem {
+    let item = NSToolbarItem(itemIdentifier: .init("Wahoo." + title))
+    item.label = title
+    item.toolTip = title
+    item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+    item.autovalidates = false
+    item.target = self
+    item.action = action
+    return item
+  }
+
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+    [.sidebarTrackingSeparator, history.itemIdentifier, .flexibleSpace]
+  }
+
+  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+    toolbarDefaultItemIdentifiers(toolbar)
+  }
+
+  func toolbar(
+    _ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
+    willBeInsertedIntoToolbar flag: Bool
+  ) -> NSToolbarItem? {
+    id == history.itemIdentifier ? history : nil
+  }
+
+  private func updateToolbar() {
+    window.title = navigation.searching ? "Search Results" : navigation.page.rawValue
+    history.subitems[0].isEnabled = navigation.canGoBack
+    history.subitems[1].isEnabled = navigation.canGoForward
+  }
+
+  @objc func previousPane(_ sender: Any?) { navigation.back() }
+  @objc func nextPane(_ sender: Any?) { navigation.forward() }
+
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    guard window.isKeyWindow, window.attachedSheet == nil else { return false }
+    switch menuItem.action {
+    case #selector(previousPane(_:)): return navigation.canGoBack
+    case #selector(nextPane(_:)): return navigation.canGoForward
+    default: return true
+    }
   }
 
   func show() {
@@ -82,6 +158,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     edit.addItem(.separator())
     edit.addItem(
       withTitle: "Find Settings…", action: #selector(findSettings(_:)), keyEquivalent: "f")
+    let view = submenu("View")
+    view.addItem(withTitle: "Back", action: #selector(previousPane(_:)), keyEquivalent: "[")
+    view.addItem(withTitle: "Forward", action: #selector(nextPane(_:)), keyEquivalent: "]")
     NSApp.mainMenu = bar
   }
 }
@@ -106,100 +185,61 @@ enum SettingsPage: String, CaseIterable {
   }
 }
 
-private struct SidebarMaterial: NSViewRepresentable {
-  func makeNSView(context: Context) -> NSVisualEffectView {
-    let v = NSVisualEffectView()
-    v.material = .sidebar
-    v.blendingMode = .behindWindow
-    v.state = .followsWindowActiveState
-    return v
-  }
-  func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
-}
-
-// Keep both hosting views alive during a drag. AppKit handles tracking,
-// cursor feedback and the accessible splitter without a global event monitor.
-final class SettingsSplitView: NSSplitView, NSSplitViewDelegate {
-  static let defaultWidth: CGFloat = 196
-  static let widthKey = "SettingsSidebarWidth"
-  private static let widths: ClosedRange<CGFloat> = 176...360
-  private static let minimumDetail: CGFloat = 528
-  private let defaults: UserDefaults?
-  private var preferredWidth: CGFloat
-
-  init(frame: NSRect, model: SettingsModel, navigation: SettingsNavigation, defaults: UserDefaults?)
-  {
-    self.defaults = defaults
-    let saved = CGFloat(defaults?.double(forKey: Self.widthKey) ?? 0)
-    preferredWidth = Self.widths.contains(saved) ? saved : Self.defaultWidth
-    super.init(frame: frame)
-    isVertical = true
-    dividerStyle = .thin
-    // Hosting views installed directly as window content can reset its
-    // minimum size. AppKit owns both pane frames and the window minimum.
-    let sidebar = NSHostingView(rootView: SettingsSidebar(model: model, navigation: navigation))
-    let detail = NSHostingView(rootView: SettingsDetail(model: model, navigation: navigation))
-    sidebar.sizingOptions = []
-    detail.sizingOptions = []
-    addArrangedSubview(sidebar)
-    addArrangedSubview(detail)
-    delegate = self
-    layoutPanes()
-  }
-
-  required init?(coder: NSCoder) { nil }
-
-  private var maximumWidth: CGFloat {
-    max(
-      Self.widths.lowerBound,
-      min(Self.widths.upperBound, bounds.width - dividerThickness - Self.minimumDetail))
-  }
-
-  private func layoutPanes() {
-    let width = min(preferredWidth, maximumWidth)
-    let left = width + dividerThickness
-    arrangedSubviews[0].frame = CGRect(x: 0, y: 0, width: width, height: bounds.height)
-    arrangedSubviews[1].frame = CGRect(
-      x: left, y: 0, width: max(0, bounds.width - left), height: bounds.height)
-  }
-
-  func splitView(_ splitView: NSSplitView, resizeSubviewsWithOldSize oldSize: NSSize) {
-    layoutPanes()
-  }
-
-  func splitView(
-    _ splitView: NSSplitView, constrainMinCoordinate proposed: CGFloat, ofSubviewAt index: Int
-  ) -> CGFloat {
-    max(proposed, Self.widths.lowerBound)
-  }
-
-  func splitView(
-    _ splitView: NSSplitView, constrainMaxCoordinate proposed: CGFloat, ofSubviewAt index: Int
-  ) -> CGFloat {
-    min(proposed, maximumWidth)
-  }
-
-  func splitView(
+// Let the pointer catch either side of the thin divider without
+// changing the sidebar's appearance or replacing AppKit's drag behavior.
+private final class SettingsSplitController: NSSplitViewController {
+  override func splitView(
     _ splitView: NSSplitView, effectiveRect proposed: NSRect, forDrawnRect drawn: NSRect,
     ofDividerAt index: Int
   ) -> NSRect {
-    proposed.union(drawn.insetBy(dx: -5, dy: 0))
+    let normal = super.splitView(
+      splitView, effectiveRect: proposed, forDrawnRect: drawn, ofDividerAt: index)
+    return normal.union(drawn.insetBy(dx: -5, dy: 0))
+  }
+}
+
+// Remember a width separately from the window's frame. The preference
+// yields to AppKit's drag and minimum sizes, then returns when space permits.
+final class SettingsSplitView: NSSplitView {
+  static let defaultWidth: CGFloat = 196
+  static let widthKey = "SettingsSidebarWidth"
+  static let widths: ClosedRange<CGFloat> = 176...360
+  private var defaults: UserDefaults?
+  private var preferred: NSLayoutConstraint?
+
+  func configure(sidebar: NSView, defaults: UserDefaults?) {
+    self.defaults = defaults
+    let saved = CGFloat(defaults?.double(forKey: Self.widthKey) ?? 0)
+    let width = Self.widths.contains(saved) ? saved : Self.defaultWidth
+    let constraint = sidebar.widthAnchor.constraint(equalToConstant: width)
+    constraint.priority = .init(480)
+    constraint.isActive = true
+    preferred = constraint
+    window?.contentView?.layoutSubtreeIfNeeded()
   }
 
-  func splitViewDidResizeSubviews(_ notification: Notification) {
-    // A narrower window can temporarily limit the sidebar. Keep the
-    // user's chosen width so it returns when there is room again.
+  private func rememberWidth() {
     guard let width = arrangedSubviews.first?.frame.width, Self.widths.contains(width),
-      width != min(preferredWidth, maximumWidth)
+      width != preferred?.constant
     else { return }
-    preferredWidth = width
+    preferred?.constant = width
     defaults?.set(width, forKey: Self.widthKey)
   }
 
+  override func setPosition(_ position: CGFloat, ofDividerAt index: Int) {
+    super.setPosition(position, ofDividerAt: index)
+    rememberWidth()
+  }
+
   override func mouseDown(with event: NSEvent) {
-    guard event.clickCount == 2 else { return super.mouseDown(with: event) }
-    setPosition(Self.defaultWidth, ofDividerAt: 0)
-    defaults?.removeObject(forKey: Self.widthKey)
+    if event.clickCount == 2 {
+      preferred?.constant = Self.defaultWidth
+      defaults?.removeObject(forKey: Self.widthKey)
+      return
+    }
+    let start = arrangedSubviews.first?.frame.width
+    super.mouseDown(with: event)
+    if start != arrangedSubviews.first?.frame.width { rememberWidth() }
   }
 }
 
@@ -232,12 +272,10 @@ private struct SettingsDetail: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .background(SettingsSurface.canvas)
-    .ignoresSafeArea()
   }
 
   private var detail: some View {
-    VStack(spacing: 0) {
+    Group {
       switch navigation.page {
       case .layout: LayoutSettings(model: model)
       case .rules: RuleSettings(model: model)
@@ -255,246 +293,96 @@ private struct SettingsDetail: View {
 private struct SettingsSidebar: View {
   @ObservedObject var model: SettingsModel
   @ObservedObject var navigation: SettingsNavigation
-  @State private var hover: SettingsPage?
+
+  private var selection: Binding<SettingsPage?> {
+    Binding(
+      get: { navigation.searching ? nil : navigation.page },
+      set: { page in
+        if let page { navigation.show(page) }
+      })
+  }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 10) {
-        Image(systemName: "square.grid.2x2.fill")
-          .font(.system(size: 19, weight: .medium))
-          .foregroundStyle(.white)
-          .frame(width: 36, height: 36)
-          .background(
-            LinearGradient(
-              colors: [
-                Color(red: 0.14, green: 0.77, blue: 0.88),
-                Color(red: 0.09, green: 0.32, blue: 0.9),
-              ], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 9)
-          )
-          .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.23)))
-          .shadow(color: .black.opacity(0.11), radius: 2, y: 1)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 1) {
-          Text("Wahoo").font(.system(size: 19, weight: .bold, design: .rounded))
-          Text("Settings").font(.callout).foregroundStyle(.secondary)
-        }
-      }
-      .padding(.leading, 8).padding(.bottom, 18)
+    VStack(spacing: 0) {
       SettingsSearchField(field: navigation.field)
-        .frame(height: 28).padding(.horizontal, 3)
-      navigationGroup("Windows", [.layout, .rules, .keys])
-      navigationGroup("App", [.general, .raycast, .setup])
-      Spacer(minLength: 8)
-      Divider().padding(.horizontal, 6).padding(.bottom, 10)
+        .padding(.horizontal, 11).padding(.top, 4).padding(.bottom, 9)
+      List(selection: selection) {
+        Section { pages([.general, .layout, .rules, .keys]) }
+        Section { pages([.raycast, .setup]) }
+      }.listStyle(.sidebar)
+      Divider().padding(.horizontal, 12)
       if let issue = model.issue {
         IssueButton(issue: issue) { model.showingIssue = true }
+          .padding(12)
           .popover(isPresented: $model.showingIssue, arrowEdge: .trailing) {
             IssueDetails(model: model)
           }
       } else {
-        HStack(spacing: 9) {
-          Circle().fill(model.paused ? Color.secondary : Color.green)
-            .frame(width: 8, height: 8)
-            .background(
-              (model.paused ? Color.secondary : Color.green).opacity(0.12),
-              in: Circle().inset(by: -4))
-          Text(model.paused ? "Paused" : "Active")
-            .font(.callout.weight(.medium))
+        HStack {
+          Label(model.paused ? "Paused" : "Active", systemImage: "square.grid.2x2.fill")
+            .foregroundStyle(.secondary)
           Spacer()
           Button {
             model.togglePause?()
           } label: {
-            Image(systemName: model.paused ? "play.fill" : "pause.fill")
-              .font(.caption).frame(width: 26, height: 26)
-              .background(.primary.opacity(0.07), in: Circle())
+            Label(
+              model.paused ? "Resume Wahoo" : "Pause Wahoo",
+              systemImage: model.paused ? "play.fill" : "pause.fill")
           }
-          .buttonStyle(.plain)
+          .labelStyle(.iconOnly).buttonStyle(.borderless)
           .help(model.paused ? "Resume Wahoo" : "Pause Wahoo and release its shortcuts")
-          .accessibilityLabel(model.paused ? "Resume Wahoo" : "Pause Wahoo")
-        }
-        .padding(.horizontal, 11).frame(height: 34)
+        }.padding(.horizontal, 18).padding(.vertical, 14)
       }
     }
-    .padding(.horizontal, 12).padding(.top, 46).padding(.bottom, 13)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(SidebarMaterial())
-    .ignoresSafeArea()
     .onChange(of: model.issue) {
       if model.issue == nil { model.showingIssue = false }
     }
   }
 
-  private func navigationGroup(_ name: String, _ pages: [SettingsPage]) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      Text(name).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-        .padding(.leading, 10).padding(.bottom, 3).accessibilityAddTraits(.isHeader)
-      ForEach(pages, id: \.self) { item in
-        let selected = item == navigation.page && !navigation.searching
-        Button {
-          navigation.show(item)
-        } label: {
-          HStack(spacing: 10) {
-            PageIcon(page: item, selected: selected)
-            Text(item.rawValue).fontWeight(selected ? .semibold : .regular)
-              .foregroundStyle(selected ? Color.white : Color.primary)
-            Spacer(minLength: 0)
-          }
-          .padding(.horizontal, 9)
-          .frame(height: 37)
-          .contentShape(Rectangle())
-          .background(
-            selected ? Color.accentColor : Color.primary.opacity(hover == item ? 0.065 : 0),
-            in: RoundedRectangle(cornerRadius: 9))
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 ? item : nil }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("page." + item.rawValue)
+  private func pages(_ pages: [SettingsPage]) -> some View {
+    ForEach(pages, id: \.self) { item in
+      Label {
+        Text(item.rawValue)
+      } icon: {
+        PageIcon(page: item)
       }
-    }.padding(.top, 20)
+      .tag(item)
+      .accessibilityIdentifier("page." + item.rawValue)
+    }
   }
 }
 
 struct PageIcon: View {
   let page: SettingsPage
-  var selected = false
   private var color: Color {
     switch page {
     case .layout: .blue
-    case .rules: Color(red: 0.02, green: 0.58, blue: 0.62)
+    case .rules: .teal
     case .keys: .indigo
     case .raycast: .pink
     case .general: .gray
-    case .setup: Color(red: 0.10, green: 0.62, blue: 0.46)
+    case .setup: .green
     }
   }
 
   var body: some View {
     Image(systemName: page.symbol)
-      .font(.system(size: 13, weight: .semibold))
-      .foregroundStyle(.white).frame(width: 23, height: 23)
-      .background(
-        (selected ? Color.white.opacity(0.18) : color).gradient,
-        in: RoundedRectangle(cornerRadius: 6)
-      )
-      .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.white.opacity(0.14)))
+      .font(.system(size: 13, weight: .medium))
+      .foregroundStyle(.white).frame(width: 20, height: 20)
+      .background(color.gradient, in: RoundedRectangle(cornerRadius: 5))
       .accessibilityHidden(true)
   }
 }
 
-// Use native colors in sheets too, where AppKit can supply a different
-// appearance from the main window.
-enum SettingsSurface {
-  static let canvas = Color(
-    nsColor: NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        ? NSColor(srgbRed: 0.102, green: 0.105, blue: 0.116, alpha: 1)
-        : NSColor(srgbRed: 0.963, green: 0.968, blue: 0.978, alpha: 1)
-    })
-  static let panel = Color(
-    nsColor: NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        ? NSColor(srgbRed: 0.151, green: 0.157, blue: 0.170, alpha: 1) : .white
-    })
-  static let border = Color.primary.opacity(0.10)
-  static let inset: CGFloat = 24
-}
-
-struct PaneHeader<Accessory: View>: View {
-  let title: String
-  @ViewBuilder let accessory: () -> Accessory
-  init(_ title: String, @ViewBuilder accessory: @escaping () -> Accessory) {
-    self.title = title
-    self.accessory = accessory
-  }
-  var body: some View {
-    HStack(spacing: 12) {
-      Text(title).font(.system(size: 22, weight: .bold)).accessibilityAddTraits(.isHeader)
-        .fixedSize()
-      Spacer(minLength: 0)
-      accessory()
-    }
-    .frame(height: 32).padding(.top, 30).padding(.horizontal, SettingsSurface.inset).padding(
-      .bottom, 14
-    )
-    .overlay(alignment: .bottom) { Divider() }
-  }
-}
-
-struct SettingsScroll<Content: View>: View {
-  var spacing: CGFloat = 0
-  @ViewBuilder let content: () -> Content
+struct SettingsWarning: View {
+  let message: String
+  init(_ message: String) { self.message = message }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: spacing) { content() }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, SettingsSurface.inset)
-        .padding(.top, 18).padding(.bottom, 24)
-    }
-  }
-}
-
-struct PreferenceBox<Content: View>: View {
-  @ViewBuilder let content: () -> Content
-  var body: some View {
-    VStack(spacing: 0) { content() }
-      .padding(.horizontal, 15)
-      .frame(maxWidth: .infinity)
-      .background(SettingsSurface.panel, in: RoundedRectangle(cornerRadius: 12))
-      .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(SettingsSurface.border))
-  }
-}
-
-struct PreferenceRow<Control: View>: View {
-  let title: String
-  let detail: String?
-  @ViewBuilder let control: () -> Control
-  init(_ title: String, _ detail: String? = nil, @ViewBuilder control: @escaping () -> Control) {
-    self.title = title
-    self.detail = detail
-    self.control = control
-  }
-  var body: some View {
-    HStack(spacing: 12) {
-      VStack(alignment: .leading, spacing: 3) {
-        Text(title).fontWeight(.medium)
-        if let detail {
-          Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(
-            horizontal: false, vertical: true)
-        }
-      }
-      Spacer(minLength: 4)
-      control().fixedSize()
-    }
-    .padding(.vertical, 11).frame(minHeight: 46)
-  }
-}
-
-struct SectionLabel: View {
-  let text: String
-  let symbol: String?
-  init(_ text: String, symbol: String? = nil) {
-    self.text = text
-    self.symbol = symbol
-  }
-  var body: some View {
-    HStack(spacing: 6) {
-      if let symbol {
-        Image(systemName: symbol).foregroundStyle(Color.accentColor)
-          .frame(width: 17).accessibilityHidden(true)
-      }
-      Text(text).font(.headline).accessibilityAddTraits(.isHeader)
-    }
-  }
-}
-
-struct SettingLabelStyle: LabelStyle {
-  func makeBody(configuration: LabelStyleConfiguration) -> some View {
-    HStack(spacing: 7) {
-      configuration.icon.foregroundStyle(Color.accentColor)
-      configuration.title
+    Label {
+      Text(message).fixedSize(horizontal: false, vertical: true)
+    } icon: {
+      Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
     }
   }
 }

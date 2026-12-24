@@ -20,7 +20,7 @@ Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside
 
 ## Commands to try
 
-In Wahoo 0.5.0 or later, open **Settings → Raycast → Available actions** to browse all 44 command names. Expand **Desktops and displays**, **Arrange windows** or **Layouts and Settings**. You can also press **⌘F** in Settings and search for `Raycast swap tile left` to reveal that command. Browsing works with the integration off. Run the actual command from Raycast.
+In Wahoo 0.5.0 or later, open **Settings → Raycast → Available Actions** to browse all 44 command names. Expand **Desktops and displays**, **Arrange windows** or **Layouts and Settings**. You can also press **⌘F** in Settings and search for `Raycast swap tile left` to reveal that command. Browsing works with the integration off. Run the actual command from Raycast.
 
 | Search in Raycast | What it does |
 | --- | --- |
@@ -46,7 +46,7 @@ Each action has one Raycast command, even if you assign [two Wahoo shortcuts](sh
 
 For Raycast to handle all your hotkeys, choose **Shortcuts → Presets → Raycast** and review the changes before applying them. The preset releases Wahoo’s shortcuts without changing the local command permission. Follow the setup steps above to enable commands.
 
-For Raycast to handle ⇧⌘5, open **Wahoo → Settings → Shortcuts → Move window and follow** and turn off the switch beside **⇧⌘5** on the **Desktop 5** row. A second Wahoo shortcut on that row can stay enabled. In Raycast, assign the freed hotkey to **Move Window to Desktop 5**. You can also turn off an entire shortcut group. Keep Wahoo running and leave Control–5 assigned to Mission Control.
+For Raycast to handle ⇧⌘5, open **Wahoo → Settings → Shortcuts → Move window and follow** and uncheck **⇧⌘5** on the **Desktop 5** row. A second Wahoo shortcut on that row can stay enabled. In Raycast, assign the freed hotkey to **Move Window to Desktop 5**. You can also turn off an entire shortcut group. Keep Wahoo running and leave Control–5 assigned to Mission Control.
 
 In a dotfile, the equivalent is
 

@@ -1,12 +1,14 @@
 # Keyboard shortcuts
 
-Open the four-tile menu and choose **Settings → Shortcuts**. Click the name of a group to reveal the individual actions. For a group with assigned keys, use the switch on the right to enable or disable the group. **Assign shortcuts** opens a group that has no bindings yet.
+Open the four-tile menu and choose **Settings → Shortcuts**. **Toggle floating** and **Open Settings** are at the top of the list. Click a keycap to change a shortcut. Click the **+** in an empty slot to record one.
 
-In Wahoo 0.5.0 or later, press **⌘F** inside Settings and search for an action, its [configuration ID](reference.md) or a current combination. Try `bottom left`, `stack.left` or `ctrl+option+shift+h`. Press **Return** to expand the matching group. You can also type modifier keys in another order. If another shortcut uses ⌘F, click **Search settings** in the sidebar.
+Click the arrow beside a group to reveal its actions. The **Primary** and **Secondary** columns show each action’s shortcuts side by side. Each checkbox controls one key combination. The switch on the group row controls every assigned shortcut in that group.
+
+In Wahoo 0.5.0 or later, press **⌘F** inside Settings and search for an action, its [configuration ID](reference.md) or a current combination. Try `bottom left`, `stack.left` or `ctrl+option+shift+h`. Press **Return** to jump to the action. Wahoo expands its group if needed. You can also type modifier keys in another order. If another shortcut uses ⌘F, click the search field in the sidebar.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="shortcuts-dark.png">
-  <img src="shortcuts-light.png" alt="Focus a window expanded with H, J, K and L beside the arrow shortcuts in a wider Wahoo sidebar layout" width="940">
+  <img src="shortcuts-light.png" alt="Focus a window expanded in Settings with H, J, K and L beside the arrow keys and a checkbox for each shortcut" width="940">
 </picture>
 
 ## Use two shortcuts for one action
@@ -18,12 +20,12 @@ Starting in 0.6.0, every action has a **Primary** and a **Secondary** shortcut. 
 **Add an alternate for a corner move.**
 
 1. Expand **Stack in a lower corner**. Find **Bottom left**.
-2. Under **Secondary**, click **Add**. Press **⌃⌥⇧←**, then choose **Save**.
+2. Click **+** under **Secondary**. Press **⌃⌥⇧←**, then choose **Save**.
 3. With three Pinwheel tiles, use either **⌃⌥⇧H** or **⌃⌥⇧←** to place the focused tile at bottom left.
 
-Use the switch beside a combination to release just that key. To remove the alternate, click it, choose **Clear Shortcut**, then **Save**. For a slot with a built-in binding, use **Restore Default** or switch it off. The group switch controls every assigned combination in that group.
+Uncheck a combination to release it without losing the assignment. To remove the alternate, click it, choose **Clear Shortcut**, then **Save**. For a slot with a built-in binding, use **Restore Default** or switch it off.
 
-Search finds both shortcuts. To give Settings itself a shortcut, expand **Wahoo Settings → Open Settings**. [See both IDs for all 44 actions](reference.md).
+Search finds both shortcuts. To give Settings itself a shortcut, click **+** beside **Open Settings**. In 0.6.0, expand **Wahoo Settings** first and click **Add**. [See both IDs for all 44 actions](reference.md).
 
 ## Change a single shortcut
 
@@ -67,7 +69,7 @@ The mouse equivalent is to drag a stacked tile by its title bar onto the lower t
 
 ## Choose a layout or a primary window
 
-In **Settings → Shortcuts → Choose default layout**, click **Record…** beside any of the five layouts. These keys set the saved default. Desktops with a [specific layout](configuration.md#a-different-layout-on-one-desktop) keep their own choice.
+In **Settings → Shortcuts → Choose default layout**, click **+** beside any of the five layouts. These keys set the saved default. Desktops with a [specific layout](configuration.md#a-different-layout-on-one-desktop) keep their own choice.
 
 In Tall, Wide or Centered, focus a secondary tile and choose **Arrange window → Make primary** in the menu bar. The two windows exchange places. **Undo layout change** puts them back. You can bind this action in **Shortcuts → Arrange window**. All six actions start unassigned.
 
@@ -85,7 +87,7 @@ For example, try Control–Option–T for Tall, Control–Option–P for Pinwhee
 
 ## Resize, maximize or undo
 
-Open **Arrange window** in the menu bar, use a [Raycast command](raycast.md) or assign your own shortcuts. In **Settings → Shortcuts**, expand **Resize a tile** or **Arrange window**. Click **Record…** and save a combination. **Clear Shortcut** followed by **Save** releases it again. These actions start unassigned.
+Open **Arrange window** in the menu bar, use a [Raycast command](raycast.md) or assign your own shortcuts. In **Settings → Shortcuts**, expand **Resize a tile** or **Arrange window**. Click **+** and save a combination. **Clear Shortcut** followed by **Save** releases it again. These actions start unassigned.
 
 - **Wider**, **Narrower**, **Taller** and **Shorter** move the nearest available divider by 5% of the work area's width or height. A neighboring window can limit the step when it reaches its minimum size.
 - **Maximize tile** expands a tile within the usable desktop, leaving the other windows in place behind it. Choose **Restore tile** or repeat the shortcut to bring back the split. Focusing another tile on the same desktop also restores the arrangement. A floating chat window can take focus without ending maximize.
@@ -139,7 +141,7 @@ The number follows the desktop label in Mission Control. If a fullscreen app sit
 | ⌃⌥⇧H / L | Put the focused tile at bottom left / right in three-window Pinwheel |
 | ⌥⇧Space | Toggle floating for this window |
 
-The arrows and letters share one **Focus a window** group. Each has its own switch. You can disable the arrows while keeping H/J/K/L. Option–Shift–arrows remain available for text selection by default.
+The arrows and letters share one **Focus a window** group. Each has its own checkbox. You can disable the arrows while keeping H/J/K/L. Option–Shift–arrows remain available for text selection by default.
 
 ## Resolve a conflict
 

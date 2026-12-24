@@ -12,43 +12,45 @@ struct LayoutSettings: View {
   }
 
   var body: some View {
-    PaneHeader("Layout") {
-      HStack(spacing: 8) {
-        Text("Preview").font(.callout.weight(.medium)).foregroundStyle(.secondary)
-        Slider(
-          value: Binding(get: { Double(count) }, set: { count = Int($0.rounded()) }),
-          in: 1...10, step: 1
-        )
-        .frame(width: 125)
-        .accessibilityLabel("Preview windows")
-        .accessibilityValue(count == 1 ? "1 window" : "\(count) windows")
-        .help("Preview 1 to 10 windows without changing your desktop")
-        Text("\(count)").font(.callout.weight(.semibold)).monospacedDigit()
-          .frame(width: 24, height: 22)
-          .background(.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 6))
-          .accessibilityHidden(true)
-      }.fixedSize()
-      Button {
-        model.checkDesktopKeys()
-        showDesktops = true
-      } label: {
-        Label(
-          prefs.desktopLayouts.isEmpty ? "Desktops…" : "Desktops (\(prefs.desktopLayouts.count))…",
-          systemImage: "rectangle.on.rectangle")
-      }.fixedSize().accessibilityLabel("Desktop layouts").settingsTarget(.desktops)
-    }
-    SettingsScroll(spacing: 18) {
-      VStack(spacing: 11) {
-        choices(primary: false)
-        if prefs.layout == .pinwheel {
+    Form {
+      Section("Default Layout") {
+        LabeledContent("Preview") {
           HStack {
-            Label(
-              "Pinwheel direction",
-              systemImage: prefs.pinwheelDirection == .clockwise
-                ? "arrow.clockwise" : "arrow.counterclockwise"
+            Slider(
+              value: Binding(get: { Double(count) }, set: { count = Int($0.rounded()) }),
+              in: 1...10, step: 1
             )
-            .fontWeight(.medium).labelStyle(SettingLabelStyle())
-            Spacer()
+            .frame(width: 158)
+            .accessibilityLabel("Preview windows")
+            .accessibilityValue(count == 1 ? "1 window" : "\(count) windows")
+            .help("Preview 1 to 10 windows without changing your desktop")
+            Text(count == 1 ? "1 window" : "\(count) windows")
+              .monospacedDigit().frame(width: 76, alignment: .trailing)
+              .accessibilityHidden(true)
+          }
+        }
+        VStack(spacing: 13) {
+          if count <= 4 {
+            choices(TileLayout.allCases)
+          } else {
+            // Denser grids need the same space as the smallest readable
+            // primary stack. Keep the slider above so it never moves away.
+            choices([.pinwheel, .dwindle])
+            choices([.tall, .wide, .centered])
+          }
+          Text(
+            count == 1
+              ? "One window fills the available desktop."
+              : prefs.layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection)
+          )
+          .font(.callout).foregroundStyle(.secondary)
+          .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.top, 7).padding(.bottom, 4)
+        .settingsTarget(.layouts)
+        if prefs.layout == .pinwheel {
+          LabeledContent("Pinwheel direction") {
             Picker("Pinwheel direction", selection: $model.preferences.pinwheelDirection) {
               ForEach(PinwheelDirection.allCases, id: \.self) { direction in
                 Text(direction.label).tag(direction)
@@ -56,52 +58,74 @@ struct LayoutSettings: View {
             }
             .labelsHidden().pickerStyle(.segmented).fixedSize()
             .help("Mirror left and right on every desktop using Pinwheel.")
-          }.padding(.horizontal, 3)
+          }
         }
-      }.settingsTarget(.layouts)
-      VStack(spacing: 9) {
         HStack {
-          SectionLabel("Primary layouts")
+          Button("Adjust panes…") { showPanes = true }
+            .help("Set the size and position of the first window in Tall, Wide and Centered")
+            .settingsTarget(.primary)
           Spacer()
-          Button("Adjust panes…") { showPanes = true }.buttonStyle(.link)
-            .help("Set the size and position of the first window in each primary layout")
-        }
-        choices(primary: true)
-      }.settingsTarget(.primary)
-      SpacingSettings(model: model).settingsTarget(.spacing)
-      VStack(alignment: .leading, spacing: 9) {
-        SectionLabel("Mouse", symbol: "computermouse")
-        PreferenceBox {
-          PreferenceRow("Drag a tiled window", optionHint) {
-            Picker("Drag a tiled window", selection: $model.preferences.drag) {
-              ForEach(DragBehavior.allCases, id: \.self) { mode in
-                Text(mode.rawValue).tag(mode)
-              }
-            }.labelsHidden().frame(width: 133)
+          if !prefs.desktopLayouts.isEmpty {
+            Text("\(prefs.desktopLayouts.count) custom").foregroundStyle(.secondary)
           }
-          Divider()
-          PreferenceRow("Drag an inside edge to resize adjacent tiles") {
-            Toggle("Resize tiles", isOn: $model.preferences.dragToResize)
-              .labelsHidden().toggleStyle(.switch)
-          }
-        }
-      }.settingsTarget(.mouse)
-      OutlineSettings(model: model).settingsTarget(.outlines)
-    }.sheet(isPresented: $showDesktops) {
-      DesktopLayoutSettings(model: model) { showDesktops = false }
-    }.sheet(isPresented: $showPanes) {
-      PrimaryPaneSettings(model: model) { showPanes = false }
-    }
-  }
-
-  private func choices(primary: Bool) -> some View {
-    HStack(spacing: 12) {
-      ForEach(TileLayout.allCases.filter { ($0.pane() != nil) == primary }, id: \.self) { layout in
-        LayoutChoice(layout: layout, count: count, prefs: prefs) {
-          model.preferences.layout = layout
+          Button("Desktops…") {
+            model.checkDesktopKeys()
+            showDesktops = true
+          }.accessibilityLabel("Desktop layouts").settingsTarget(.desktops)
         }
       }
-    }
+      SpacingSettings(model: model)
+      Section("Mouse") {
+        Picker(selection: $model.preferences.drag) {
+          ForEach(DragBehavior.allCases, id: \.self) { mode in
+            Text(mode.rawValue).tag(mode)
+          }
+        } label: {
+          Text("Drag a tiled window")
+          Text(optionHint)
+        }.settingsTarget(.mouse)
+        Toggle(
+          "Drag an inside edge to resize adjacent tiles", isOn: $model.preferences.dragToResize
+        )
+        .accessibilityLabel("Resize tiles")
+      }
+      OutlineSettings(model: model)
+    }.formStyle(.grouped)
+      .sheet(isPresented: $showDesktops) {
+        DesktopLayoutSettings(model: model) { showDesktops = false }
+      }.sheet(isPresented: $showPanes) {
+        PrimaryPaneSettings(model: model) { showPanes = false }
+      }
+  }
+
+  private func choices(_ layouts: [TileLayout]) -> some View {
+    HStack(spacing: 14) {
+      ForEach(layouts, id: \.self) { layout in
+        let selected = prefs.layout == layout
+        let hint = layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection)
+        Button {
+          model.preferences.layout = layout
+        } label: {
+          VStack(spacing: 8) {
+            LayoutThumbnail(
+              layout: layout, count: count, prefs: prefs, spacing: model.spacing, selected: selected
+            )
+            .frame(height: LayoutPreview.height(layout, count: count))
+            .overlay {
+              if selected {
+                RoundedRectangle(cornerRadius: 9).strokeBorder(Color.accentColor, lineWidth: 2)
+                  .padding(-4)
+              }
+            }
+            Text(layout.rawValue).lineLimit(1)
+          }.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(layout.rawValue)
+        .accessibilityHint(hint).help(hint)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }.padding(.horizontal, 4)
   }
 }
 
@@ -113,36 +137,38 @@ struct DesktopLayoutSettings: View {
     let saved = model.preferences.desktopLayouts
     let numbers = model.layoutDesktops.union(saved.keys).sorted()
     VStack(alignment: .leading, spacing: 14) {
-      Text("Desktop layouts").font(.title3.weight(.semibold))
+      Text("Desktop Layouts").font(.headline)
       Text(
-        "Choose a layout by desktop number. Default follows your main layout, currently \(model.preferences.layout.rawValue)."
+        "Choose a layout for each desktop. Default follows \(model.preferences.layout.rawValue)."
       )
       .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
       if numbers.isEmpty {
         Text("No ordinary desktops detected. Return to a desktop and try again.")
       } else {
-        ScrollView {
-          PreferenceBox {
-            ForEach(numbers, id: \.self) { number in
-              if number != numbers.first { Divider() }
-              PreferenceRow(
-                "Desktop \(number)", model.layoutDesktops.contains(number) ? nil : "Unavailable"
+        Form {
+          ForEach(numbers, id: \.self) { number in
+            LabeledContent {
+              Picker(
+                "Desktop \(number) layout",
+                selection: Binding(
+                  get: { model.preferences.desktopLayouts[number] },
+                  set: { model.preferences.desktopLayouts[number] = $0 })
               ) {
-                Picker(
-                  "Desktop \(number) layout",
-                  selection: Binding(
-                    get: { model.preferences.desktopLayouts[number] },
-                    set: { model.preferences.desktopLayouts[number] = $0 })
-                ) {
-                  Text("Default").tag(TileLayout?.none)
-                  ForEach(TileLayout.allCases, id: \.self) { layout in
-                    Text(layout.rawValue).tag(Optional(layout))
-                  }
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 394)
+                Text("Default").tag(TileLayout?.none)
+                ForEach(TileLayout.allCases, id: \.self) { layout in
+                  Text(layout.rawValue).tag(Optional(layout))
+                }
               }
+              .labelsHidden().pickerStyle(.segmented).frame(width: 394)
+            } label: {
+              Text("Desktop \(number)")
+              if !model.layoutDesktops.contains(number) { Text("Unavailable") }
             }
           }
-        }.frame(height: min(285, CGFloat(numbers.count) * 52 + 4))
+        }
+        .formStyle(.grouped).scrollContentBackground(.hidden)
+        .frame(height: min(310, CGFloat(numbers.count) * 50 + 44))
+        .padding(.horizontal, -20).padding(.vertical, -13)
       }
       if let error = model.configError { Text(error).foregroundStyle(.orange) }
       HStack {
@@ -160,69 +186,56 @@ private struct OutlineSettings: View {
   private var prefs: Preferences { model.preferences }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 9) {
-      SectionLabel("Outlines", symbol: "rectangle.dashed")
-      PreferenceBox {
-        HStack(spacing: 22) {
-          OutlineSample(prefs: prefs)
-          VStack(spacing: 10) {
-            option(
-              "Focused window", "Show focused window outline", $model.preferences.showFocusOutline
-            )
-            .help("Follow the focused window, tiled or floating")
-            option(
-              "Hide when alone", "Hide focus outline for a single window",
-              $model.preferences.hideFocusWhenAlone
-            )
-            .disabled(!prefs.showFocusOutline)
-            .help(
-              "Hide the focus outline when only one window is visible on this desktop. Floating windows count too."
-            )
-            Divider()
-            option("Drop target", "Show drop target outline", $model.preferences.showDropOutline)
-              .help("Preview swaps, stacking and edge drops")
-          }.toggleStyle(.switch)
-        }.padding(.vertical, 14)
-        Divider()
-        HStack(spacing: 10) {
-          Text("Color").fontWeight(.medium)
-          ColorPicker(
-            "Outline color",
-            selection: Binding(
-              get: { Color(nsColor: model.preferences.outlineColor) },
-              set: { model.preferences.outlineColor = NSColor($0) }
-            ), supportsOpacity: false
-          )
-          .labelsHidden().fixedSize().help("Choose the color for both outlines")
-          .accessibilityLabel("Outline color")
-          if prefs.outlineRGB != nil {
-            Button("Reset Color") { model.preferences.resetOutlineColor() }
-              .buttonStyle(.link).controlSize(.small).fixedSize()
-              .help("Use the macOS accent color")
+    Section("Outlines") {
+      Toggle("Focused window", isOn: $model.preferences.showFocusOutline)
+        .accessibilityLabel("Show focused window outline")
+        .help("Follow the focused window, tiled or floating")
+        .settingsTarget(.outlines)
+      Toggle("Hide when alone", isOn: $model.preferences.hideFocusWhenAlone)
+        .accessibilityLabel("Hide focus outline for a single window")
+        .disabled(!prefs.showFocusOutline)
+        .help("Hide the outline when only one window is visible. Floating windows count too.")
+      Toggle("Drop target", isOn: $model.preferences.showDropOutline)
+        .accessibilityLabel("Show drop target outline")
+        .help("Preview swaps, stacking and edge drops")
+      HStack(spacing: 20) {
+        OutlineSample(prefs: prefs)
+        VStack(spacing: 12) {
+          LabeledContent("Color") {
+            HStack {
+              if prefs.outlineRGB != nil {
+                Button("Reset Color") { model.preferences.resetOutlineColor() }
+                  .help("Use the macOS accent color")
+              }
+              ColorPicker(
+                "Outline color",
+                selection: Binding(
+                  get: { Color(nsColor: prefs.outlineColor) },
+                  set: { model.preferences.outlineColor = NSColor($0) }
+                ), supportsOpacity: false
+              )
+              .labelsHidden().fixedSize().help("Choose the color for both outlines")
+              .accessibilityLabel("Outline color")
+            }
           }
-          Spacer(minLength: 6)
-          Text("Opacity").fontWeight(.medium)
-          Slider(
-            value: Binding(
-              get: { Double(prefs.outlineOpacity) },
-              set: { model.preferences.outlineOpacity = Int($0.rounded()) }
-            ), in: 0...100
-          )
-          .frame(minWidth: 104, idealWidth: 156, maxWidth: 156)
-          .accessibilityLabel("Outline opacity")
-          .accessibilityValue("\(prefs.outlineOpacity) percent")
-          .help("Adjust both the focused window and drop target outlines")
-          Text("\(prefs.outlineOpacity)%").monospacedDigit().frame(width: 40, alignment: .trailing)
-        }.frame(minHeight: 46)
-      }
-    }
-  }
-
-  private func option(_ title: String, _ label: String, _ value: Binding<Bool>) -> some View {
-    HStack {
-      Text(title)
-      Spacer()
-      Toggle(label, isOn: value).labelsHidden()
+          LabeledContent("Opacity") {
+            HStack(spacing: 8) {
+              Slider(
+                value: Binding(
+                  get: { Double(prefs.outlineOpacity) },
+                  set: { model.preferences.outlineOpacity = Int($0.rounded()) }
+                ), in: 0...100
+              )
+              .frame(minWidth: 90, idealWidth: 156, maxWidth: 156)
+              .accessibilityLabel("Outline opacity")
+              .accessibilityValue("\(prefs.outlineOpacity) percent")
+              .help("Adjust both the focused window and drop target outlines")
+              Text("\(prefs.outlineOpacity)%").monospacedDigit().frame(
+                width: 40, alignment: .trailing)
+            }
+          }
+        }
+      }.padding(.vertical, 4)
     }
   }
 }
@@ -282,7 +295,7 @@ private struct OutlineSample: View {
       }
     }
     .padding(10).frame(width: 105, height: 68)
-    .background(SettingsSurface.panel, in: RoundedRectangle(cornerRadius: 15))
+    .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 15))
     .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
   }
 }
@@ -306,62 +319,96 @@ private struct SpacingSettings: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      HStack {
-        SectionLabel("Spacing", symbol: "arrow.left.and.right.square")
-        Spacer()
-        Button("Reset") {
-          lastEdges = nil
-          var next = prefs
-          next.gap = Int(defaultGap)
-          next.padding = Int(defaultGap)
-          next.edgePadding = nil
-          model.preferences = next
-        }
-        .buttonStyle(.link).controlSize(.small)
-        .disabled(
-          prefs.gap == Int(defaultGap) && prefs.padding == Int(defaultGap)
-            && prefs.edgePadding == nil
-        )
-        .help("Restore the window gap and all four screen edges to 8 points")
-        .accessibilityIdentifier("spacing.reset")
-      }
-      PreferenceBox {
-        PreferenceRow("Between windows") {
-          SpacingControls(name: "Between windows", points: $model.preferences.gap)
-        }
-        Divider()
-        HStack(spacing: 12) {
-          Text("Screen edges").fixedSize()
-          Picker("Screen edges", selection: individual) {
-            Text("All").tag(false)
-            Text("Per edge").tag(true)
-          }.labelsHidden().pickerStyle(.segmented).frame(width: 132)
-            .help("All uses your shared spacing. Per edge gives each side its own value.")
-          Spacer(minLength: 4)
-          if let edges = Binding($model.preferences.edgePadding) {
-            Picker("Padding units", selection: edges.unit) {
-              Text("Points").tag(EdgePadding.Unit.points)
-              Text("Pixels").tag(EdgePadding.Unit.pixels)
-            }.labelsHidden().pickerStyle(.segmented).frame(width: 140)
-              .help("Keep the same numbers. Pixels use each display’s backing scale.")
-          } else {
-            SpacingControls(name: "Screen edges", points: $model.preferences.padding)
+    Section {
+      if prefs.spacingEnabled {
+        LabeledContent("Mode") {
+          Picker("Spacing mode", selection: $model.preferences.spacingMode) {
+            Text("Custom").tag(SpacingMode.custom)
+            Text("Match macOS").tag(SpacingMode.macOS)
           }
-        }.frame(minHeight: 42)
+          .labelsHidden().pickerStyle(.segmented).fixedSize()
+        }
+        if prefs.spacingMode == .custom {
+          customControls
+        } else {
+          LabeledContent {
+            Text("\(model.systemMargin) pt").monospacedDigit()
+          } label: {
+            Text("Between windows and at screen edges")
+            if #available(macOS 15, *) {
+              Text("Follows “Tiled windows have margins” in System Settings → Desktop & Dock.")
+            } else {
+              Text("Tiled window margins require macOS 15 or later.")
+            }
+          }
+        }
+      } else {
+        Text("Windows meet at the edges. Your spacing settings are saved.")
+          .font(.callout).foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    } header: {
+      HStack(spacing: 12) {
+        Text("Spacing")
+        Spacer()
+        if prefs.spacingEnabled && prefs.spacingMode == .custom {
+          Button("Reset") {
+            lastEdges = nil
+            var next = prefs
+            next.gap = Int(defaultGap)
+            next.padding = Int(defaultGap)
+            next.edgePadding = nil
+            model.preferences = next
+          }
+          .controlSize(.small)
+          .disabled(
+            prefs.gap == Int(defaultGap) && prefs.padding == Int(defaultGap)
+              && prefs.edgePadding == nil
+          )
+          .help("Restore the window gap and all four screen edges to 8 points")
+          .accessibilityIdentifier("spacing.reset")
+        }
+        Toggle("Spacing", isOn: $model.preferences.spacingEnabled)
+          .toggleStyle(.switch).labelsHidden()
+          .accessibilityIdentifier("spacing.enabled")
+          .help("Use spacing between windows and at screen edges")
+      }.settingsTarget(.spacing)
+    }.onChange(of: model.preferences.padding) { lastEdges = nil }
+  }
+
+  @ViewBuilder private var customControls: some View {
+    LabeledContent("Between windows") {
+      SpacingControls(name: "Between windows", points: $model.preferences.gap)
+    }
+    LabeledContent("Screen edges") {
+      HStack(spacing: 12) {
+        Picker("Screen edges", selection: individual) {
+          Text("All").tag(false)
+          Text("Per edge").tag(true)
+        }.labelsHidden().pickerStyle(.segmented).frame(width: 124)
+          .help("Set all four margins together or adjust each edge separately.")
         if let edges = Binding($model.preferences.edgePadding) {
-          HStack(spacing: 6) {
-            edge("Top", value: edges.top)
-            Spacer(minLength: 2)
-            edge("Right", value: edges.right)
-            Spacer(minLength: 2)
-            edge("Bottom", value: edges.bottom)
-            Spacer(minLength: 2)
-            edge("Left", value: edges.left)
-          }.padding(.bottom, 10)
+          Picker("Padding units", selection: edges.unit) {
+            Text("Points").tag(EdgePadding.Unit.points)
+            Text("Pixels").tag(EdgePadding.Unit.pixels)
+          }.labelsHidden().pickerStyle(.segmented).frame(width: 136)
+            .help("Keep the same numbers. Pixels use each display’s backing scale.")
+        } else {
+          SpacingControls(name: "Screen edges", points: $model.preferences.padding)
         }
       }
-    }.onChange(of: model.preferences.padding) { lastEdges = nil }
+    }
+    if let edges = Binding($model.preferences.edgePadding) {
+      HStack(spacing: 6) {
+        edge("Top", value: edges.top)
+        Spacer(minLength: 2)
+        edge("Right", value: edges.right)
+        Spacer(minLength: 2)
+        edge("Bottom", value: edges.bottom)
+        Spacer(minLength: 2)
+        edge("Left", value: edges.left)
+      }
+    }
   }
 
   private func edge(_ name: String, value: Binding<Int>) -> some View {
@@ -405,20 +452,22 @@ private struct SpacingControls: View {
 // Use the tiler's real trees, with enough room for ten tiles even at maximum spacing.
 enum LayoutPreview {
   static func height(_ layout: TileLayout, count: Int) -> CGFloat {
+    if count <= 4 { return 64 }
     // Leave a full line for every number in Tall's single stack.
-    layout.pane() == nil ? 92 : max(76, 20 * CGFloat(count - 1))
+    return layout.pane() == nil ? 92 : max(76, 20 * CGFloat(count - 1))
   }
 
   static func frames(
-    _ layout: TileLayout, count: Int, prefs: Preferences, size: CGSize, displayScale: CGFloat
+    _ layout: TileLayout, count: Int, prefs: Preferences, spacing: WindowSpacing, size: CGSize,
+    displayScale: CGFloat
   ) -> [ID: CGRect] {
     guard size.width > 0, size.height > 0 else { return [:] }
     let ids = (1...count).map { ID($0) }
     let screen = CGSize(width: 1600, height: 1000)
     let magnification: CGFloat = 2
-    let gap = CGFloat(prefs.gap) * magnification
+    let gap = spacing.gap * magnification
     let pixel = 1 / max(1, displayScale)
-    let rect = prefs.screenPadding.inset(
+    let rect = spacing.padding.inset(
       CGRect(origin: .zero, size: screen), pointsPerPixel: CGSize(width: pixel, height: pixel),
       magnification: magnification)
     if let pane = layout.pane(in: prefs.primaryPanes) {
@@ -448,85 +497,11 @@ enum LayoutPreview {
   }
 }
 
-private struct LayoutChoice: View {
-  let layout: TileLayout
-  let count: Int
-  let prefs: Preferences
-  let select: () -> Void
-  @State private var hovering = false
-  private var selected: Bool { layout == prefs.layout }
-  private var description: String {
-    if let pane = layout.pane(in: prefs.primaryPanes) {
-      if count == 1 { return "Use the whole desktop." }
-      if layout == .centered && count == 2 { return "Left · \(pane.percent)% width" }
-      let dimension = layout == .wide ? "height" : "width"
-      return "\(pane.position.rawValue.capitalized) · \(pane.percent)% \(dimension)"
-    }
-    if layout == .dwindle { return "Split the focused tile." }
-    if count == 1 { return "Use the whole desktop." }
-    if count == 2 {
-      return prefs.pinwheelDirection == .clockwise
-        ? "Start on the left." : "Start on the right."
-    }
-    if count == 3 {
-      return prefs.pinwheelDirection == .clockwise
-        ? "Stack on the right." : "Stack on the left."
-    }
-    if count > 4 { return "Repeat inside each corner." }
-    return prefs.pinwheelDirection == .clockwise
-      ? "Start at top left and go right." : "Start at top right and go left."
-  }
-
-  var body: some View {
-    Button(action: select) {
-      VStack(alignment: .leading, spacing: 9) {
-        LayoutThumbnail(layout: layout, count: count, prefs: prefs, selected: selected)
-          .frame(height: LayoutPreview.height(layout, count: count))
-        VStack(alignment: .leading, spacing: 3) {
-          HStack {
-            Text(layout.rawValue).font(.system(size: 14, weight: .semibold))
-            Spacer()
-            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-              .font(.system(size: 15, weight: .medium))
-              .foregroundStyle(selected ? Color.accentColor : Color.secondary.opacity(0.55))
-          }
-          Text(description).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            .minimumScaleFactor(0.86)
-        }.padding(.horizontal, 3)
-      }
-      .padding(11)
-      .background(SettingsSurface.panel, in: RoundedRectangle(cornerRadius: 14))
-      .background {
-        if selected {
-          RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(0.08)).padding(-3)
-        }
-      }
-      .overlay(
-        RoundedRectangle(cornerRadius: 14)
-          .strokeBorder(
-            selected
-              ? Color.accentColor
-              : (hovering ? Color.accentColor.opacity(0.6) : SettingsSurface.border),
-            lineWidth: selected ? 2 : 1)
-      )
-      .shadow(color: Color.black.opacity(0.035), radius: 2, y: 1)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .onHover { hovering = $0 }
-    .accessibilityLabel(layout.rawValue)
-    .help(layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection))
-    .accessibilityValue(description)
-    .accessibilityHint(layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection))
-    .accessibilityAddTraits(selected ? .isSelected : [])
-  }
-
-}
-
 struct LayoutThumbnail: View {
   let layout: TileLayout
   let count: Int
   let prefs: Preferences
+  let spacing: WindowSpacing
   let selected: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.displayScale) private var displayScale
@@ -535,7 +510,8 @@ struct LayoutThumbnail: View {
   var body: some View {
     GeometryReader { geo in
       let frames = LayoutPreview.frames(
-        layout, count: count, prefs: prefs, size: geo.size, displayScale: displayScale)
+        layout, count: count, prefs: prefs, spacing: spacing, size: geo.size,
+        displayScale: displayScale)
       ZStack(alignment: .topLeading) {
         RoundedRectangle(cornerRadius: 8).fill(.primary.opacity(0.045))
         ForEach(1...count, id: \.self) { number in
