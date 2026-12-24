@@ -57,6 +57,7 @@ func trace(_ message: String) { print(message) }
     try checkIssues(output: output, interactive: interactive)
     try checkSummary(output: output, interactive: interactive)
     try checkSetup(interactive: interactive)
+    try checkWorkspaceChoice(interactive: interactive, output: output)
     try checkPanes(interactive: interactive, output: output)
     try checkTransferUI(interactive: interactive, output: output)
     if interactive { try checkRecorder() }
@@ -462,7 +463,9 @@ func trace(_ message: String) { print(message) }
       ("ctrl+option+shift+h", .shortcut(.stack)), ("⌘⇧7", .shortcut(.move)),
       ("cmd+shift+5", .shortcut(.move)),
       ("undoLayout", .shortcut(.changes)), ("desktop 7", .shortcut(.desktop)),
-      ("script directory", .scripts), ("diagnostics", .access), ("brew", .updates),
+      ("script directory", .scripts), ("script folders", .scripts),
+      ("workspaceMemory", .memory), ("restore positions", .memory),
+      ("diagnostics", .access), ("brew", .updates),
     ] {
       type(query)
       precondition(nav.results.first?.id == target, "Unexpected match for \(query)")
@@ -1123,6 +1126,49 @@ func trace(_ message: String) { print(message) }
     print("Wahoo, Vim and Raycast presets, effective keys and preserved settings passed")
   }
 
+  @MainActor static func checkWorkspaceChoice(interactive: Bool, output: URL?) throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 414, height: 305),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    prepareFixture(window)
+    window.isReleasedWhenClosed = false
+    let host = NSHostingView(rootView: AnyView(EmptyView()))
+    window.contentView = host
+    window.orderBack(nil)
+    defer { window.close() }
+    for (name, expected) in [
+      ("Cancel", WorkspaceMode.off), ("MemoryStay", .stay), ("MemoryReturn", .restore),
+    ] {
+      var confirmed: WorkspaceMode?
+      var closed = false
+      host.rootView = AnyView(
+        WorkspaceChoice { answer in
+          confirmed = answer
+          closed = true
+        }.id(name))
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.14))
+      if let output, name == "MemoryStay" {
+        try captureWindow(window, to: output.appendingPathComponent("memory-prompt.png"))
+      }
+      if interactive {
+        try runProbe(name)
+        precondition(
+          closed && !window.isKeyWindow && confirmed == (expected == .off ? nil : expected))
+      }
+    }
+    let model = SettingsModel(Preferences())
+    model.preferences.workspaceMemory = .restore
+    model.workspaceStatus = WorkspaceStatus(hasFile: true, setups: 2)
+    window.setContentSize(NSSize(width: 528, height: 510))
+    host.rootView = AnyView(Form { WorkspaceMemorySettings(model: model) }.formStyle(.grouped))
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.16))
+    if interactive {
+      try runProbe("MemoryOff")
+      precondition(model.preferences.workspaceMemory == .off && model.workspaceStatus.hasFile)
+    }
+    print("Workspace Memory prompt, choices, cancellation and saved data controls passed")
+  }
+
   @MainActor static func checkTransferUI(interactive: Bool, output: URL?) throws {
     let files = FileManager.default
     let directory = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1136,6 +1182,7 @@ func trace(_ message: String) { print(message) }
     next.preferences.edgePadding = EdgePadding(
       top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
     next.preferences.raycastCommands = true
+    next.preferences.workspaceMemory = .restore
     next.preferences.openAtLogin = true
     next.preferences.disabledKeys = ["move.3", "move.4", "move.5"]
     next.rules.set(

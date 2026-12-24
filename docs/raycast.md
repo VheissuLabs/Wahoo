@@ -2,19 +2,24 @@
 
 Search for **Move Window to Desktop 4** in Raycast, or give it a Raycast hotkey. The focused window moves to your existing Desktop 4, Wahoo follows it and the tiles you left behind close the gap.
 
-Wahoo includes [Raycast Script Commands](https://github.com/raycast/script-commands#install-script-commands-from-this-repository) inside the app. You can use them with keyboard shortcuts turned off in Wahoo. Raycast is optional.
+Wahoo bundles [Raycast Script Commands](https://manual.raycast.com/script-commands). There’s nothing to download from the Raycast Store. You can use the commands with keyboard shortcuts turned off in Wahoo. Raycast is optional.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="raycast-dark.png">
   <img src="raycast-light.png" alt="The Raycast pane with the enable switch, Copy Folder Path button and setup instructions" width="824">
 </picture>
 
-## One-time setup
+## One-time setup in Raycast 2
 
 1. Move Wahoo to its permanent location, normally **Applications**. Open it, allow Accessibility, and [set up your desktops](../README.md#install).
 2. In **Wahoo → Settings → Raycast**, turn on **Enable Raycast commands**. Click **Copy Folder Path**.
-3. In **Raycast Settings → Extensions**, click **+ → Add Script Directory**. Press **⇧⌘G**, paste the path and press Return. Select the folder. For a standard install it is `/Applications/Wahoo.app/Contents/Resources/Raycast`.
-4. Focus an ordinary window and open Raycast. To try it without leaving your current desktop, run **Toggle Floating Window** twice. Or choose **Open Wahoo Settings**.
+3. Open Raycast and press **⌘,** for [Settings](https://manual.raycast.com/settings). Press **⌘F** and type `Script Commands`. Select **Script Commands** in the sidebar. Make sure the switch at the top right is on.
+4. Click **+** next to **Script Folders**. In the folder picker, press **⇧⌘G**, paste the path with **⌘V** and press **Return**. Select the **Raycast** folder and click **Add**. For a standard install the path is `/Applications/Wahoo.app/Contents/Resources/Raycast`.
+5. Go back to Raycast’s main search. Run **Open Wahoo Settings**. Wahoo should bring Settings forward without moving your windows.
+
+**Already set up?** If the Wahoo folder is listed, leave it in place. Run **Reload Script Commands** in Raycast if a command is missing. In **Settings → Script Commands**, check that the switch at the top and the checkbox next to the command are both on. Wahoo’s own **Enable Raycast commands** switch gives the scripts permission to run actions. Adding the folder separately makes them appear in Raycast search.
+
+**Using the older Raycast interface?** In Raycast 1, go to **Settings → Extensions → + → Add Script Directory**. Follow the folder picker and test steps above.
 
 Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside the app. The scripts locate Wahoo relative to their own path, and editing files inside a signed app can invalidate its signature. If you move the app, add the new path in Raycast.
 

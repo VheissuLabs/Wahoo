@@ -5,6 +5,7 @@ import Cocoa
 final class Tiler {
   private let access: WindowAccess
   private let onlyPIDs: Set<Int32>?
+  private let memory: WorkspaceMemory?
   private(set) var engine: TileEngine
   private var lastInventory: Inventory?
   private(set) var lastInspection = Date.distantPast
@@ -32,13 +33,14 @@ final class Tiler {
     access: WindowAccess, rules: Rules, layout: TileLayout = .pinwheel, gap: CGFloat = defaultGap,
     desktopLayouts: [Int: TileLayout] = [:], primaryPanes: [TileLayout: PrimaryPane] = [:],
     pinwheelDirection: PinwheelDirection = .clockwise,
-    recoverPaneSizes: Bool = true, onlyPIDs: Set<Int32>? = nil
+    recoverPaneSizes: Bool = true, onlyPIDs: Set<Int32>? = nil, memory: WorkspaceMemory? = nil
   ) {
     engine = TileEngine(
       layout: layout, gap: gap, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes,
       pinwheelDirection: pinwheelDirection, recoverPaneSizes: recoverPaneSizes)
     self.access = access
     self.onlyPIDs = onlyPIDs
+    self.memory = memory
     engine.rules = rules
   }
 
@@ -58,9 +60,13 @@ final class Tiler {
     return nil
   }
 
-  func stop() { access.release() }
+  func stop() {
+    memory?.flush(force: true)
+    access.release()
+  }
 
   func invalidateDisplays() {
+    memory?.cancelReturns()
     deferred = DeferredLayouts()
     engine.resetTransientLayouts()
     lastInventory = nil
@@ -72,6 +78,7 @@ final class Tiler {
     _ layout: TileLayout, gap: CGFloat? = nil, desktopLayouts: [Int: TileLayout]? = nil,
     primaryPanes: [TileLayout: PrimaryPane]? = nil, pinwheelDirection: PinwheelDirection? = nil
   ) {
+    memory?.cancelReturns()
     engine.select(
       layout, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes,
       pinwheelDirection: pinwheelDirection)
@@ -81,6 +88,7 @@ final class Tiler {
   }
 
   func setRules(_ new: Rules) {
+    memory?.cancelReturns()
     let old = engine.rules
     let removed = old.entries.filter { !new.entries.contains($0) }
     let added = new.entries.filter { !old.entries.contains($0) }
@@ -170,6 +178,7 @@ final class Tiler {
     expected: WindowRef? = nil
   ) -> String? {
     guard desktopSessionAvailable() else { return action == nil ? nil : "Desktop unavailable" }
+    memory?.flush()
     guard onlyPIDs != nil || NSEvent.pressedMouseButtons == 0 else {
       return action == nil ? nil : "Mouse button held"
     }
@@ -181,6 +190,7 @@ final class Tiler {
       return action == nil ? nil : "Switch to an ordinary desktop"
     }
     if action == nil && !force && drag == nil && !pending && !deferred.shouldVerify()
+      && memory?.due() != true
       && inventory == lastInventory
       && Date().timeIntervalSince(lastInspection) < 5
     {
@@ -188,6 +198,20 @@ final class Tiler {
     }
     guard let snapshot = inventory.snapshot(access) else { return "Cannot read windows" }
     let windows = snapshot.byID
+    let context = memory?.enabled == true ? WorkspaceContext(snapshot) : nil
+    var restoring = WorkspaceRestore()
+    if let memory, let context {
+      if let move = memory.nextReturn(
+        in: snapshot, context: context, engine: engine, editing: action != nil || drag != nil)
+      {
+        if restoreWindow(move, screens: screens, from: snapshot) { memory.returned(move) }
+        // Never use a pre-move inventory for either the source or target.
+        lastInventory = nil
+        pending = true
+        return nil
+      }
+      restoring = memory.restoration(in: snapshot, context: context, engine: engine)
+    }
     if let drag, let before = lastSnapshot,
       engine.finishDrag(drag, from: before, to: snapshot)
     {
@@ -196,7 +220,7 @@ final class Tiler {
     lastInspection = Date()
     lastInventory = inventory
     lastSnapshot = snapshot
-    var plan = engine.arrange(snapshot)
+    var plan = engine.arrange(snapshot, restoring: restoring)
     deferred.inspect(snapshot, engine: engine, coverage: access.coverage)
     if let action {
       guard let id = snapshot.focused, let w = windows[id], w.visible,
@@ -244,7 +268,10 @@ final class Tiler {
       }
       requests.append(PlacementRequest(w.ref, rect))
     }
-    guard !requests.isEmpty else { return nil }
+    guard !requests.isEmpty else {
+      if let context, plan.isEmpty { memory?.record(snapshot, context: context, engine: engine) }
+      return nil
+    }
     guard onlyPIDs != nil || NSEvent.pressedMouseButtons == 0 else {
       pending = true
       return nil
@@ -282,7 +309,64 @@ final class Tiler {
       }
       if count < 3 { pending = true } else { engine.finishedRestoring(r.id) }
     }
+    if let context, !pending, observed.active == inventory.active,
+      observed.areas == inventory.areas, observed.spaceUUIDs == inventory.spaceUUIDs,
+      observed.owners == inventory.owners, observed.rows.count == inventory.rows.count,
+      inventory.rows.allSatisfy({ row in
+        rows[row.ref.id]?.board == row.board && rows[row.ref.id]?.visible == row.visible
+      }), plan.allSatisfy({ rows[$0.key]?.frame.near($0.value) == true })
+    {
+      var verified = snapshot
+      for i in verified.windows.indices {
+        if let frame = rows[verified.windows[i].id]?.frame { verified.windows[i].frame = frame }
+      }
+      memory?.record(verified, context: context, engine: engine)
+    }
     return nil
+  }
+
+  // Automatic returns must never follow the app, raise it, simulate input,
+  // move a sibling, or pick a replacement for a missing native Space.
+  private func restoreWindow(_ move: WorkspaceReturn, screens: [Region], from scene: TileSnapshot)
+    -> Bool
+  {
+    let ref = move.window
+    guard desktopSessionAvailable(), NSEvent.pressedMouseButtons == 0,
+      onlyPIDs?.contains(ref.pid) != false,
+      let window = scene.byID[ref.id], window.ref == ref, window.visible, window.resizable,
+      window.board == move.source, scene.active.contains(move.source),
+      let transfer = try? DisplayMove.projection(
+        to: move.destination, window: window, in: scene, engine: engine),
+      let app = NSRunningApplication(processIdentifier: ref.pid),
+      onlyPIDs != nil || app.activationPolicy == .regular,
+      app.bundleIdentifier == window.name.bundle, !app.isTerminated, !app.isHidden, !dockPin(app),
+      let fresh = Inventory(screens: screens, onlyPIDs: onlyPIDs),
+      fresh.active == scene.active, fresh.areas == scene.areas,
+      fresh.spaceUUIDs == scene.spaceUUIDs, let checked = fresh.snapshot(access),
+      let context = WorkspaceContext(checked), context.apps[window.name.bundle] == ref,
+      checked.incomplete.isDisjoint(with: [move.source, move.destination]),
+      checked.byID[ref.id] == window,
+      Set(checked.windows.filter { $0.board == move.destination }.map(\.ref))
+        == Set(scene.windows.filter { $0.board == move.destination }.map(\.ref)),
+      desktopWindows(ref.pid) == [
+        DesktopWindow(id: ref.id, spaces: [move.source.space], onscreen: true)
+      ], !app.isTerminated, !app.isHidden, !dockPin(app),
+      desktopSessionAvailable(), NSEvent.pressedMouseButtons == 0
+    else { return false }
+    if move.source.display == move.destination.display {
+      guard move.source.space != move.destination.space,
+        relocateSingleWindow(
+          move.destination.space, assign: { assignProcessSpace(ref.pid, $0) },
+          arrived: { nativeMembership(ref.id) == [move.destination.space] }) == nil
+      else { return false }
+    } else {
+      guard scene.active.contains(move.destination),
+        placeOnDisplay(transfer, screens: screens, from: scene)
+      else { return false }
+    }
+    engine.finishedMove(transfer, in: scene)
+    misses[ref.id] = nil
+    return true
   }
 
   func sendToDisplay(_ transfer: DisplayMove, screens: [Region], from scene: TileSnapshot)
@@ -297,6 +381,18 @@ final class Tiler {
       detail.resizable == true,
       onlyPIDs?.contains(ref.pid) ?? (fresh.front == ref.pid && details.focus == ref.id)
     else { return "Window or display changed" }
+    let arrived = placeOnDisplay(transfer, screens: screens, from: scene)
+    lastInventory = nil
+    misses[ref.id] = nil
+    guard arrived else { return "Could not confirm the display move" }
+    engine.finishedMove(transfer, in: scene)
+    return scan(screens, force: true)
+  }
+
+  private func placeOnDisplay(_ transfer: DisplayMove, screens: [Region], from scene: TileSnapshot)
+    -> Bool
+  {
+    let ref = transfer.window
     access.place([PlacementRequest(ref, transfer.frame)])
     let arrived = waitUntil {
       guard let frame = visibleFrame(of: ref),
@@ -306,8 +402,6 @@ final class Tiler {
       else { return false }
       return true
     }
-    lastInventory = nil
-    misses[ref.id] = nil
     guard arrived else {
       // A refused move can still leave the source window resized. Restore
       // only while that exact window remains on its original active desktop.
@@ -319,9 +413,8 @@ final class Tiler {
       {
         access.place([PlacementRequest(ref, previous.frame)])
       }
-      return "Could not confirm the display move"
+      return false
     }
-    engine.finishedMove(transfer, in: scene)
-    return scan(screens, force: true)
+    return true
   }
 }

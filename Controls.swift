@@ -8,6 +8,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var menuLookup: DispatchWorkItem?
   private(set) var loadingMenu = false
   private let config = ConfigurationFile()
+  private let memory = WorkspaceMemory()
   private var configWatcher: ConfigurationWatcher?
   private var installingConfig = false
   let state = SettingsModel()
@@ -62,6 +63,18 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     item.button?.setAccessibilityLabel("Wahoo")
     let firstLaunch = !FileManager.default.fileExists(atPath: config.url.path)
     loadConfiguration(initial: true)
+    memory.update = { [weak self] value in
+      DispatchQueue.main.async { self?.state.workspaceStatus = value }
+    }
+    configureMemory()
+    state.forgetWorkspaces = { [weak self] in
+      guard let self else { return }
+      self.state.preferences.workspaceMemory = .off
+      // A failed config save restores the old preference. Leave the file
+      // intact in that case so we can't immediately start saving again.
+      guard self.preferences.workspaceMemory == .off else { return }
+      self.queue.async { self.memory.forget() }
+    }
     configWatcher = ConfigurationWatcher(url: config.url) { [weak self] in
       guard let self, self.config.changedOnDisk || self.state.configError != nil else { return }
       self.loadConfiguration()
@@ -138,6 +151,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       state.loginError = LoginItem.sync(preferences.openAtLogin)
       configureActions()
       guard !initial else { return }
+      if tiler == nil { configureMemory() }
       if let service = tiler {
         if next.rules != oldRules {
           queue.async { service.setRules(next.rules) }
@@ -193,6 +207,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private func checkAccess() {
     guard !needsAccess, !AXIsProcessTrusted() else { return }
+    queue.async { self.memory.cancelReturns() }
     state.needsAccess = true
     state.waitingDesktops = []
     state.layoutCheck = .idle
@@ -222,7 +237,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         gap: state.spacing.gap, desktopLayouts: preferences.desktopLayouts,
         primaryPanes: preferences.primaryPanes,
         pinwheelDirection: preferences.pinwheelDirection,
-        recoverPaneSizes: Preferences.layoutOverride() == nil)
+        recoverPaneSizes: Preferences.layoutOverride() == nil, memory: memory)
       startWatching()
     } else {
       windowEvents.watchRegularApps()
@@ -251,7 +266,16 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     )
   }
 
+  private func configureMemory() {
+    let mode = preferences.workspaceMemory
+    queue.async { self.memory.configure(mode) }
+  }
+
   private func apply(_ old: Preferences, _ next: Preferences) {
+    if old.workspaceMemory != next.workspaceMemory {
+      configureMemory()
+      schedule()
+    }
     if old.raycastCommands != next.raycastCommands { configureActions() }
     if old.disabledKeys != next.disabledKeys || old.shortcuts != next.shortcuts { registerKeys() }
     if old.showNumber != next.showNumber { refreshIcon() }
@@ -358,10 +382,15 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     observers.append(
       center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) {
         [weak self] _ in
-        self?.settleScreens?.cancel()
-        self?.cancelDrag()
-        self?.stopDiscovery()
-        self?.topology.sleep()
+        guard let self else { return }
+        self.settleScreens?.cancel()
+        self.cancelDrag()
+        self.stopDiscovery()
+        self.topology.sleep()
+        self.queue.async {
+          self.memory.cancelReturns()
+          self.memory.flush(force: true)
+        }
       })
     observers.append(
       center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) {
@@ -547,6 +576,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let front = NSWorkspace.shared.frontmostApplication
     let screens = state.spacing.screens
     queue.async {
+      if move { self.memory.cancelReturns() }
       let layout = { _ = service.scan(screens, force: true) }
       let result =
         move
@@ -787,6 +817,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func togglePause() {
     state.paused.toggle()
     if paused {
+      queue.async { self.memory.cancelReturns() }
       stopDiscovery()
       keyboard.close()
       state.waitingDesktops = []

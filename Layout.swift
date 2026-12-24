@@ -311,7 +311,7 @@ extension Tree {
   }
 }
 
-enum TileLayout: String, CaseIterable {
+enum TileLayout: String, CaseIterable, Codable {
   case pinwheel = "Pinwheel"
   case dwindle = "Dwindle"
   case tall = "Tall"
@@ -324,7 +324,7 @@ enum TileLayout: String, CaseIterable {
   }
 }
 
-enum PinwheelDirection: String, CaseIterable {
+enum PinwheelDirection: String, CaseIterable, Codable {
   case clockwise, mirrored
 
   var label: String { rawValue.capitalized }

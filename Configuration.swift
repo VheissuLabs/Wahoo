@@ -28,6 +28,7 @@ struct Configuration: Equatable {
     let outlineColor: String
     let outlineOpacity: Int
     let refreshDock, showNumber, openAtLogin, raycastCommands: Bool
+    let workspaceMemory: String?
     let disabledKeys: [String]
     let shortcuts: [String: String]
     let rules: [PlacementRule]
@@ -53,6 +54,7 @@ struct Configuration: Equatable {
       outlineColor: p.outlineRGB.map { String(format: "#%06X", $0) } ?? "accent",
       outlineOpacity: p.outlineOpacity, refreshDock: p.refreshDock, showNumber: p.showNumber,
       openAtLogin: p.openAtLogin, raycastCommands: p.raycastCommands,
+      workspaceMemory: p.workspaceMemory == .off ? nil : p.workspaceMemory.rawValue,
       disabledKeys: p.disabledKeys.sorted(),
       shortcuts: p.shortcuts.mapValues(\.text), rules: rules.entries)
     let encoder = JSONEncoder()
@@ -72,6 +74,7 @@ struct Configuration: Equatable {
     fields["pinwheelDirection"] = PinwheelDirection.clockwise.rawValue
     fields["spacingEnabled"] = true
     fields["spacingMode"] = SpacingMode.custom.rawValue
+    fields["workspaceMemory"] = WorkspaceMode.off.rawValue
     fields["primaryPanes"] = [String: Any]()
     if let value = input["primaryPanes"] {
       guard let overrides = value as? [String: Any] else {
@@ -191,6 +194,10 @@ struct Configuration: Equatable {
     }
     p.outlineOpacity = doc.outlineOpacity
     p.refreshDock = doc.refreshDock
+    guard let name = doc.workspaceMemory, let memory = WorkspaceMode(rawValue: name) else {
+      throw Problem("Choose off, stay or restore for workspaceMemory.")
+    }
+    p.workspaceMemory = memory
     p.showNumber = doc.showNumber
     p.openAtLogin = doc.openAtLogin
     p.raycastCommands = doc.raycastCommands

@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.7.0/Wahoo-0.7.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.7.0/Wahoo-0.7.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.0/Wahoo-0.8.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.0/Wahoo-0.8.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.7.0](docs/changes.md#070)** · Navigate the redesigned Settings window with Back and Forward. [Remove gaps, choose your own margins or match macOS](#preview-and-spacing).
+**[New in 0.8.0](docs/changes.md#080)** · [Remember window arrangements](docs/workspace-memory.md) across app restarts and display changes. [Connect Raycast 2](docs/raycast.md) using its Script Folders control.
+
+[New in 0.7.0](docs/changes.md#070) · Navigate the redesigned Settings window with Back and Forward. [Remove gaps, choose your own margins or match macOS](#preview-and-spacing).
 
 [New in 0.6.0](docs/changes.md#060) · Give any action [two shortcuts](docs/shortcuts.md#use-two-shortcuts-for-one-action) and drag the [Settings sidebar](#find-a-setting) to the width you like.
 
@@ -46,7 +48,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.7.0/Wahoo-0.7.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.7.0/Wahoo-0.7.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.0/Wahoo-0.8.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.0/Wahoo-0.8.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -194,6 +196,12 @@ The menu acts on the focused window. **Float this window** and **Tile this windo
 
 Under **Window Rules**, change a built-in default or select **Add Rule** to choose a running app or browse for an application. Finder, Messages, Slack, Discord, Teams and several utilities float by default. Fixed-size windows, sheets and native fullscreen windows stay outside the tiled layout.
 
+## Workspace Memory
+
+Like your editor on the left, your terminal on the right and a 60/40 split? Turn on **Settings → General → Remember window arrangements**. Close one app and the other takes the whole desktop. Reopen it and Wahoo can put the pair back together, even if the apps started in the opposite order.
+
+Choose whether a single-window app should stay where it opens or return to its saved desktop when safe. Wahoo keeps separate arrangements for each display setup, including floating window positions. It skips ambiguous matches. Memory starts off and stores arrangements locally, outside your dotfiles. [How Workspace Memory works](docs/workspace-memory.md)
+
 ## Settings in your dotfiles
 
 **Upgrading from 0.2.0?** Wahoo reads your existing `"Fib"` settings. Saving changes writes `"Pinwheel"`. Check the [dotfile compatibility guide](docs/configuration.md#sharing-settings-between-versions) before syncing to an older Mac.
@@ -213,7 +221,7 @@ Wahoo saves layouts, appearance, shortcuts, app rules and other preferences in *
 
 ## Raycast
 
-Turn on **Settings → Raycast → Enable Raycast commands**, copy the folder path and add that script directory to Raycast. Search for **Move Window to Desktop 3**, **Stack Window at Bottom Left** or **Maximize or Restore Tile**. To use Raycast hotkeys, switch off the matching Wahoo shortcuts. [Connect Raycast](docs/raycast.md)
+Turn on **Settings → Raycast → Enable Raycast commands** and click **Copy Folder Path**. In Raycast 2, open **Settings → Script Commands**, turn on the upper-right switch and click **+** beside **Script Folders**. Press **⇧⌘G**, paste the path and choose the folder. Run **Open Wahoo Settings** in Raycast to check the connection. Then try **Move Window to Desktop 3** or **Stack Window at Bottom Left**. To use Raycast hotkeys, switch off the matching Wahoo shortcuts. [Connect Raycast](docs/raycast.md)
 
 ## General and native Spaces
 
@@ -235,10 +243,11 @@ Build from this directory with Xcode and its command-line tools. The optional lo
     make test-primary
     make test-live
     make test-tiler
+    make test-memory-live
 
 `make test` also validates the guide’s JSON examples and the generated references. After changing action names, key bindings or settings defaults, run `make reference` and update the matching guide in the same change.
 
-The tests cover layout geometry, focus changes, drop previews, mouse drops, shortcut ownership, placement rules, preference persistence, menu timing, display changes and rendering Settings. The interactive Settings test uses a hidden window and an in-memory model. The [live tests](CONTRIBUTING.md#optional-live-checks) use disposable windows and leave the active desktop in place. `test-primary` needs one visible ordinary desktop. `test-live` and `test-tiler` need two ordinary desktops on the main display.
+The tests cover layout geometry, focus changes, drop previews, mouse drops, shortcut ownership, placement rules, preference persistence, menu timing, display changes and rendering Settings. The interactive Settings test uses a hidden window and an in-memory model. The [live tests](CONTRIBUTING.md#optional-live-checks) use disposable windows and leave the active desktop in place. `test-primary` needs one visible ordinary desktop. `test-live`, `test-tiler` and `test-memory-live` need two ordinary desktops on the main display.
 
 Only one copy manages windows at a time, even when a development build uses a different identifier. Quit the running copy from the four-tile menu before trying another. The diagnostic commands remain available while Wahoo runs.
 

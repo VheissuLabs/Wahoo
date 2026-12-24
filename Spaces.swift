@@ -5,6 +5,7 @@ struct Desktop: Equatable {
   let number: Int?
   let display: Int
   let active: Bool
+  var uuid: UUID?
   var ordinary: Bool { number != nil }
 
   // SkyLight lists fullscreen Spaces alongside ordinary desktops. Mission
@@ -24,7 +25,8 @@ struct Desktop: Equatable {
         if type == 0 { number += 1 }
         result.append(
           Desktop(
-            id: id, number: type == 0 ? number : nil, display: display, active: id == activeID))
+            id: id, number: type == 0 ? number : nil, display: display, active: id == activeID,
+            uuid: (space["uuid"] as? String).flatMap(UUID.init(uuidString:))))
       }
     }
     return result

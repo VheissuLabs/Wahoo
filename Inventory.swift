@@ -177,6 +177,8 @@ struct DeferredLayouts {
 struct Inventory: Equatable {
   let areas: [BoardKey: CGRect]
   let numbers: [UInt64: Int]
+  let spaceUUIDs: [UInt64: UUID]
+  let ambiguousApps: Set<String>
   let screenBounds: [String: CGRect]
   let active: Set<BoardKey>
   let owners: [ID: Int32]
@@ -193,6 +195,7 @@ struct Inventory: Equatable {
     var areas = [BoardKey: CGRect]()
     var homes = [UInt64: [Region]]()
     var numbers = [UInt64: Int]()
+    var uuids = [UInt64: UUID]()
     // Resolve display bounds and desktop numbers from one SkyLight snapshot.
     let regions = groups.map { group in
       let label = (group["Display Identifier"] as? String ?? "").lowercased()
@@ -203,6 +206,7 @@ struct Inventory: Equatable {
       guard let number = desktop.number else { continue }
       let matches = regions[desktop.display]
       numbers[desktop.id] = number
+      uuids[desktop.id] = desktop.uuid
       homes[desktop.id] = matches
       for region in matches {
         let key = BoardKey(display: region.display, space: desktop.id)
@@ -212,6 +216,7 @@ struct Inventory: Equatable {
     }
     var rows = [WindowRow]()
     var owners = [ID: Int32]()
+    var ambiguous = Set<String>()
     let apps = Dictionary(
       uniqueKeysWithValues: NSWorkspace.shared.runningApplications
         .filter {
@@ -229,15 +234,26 @@ struct Inventory: Equatable {
       guard !app.isHidden, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
         let data = info[kCGWindowBounds as String] as? NSDictionary,
         let frame = CGRect(dictionaryRepresentation: data),
-        frame.width >= 100, frame.height >= 60, let membership = nativeMembership(id),
-        membership.count == 1,
+        frame.width >= 100, frame.height >= 60
+      else { continue }
+      guard let membership = nativeMembership(id) else {
+        if let bundle = app.bundleIdentifier { ambiguous.insert(bundle) }
+        continue
+      }
+      if membership.isEmpty { continue }
+      guard membership.count == 1,
         let sid = membership.first, let candidates = homes[sid],
         let screen = candidates.max(by: { a, b in
           let x = a.bounds.intersection(frame)
           let y = b.bounds.intersection(frame)
           return x.width * x.height < y.width * y.height
         })
-      else { continue }
+      else {
+        // A fullscreen or sticky sibling is invisible to the tiler but
+        // still makes the app unsafe to recognize as a single window.
+        if let bundle = app.bundleIdentifier { ambiguous.insert(bundle) }
+        continue
+      }
       let board = BoardKey(display: screen.display, space: sid)
       let visible = info[kCGWindowIsOnscreen as String] as? Bool == true && active.contains(board)
       rows.append(
@@ -250,6 +266,8 @@ struct Inventory: Equatable {
       screens.map { ($0.display, $0.bounds) }, uniquingKeysWith: { a, _ in a })
     self.areas = areas
     self.numbers = numbers
+    self.spaceUUIDs = uuids
+    self.ambiguousApps = ambiguous
     self.active = active
     self.rows = rows
     self.owners = owners
@@ -276,9 +294,15 @@ struct Inventory: Equatable {
         resizable: detail.resizable == true, visible: row.visible)
     }
     let focus = list.first { $0.id == inspection.focus && $0.pid == front && $0.visible }?.id
+    var ambiguous = ambiguousApps
+    for row in rows
+    where details[row.ref.id] == nil && (row.visible || incomplete.contains(row.board)) {
+      ambiguous.insert(row.bundle)
+    }
     return TileSnapshot(
       areas: areas, windows: list, owners: owners, focused: focus, incomplete: incomplete,
-      displays: screenBounds, numbers: numbers, active: active)
+      displays: screenBounds, numbers: numbers, active: active,
+      spaceUUIDs: spaceUUIDs, ambiguousApps: ambiguous)
   }
 }
 

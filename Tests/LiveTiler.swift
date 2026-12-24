@@ -92,7 +92,9 @@ private final class FixtureWindow: NSWindow {
       return
     }
     do {
-      if CommandLine.arguments.contains("--primary-layouts") {
+      if CommandLine.arguments.contains("--workspace-memory") {
+        try testWorkspaceMemory()
+      } else if CommandLine.arguments.contains("--primary-layouts") {
         try testPrimaryLayouts()
       } else {
         try test()
@@ -106,10 +108,13 @@ private final class FixtureWindow: NSWindow {
   struct Fixture {
     let process: Process
     let ref: WindowRef
-    init(origin: CGPoint? = nil, lateAX: Bool = false, wideMinimum: Bool = false) throws {
+    init(
+      origin: CGPoint? = nil, lateAX: Bool = false, wideMinimum: Bool = false,
+      executable: URL? = nil
+    ) throws {
       let child = Process()
       let pipe = Pipe()
-      child.executableURL = Bundle.main.executableURL!
+      child.executableURL = executable ?? Bundle.main.executableURL!
       child.arguments = ["--fixture"]
       if let origin { child.arguments = ["--fixture", "\(origin.x)", "\(origin.y)"] }
       if lateAX { child.arguments?.append("--late-ax") }

@@ -108,6 +108,14 @@ With two displays connected, two disposable windows changed from their original 
 
 The universal app targets macOS 14 and later. Both architectures were checked statically. Runtime checks on Intel hardware and older macOS releases remain open.
 
+## Evidence for 0.8.0
+
+On Apple silicon running macOS 27.4 with one physical display, disposable apps reopened in both launch orders. WindowServer confirmed that the swapped 60/40 split in Mirrored Pinwheel and the floating window returned to their saved frames. A separate test returned a single window to an inactive Space and verified that the active desktops stayed in place.
+
+Simulations covered 550 tile arrangements across all five layouts, plus unplugging and reconnecting a display, shared and separate Spaces, multiple windows from one app, missing Space identifiers and interrupted returns. Restoring a saved arrangement on multiple physical displays, a full Mac reboot, Intel hardware and earlier macOS versions still need independent checks. Both architectures passed static checks with a macOS 14 deployment target.
+
+The Settings tests exercised the choice prompt, cancellation, changing the return preference and clearing saved workspaces. The setup instructions were checked against the Script Commands pane and folder picker in Raycast 2.18.1.0. All 44 bundled commands ran against an isolated test receiver outside Raycast.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.
@@ -121,6 +129,8 @@ If you’re installing Wahoo for the first time, [start with two empty windows](
 In Wahoo 0.4.0 or later, try [**Mirrored**](configuration.md#pinwheel-direction) with four test windows in opening order. Check for `2 1 / 3 4`. Open a fifth window, swap two tiles and relaunch Wahoo. The windows should stay in place. Restore your preferred direction afterward.
 
 If Tall, Wide or Centered is available, try it on one desktop with three windows. Focus a secondary tile, choose **Arrange window → Make primary**, then **Undo layout change**. Check that the original arrangement returns.
+
+If you use [Workspace Memory](workspace-memory.md), try a 60/40 split with two different single-window apps. Quit one and reopen it. Check the divider and app order. Include which return option you selected and whether you changed displays.
 
 If you have an external display, include whether **Displays have separate Spaces** is on and whether windows reflow after disconnecting and reconnecting it. Wahoo can restart the Dock after a display connects. Turn off **General → Refresh the Dock when a display connects** first if you prefer.
 

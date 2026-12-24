@@ -254,7 +254,23 @@ case "Cancel": press("AXButton", "Cancel")
 case "Restore":
   press("AXButton", "Restore Default")
   press("AXButton", "Save")
+case "MemoryStay", "MemoryReturn":
+  precondition(read(control("AXRadioButton", "Keep it where it opens"), "AXValue") as? Int == 1)
+  if page == "MemoryReturn" {
+    press("AXRadioButton", "Return it to its saved desktop when safe")
+  }
+  press("AXButton", "memory.confirm")
+case "MemoryOff":
+  _ = control("AXButton", "memory.forget")
+  press("AXCheckBox", "Remember window arrangements")
+  _ = control("AXButton", "memory.forget")
 case "Raycast":
+  let steps = nodes(window).flatMap { node in
+    ["AXDescription", "AXTitle", "AXValue"].compactMap { read(node, $0) as? String }
+  }.joined(separator: " ")
+  for label in ["Script Commands", "Script Folders", "⇧⌘G", "Open Wahoo Settings"] {
+    precondition(steps.contains(label), "Missing Raycast step \(label)")
+  }
   for (name, title) in [
     ("Desktops and displays", "Move Window to Desktop 4"),
     ("Arrange windows", "Make Window Primary"),

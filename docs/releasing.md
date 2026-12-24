@@ -12,7 +12,7 @@ Use a native terminal for routine testing. Run the app on the host architecture 
 
 ```sh
 make test test-actions
-make test-settings-live test-live test-tiler test-primary
+make test-settings-live test-live test-tiler test-primary test-memory-live
 xcrun swift-format lint --strict *.swift Tests/*.swift Tools/*.swift
 ```
 

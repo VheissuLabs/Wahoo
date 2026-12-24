@@ -78,6 +78,7 @@ struct Preferences: Equatable {
   }
   mutating func resetOutlineColor() { outlineRGB = nil }
   var refreshDock = true
+  var workspaceMemory: WorkspaceMode = .off
   var showNumber = false
   var openAtLogin = false
   var raycastCommands = false
@@ -173,6 +174,8 @@ final class SettingsModel: ObservableObject {
   @Published var configError: String?
   @Published var loginError: String?
   @Published var raycastError: String?
+  @Published var workspaceStatus = WorkspaceStatus()
+  var forgetWorkspaces: (() -> Void)?
   var reloadConfig: (() -> Void)?
   var reviewConfig: ((URL?) throws -> ConfigurationFile.Review)?
   var applyReview: ((ConfigurationFile.Review) throws -> Void)?

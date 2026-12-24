@@ -1,6 +1,6 @@
 # Take Wahoo with you
 
-Wahoo reads and writes one file, **`~/.config/wahoo/config.json`**. Open **Settings → General → Show File** to find the exact file this copy uses. If the running app has an absolute `XDG_CONFIG_HOME`, Wahoo uses `$XDG_CONFIG_HOME/wahoo/config.json`. A shell setting may only apply to apps started from that shell.
+Wahoo keeps portable settings and rules in one file, **`~/.config/wahoo/config.json`**. Open **Settings → General → Show File** to find the exact file this copy uses. If the running app has an absolute `XDG_CONFIG_HOME`, Wahoo uses `$XDG_CONFIG_HOME/wahoo/config.json`. A shell setting may only apply to apps started from that shell.
 
 **Try a live edit.** In Wahoo 0.5.0 or later, press **⌘F** in Settings, search for `outlineOpacity` and press **Return** to reveal the slider and preview. Keep Settings open, change `outlineOpacity` to `65` in your editor and save. The slider in **Layout → Outlines** should move within a moment. Move it again in Wahoo and check the file. Both directions work without restarting.
 
@@ -11,8 +11,8 @@ Wahoo reads and writes one file, **`~/.config/wahoo/config.json`**. Open **Setti
 Open **General → Configuration**. To try someone else's dotfile, export yours first. You can import that copy to go back.
 
 - **Export…** writes a complete JSON copy of the last saved settings and window rules. Pick a separate file. The copy can contain private names from exact-title rules. A temporary command-line layout override stays out of it.
-- **Import…** validates the selected JSON and shows a summary before applying it. Check login startup, Dock refresh and local Raycast access. Selecting **Import Settings** replaces the whole configuration. Omitted fields take their defaults.
-- **Reset…** previews the defaults. **Reset Settings** clears saved rules, shortcuts and appearance changes, turns off login startup and Raycast commands, and restores the default display behavior.
+- **Import…** validates the selected JSON and shows a summary before applying it. Check login startup, Dock refresh, Workspace Memory and local Raycast access. Selecting **Import Settings** replaces the whole configuration. Omitted fields take their defaults.
+- **Reset…** previews the defaults. **Reset Settings** clears saved rules, shortcuts and appearance changes, turns off login startup, Workspace Memory and Raycast commands, and restores the default display behavior. Saved arrangements stay on this Mac until you choose **Forget…**.
 
 **Cancel** leaves everything as it was. Import and reset write through the active file’s symlink. Wahoo refuses the change if the target or its contents change during review. If a file error is showing, repair the active file and reload it before replacing it.
 
@@ -34,7 +34,29 @@ Merge the entry into your existing `shortcuts` object. To release one combinatio
 
 The sidebar width stays in local macOS preferences alongside the window frame. Dragging the divider leaves your dotfile and exported settings unchanged.
 
+## Workspace Memory
+
+In Wahoo 0.8.0 or later, **General → Remember window arrangements** asks what to do when a window opens elsewhere. Only that choice goes in portable settings and exports. Set `workspaceMemory` to one of the following values.
+
+| Value | Behavior |
+| --- | --- |
+| `"off"` | Default. Leave existing arrangements on disk and stop learning or restoring. Wahoo omits the key when saving. |
+| `"stay"` | Remember matching tile groups and floating positions within the desktop and display where the window opens. |
+| `"restore"` | Also try to return an unambiguous single window to its saved desktop or display without switching your view. |
+
+For example, to remember layouts while keeping windows where they open, add this setting.
+
+```json
+{
+  "workspaceMemory": "stay"
+}
+```
+
+Setting a mode in the file or importing it supplies the choice directly. Each Mac learns its own arrangements. To clear them, choose **General → Workspace Memory → Forget…**. [Try a 60/40 split](workspace-memory.md#try-a-6040-split) · [What Wahoo stores](trust.md#what-stays-on-disk)
+
 ## Sharing settings between versions
+
+**Sharing with Wahoo 0.7.0 or earlier?** Leave out `workspaceMemory` until every Mac sharing the file runs 0.8.0 or later. Older builds reject the new key even if you set it to `"off"`.
 
 **Sharing with Wahoo 0.6.0 or earlier?** Older builds reject `spacingEnabled` and `spacingMode`. Turning **Spacing** on and selecting **Custom** omits both fields on save. For zero gaps on those builds, set `gap` and `padding` to `0` and remove `edgePadding`.
 
@@ -257,7 +279,7 @@ stow --dir="$HOME/dotfiles" --target="$HOME" wahoo
 
 Reopen Wahoo and check the file. On another Mac, stow the package before starting Wahoo. You still need to allow Accessibility and set up Mission Control on each Mac.
 
-**Review exact-title rules before committing.** Titles can include document names, chat names and other personal information. Wahoo writes only the exact titles you choose to save as rules. App rules avoid storing window titles. A shared config can also enable opening Wahoo at login, restarting the Dock on display changes and accepting local commands. Review those preferences when importing a file.
+**Review exact-title rules before committing.** Titles can include document names, chat names and other personal information. Wahoo writes only the exact titles you choose to save as rules. App rules avoid storing window titles. A shared config can also enable opening Wahoo at login, restarting the Dock on display changes, remembering workspaces and accepting local commands. Review those preferences when importing a file.
 
 ## Window rules
 
@@ -299,6 +321,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `hideFocusWhenAlone` | `false` | Hide the focus outline with one visible window, including floaters in the count |
 | `outlineColor` | `"accent"` | macOS accent or a six-digit sRGB color such as `"#2563EB"` |
 | `outlineOpacity` | `100` | Shared opacity for both outlines, 0–100 percent |
+| `workspaceMemory` | `"off"` (omitted) | [Workspace Memory](#workspace-memory) accepts `"off"`, `"stay"` or `"restore"` |
 | `refreshDock` | `true` | Restart the Dock once after an added display settles |
 | `showNumber` | `false` | Show the desktop number in the menu bar for two seconds after a switch |
 | `openAtLogin` | `false` | Request startup at login. macOS may require approval in Login Items |

@@ -43,6 +43,8 @@ struct TileSnapshot {
   var displays: [String: CGRect] = [:]
   var numbers: [UInt64: Int] = [:]
   var active: Set<BoardKey> = []
+  var spaceUUIDs: [UInt64: UUID] = [:]
+  var ambiguousApps: Set<String> = []
   var byID: [ID: TileWindow] { Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) }) }
 
   // Count visible standard windows before placement rules filter out floaters.
@@ -117,8 +119,15 @@ struct Board {
   // Arrival order keeps corner positions and primary panes stable across
   // focus changes, minimize, floating, and moves.
   private var arrivals: [ID] = []
-  private var stackOnLeft: Bool?
+  private(set) var stackOnLeft: Bool?
   private var gap = defaultGap
+
+  // A swap changes the arrival order too. Tree traversal alone cannot
+  // identify the primary pane or the next corner of a mirrored Pinwheel.
+  var tileOrder: [ID] {
+    let current = Set(tree?.ids ?? [])
+    return arrivals.filter(current.contains)
+  }
 
   func matches(_ layout: TileLayout, pane: PrimaryPane?, direction: PinwheelDirection) -> Bool {
     selectedLayout == layout && selectedPane == pane
@@ -510,7 +519,9 @@ struct TileEngine {
 
   // Compute every known desktop in one pass, including the source of a
   // just-completed move. Never guess at a layout for a partial AX snapshot.
-  mutating func arrange(_ snapshot: TileSnapshot) -> [ID: CGRect] {
+  mutating func arrange(_ snapshot: TileSnapshot, restoring memory: WorkspaceRestore = .init())
+    -> [ID: CGRect]
+  {
     let live = Set(
       snapshot.owners.compactMap { id, pid in owners[id] == nil || owners[id] == pid ? id : nil })
     for id in Set(owners.keys).subtracting(live) {
@@ -556,7 +567,15 @@ struct TileEngine {
       // Retain a clean BSP layout on launch. Otherwise use a stable
       // order independent of the current window stacking order.
       var order = tiles.map(\.id).sorted()
-      if boards[key] == nil && tiles.count > 1 {
+      if let saved = memory.boards[key], Set(saved.order) == Set(order),
+        saved.tree.fits(area, limits, gap: gap)
+      {
+        board = Board()
+        order = saved.order
+        board.recover(saved.tree, stackOnLeft: saved.stackOnLeft)
+        undo[key] = nil
+        maximized[key] = nil
+      } else if boards[key] == nil && tiles.count > 1 {
         let initial = Dictionary(uniqueKeysWithValues: tiles.map { ($0.id, $0.frame) })
         let bounds = initial.values.reduce(CGRect.null) { $0.union($1) }
         if let pane, let plan = pane.tree(order, in: area, gap: gap),
@@ -611,7 +630,14 @@ struct TileEngine {
             changes[w.id] = frame
           }
         } else if w.resizable && placement(w) == .float {
-          if let original = restore.removeValue(forKey: w.id) {
+          if let frame = memory.floats[w.ref] {
+            restore[w.id] = nil
+            returning[w.id] = nil
+            // Only one request. An immediate drag or an app rejecting the
+            // size must never turn a remembered float into a stuck window.
+            let proposed = frame.clamped(to: area)
+            if !proposed.near(w.frame) { changes[w.id] = proposed }
+          } else if let original = restore.removeValue(forKey: w.id) {
             var restored = original.clamped(to: area)
             if restored.near(w.frame) && restored.near(area, tolerance: 3) {
               restored = area.insetBy(dx: floor(area.width * 0.15), dy: floor(area.height * 0.15))

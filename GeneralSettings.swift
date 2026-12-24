@@ -51,6 +51,7 @@ struct GeneralSettings: View {
           )
         }.settingsTarget(.displays)
       }
+      WorkspaceMemorySettings(model: model)
       Section("Configuration") {
         LabeledContent {
           HStack {

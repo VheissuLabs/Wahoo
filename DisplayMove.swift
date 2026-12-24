@@ -59,7 +59,16 @@ struct DisplayMove: Equatable {
     }
     let other = order[(index + (step == .next ? 1 : order.count - 1)) % order.count]
     let destinations = scene.active.filter { $0.display == other }
-    guard destinations.count == 1, let key = destinations.first,
+    guard destinations.count == 1, let key = destinations.first else { throw Problem.unavailable }
+    return try projection(to: key, window: w, in: scene, engine: engine)
+  }
+
+  // Both explicit and remembered transfers check that the destination
+  // still has room for all its tiles before touching a real window.
+  static func projection(
+    to key: BoardKey, window w: TileWindow, in scene: TileSnapshot, engine: TileEngine
+  ) throws -> DisplayMove {
+    guard let source = scene.areas[w.board], !source.isEmpty,
       let area = scene.areas[key], !area.isEmpty
     else { throw Problem.unavailable }
     guard scene.incomplete.isDisjoint(with: [key, w.board]) else { throw Problem.missing }

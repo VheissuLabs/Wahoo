@@ -116,6 +116,7 @@ struct ConfigurationReview: View {
           }
           row("Open at login", settings.openAtLogin ? "On" : "Off")
           row("Refresh Dock on connect", settings.refreshDock ? "On" : "Off")
+          row("Workspace Memory", settings.workspaceMemory.label)
           row("Accept local Raycast commands", settings.raycastCommands ? "On" : "Off")
         }.padding(.horizontal, 4)
       }

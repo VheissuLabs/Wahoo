@@ -13,6 +13,20 @@ func checkConfiguration() throws {
   try checkInstallation(in: folder)
 
   let initial = Preferences.load(from: store, arguments: [])
+  precondition(initial.workspaceMemory == .off)
+  for mode in WorkspaceMode.allCases {
+    let file = try Configuration.decode(Data("{\"workspaceMemory\":\"\(mode.rawValue)\"}".utf8))
+    let bytes = try file.encoded()
+    let fields = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+    let roundTrip = try Configuration.decode(bytes)
+    precondition(file.preferences.workspaceMemory == mode && roundTrip == file)
+    precondition(fields["workspaceMemory"] as? String == (mode == .off ? nil : mode.rawValue))
+  }
+  for invalid in ["true", "null", "1", "\"sometimes\"", "{}"] {
+    let bytes = Data("{\"workspaceMemory\":\(invalid)}".utf8)
+    precondition((try? Configuration.decode(bytes)) == nil)
+  }
+  print("Workspace Memory defaults, explicit choices, invalid values and round trips passed")
   try checkSpacing(in: folder)
   let mixed = try Configuration.decode(
     Data(#"{"layout":"Pinwheel","desktopLayouts":{"3":"Dwindle","5":"Pinwheel"}}"#.utf8))

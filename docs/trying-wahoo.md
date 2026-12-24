@@ -29,6 +29,8 @@ Start on a clear desktop with the default Pinwheel layout. Use new, resizable wi
 
 **Optional desktop check.** With two ordinary desktops on the same display, follow [First launch](../README.md#first-launch) to enable the matching Control–number keys in Mission Control. Focus a test window, choose **Move focused window to** from Wahoo’s menu and pick the other desktop. Wahoo should follow it. Swipe back and check that the remaining tiles have filled the gap.
 
+**Optional restart check.** Use two different apps with one window each. Turn on [Workspace Memory](workspace-memory.md) and choose **Keep it where it opens**. Swap the tiles and widen one. After a moment, quit one test app and reopen it on the same desktop. Check that both windows return to the sides and sizes you picked.
+
 ## Share what you saw
 
 Open **Settings → General → Diagnostics → View Summary…** and note the **exact version** before upgrading. Review the text before choosing **Copy Summary**. Sharing it is optional. Nothing is submitted automatically.
@@ -42,6 +44,6 @@ GitHub issues are public. A sketch like `A | B` is enough. Leave out real titles
 
 **For a new build**, quit Wahoo. Run `brew upgrade --cask vheissulabs/tap/wahoo` if you used Homebrew, or replace Wahoo in Applications from the [latest DMG](https://github.com/VheissuLabs/Wahoo/releases/latest). Reopen it and check the version in General. If a problem persists, add the new version to the same issue.
 
-**To remove Wahoo**, quit it, then run `brew uninstall --cask wahoo` or move the direct download from Applications to the Trash. Your [configuration file](configuration.md) stays in place. You can remove Wahoo from Accessibility in System Settings.
+**To remove Wahoo**, use **General → Workspace Memory → Forget…** first if you want to delete saved arrangements. Quit Wahoo, then run `brew uninstall --cask wahoo` or move the direct download from Applications to the Trash. Your [configuration file](configuration.md) stays in place. You can remove Wahoo from Accessibility in System Settings.
 
 [More checks](compatibility.md#a-five-minute-check) · [Troubleshooting](troubleshooting.md) · [All shortcuts](shortcuts.md)

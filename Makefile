@@ -23,12 +23,20 @@ endif
 	swiftc $(flags) -import-objc-header Bridge.h *.swift Bridge.o -o $@
 	Tools/raycast.sh "$(app)"
 	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
-test: Bridge.o test-controls test-settings test-universal
+layoutSources=Layout.swift PrimaryPane.swift Rules.swift TileEngine.swift WorkspaceLayout.swift Spaces.swift DisplayChanges.swift DisplayMove.swift
+test: Bridge.o test-controls test-settings test-universal test-memory
 	mkdir -p .cache
-	swiftc $(flags) Layout.swift PrimaryPane.swift Rules.swift TileEngine.swift Spaces.swift DisplayChanges.swift DisplayMove.swift Tests/PrimaryLayouts.swift Tests/main.swift -o .tests
+	swiftc $(flags) $(layoutSources) Tests/PrimaryLayouts.swift Tests/main.swift -o .tests
 	./.tests
 	clang -I. -fobjc-arc -Wall -framework AppKit -framework Carbon -framework ApplicationServices Tests/Hotkeys.m Bridge.o -o .cache/hotkey-tests
 	.cache/hotkey-tests
+
+.PHONY: test-memory
+test-memory: .cache/workspace-tests
+	.cache/workspace-tests
+.cache/workspace-tests: $(layoutSources) WorkspaceStore.swift WorkspaceMemory.swift Tests/WorkspaceTests.swift Makefile
+	mkdir -p .cache
+	swiftc $(flags) $(layoutSources) WorkspaceStore.swift WorkspaceMemory.swift Tests/WorkspaceTests.swift -o $@
 
 .PHONY: test-universal
 test-universal:
@@ -44,16 +52,18 @@ core=$(filter-out main.swift Controls.swift,$(wildcard *.swift))
 engine=$(filter-out %Settings.swift SettingsWindow.swift Preferences.swift Configuration.swift,$(core))
 liveapp=.cache/LiveTiler.app/Contents
 livebin=$(liveapp)/MacOS/LiveTiler
-$(livebin): $(engine) Bridge.o Bridge.h Info.plist Tests/LiveTiler.swift Makefile
+$(livebin): $(engine) Bridge.o Bridge.h Info.plist Tests/LiveTiler.swift Tests/LiveWorkspace.swift Makefile
 	mkdir -p $(@D)
 	sed -e 's/Wahoo/LiveTiler/g' -e 's/com.vheissulabs.wahoo/com.vheissulabs.livetiler/g' Info.plist > $(liveapp)/Info.plist
-	swiftc $(flags) -import-objc-header Bridge.h $(engine) Tests/LiveTiler.swift Bridge.o -o $@
+	swiftc $(flags) -import-objc-header Bridge.h $(engine) Tests/LiveTiler.swift Tests/LiveWorkspace.swift Bridge.o -o $@
 
-.PHONY: test-tiler test-primary
+.PHONY: test-tiler test-primary test-memory-live
 test-tiler: $(livebin)
 	$(livebin)
 test-primary: $(livebin)
 	$(livebin) --primary-layouts
+test-memory-live: $(livebin)
+	$(livebin) --workspace-memory
 
 .PHONY: test-controls
 test-controls: .cache/native-controls

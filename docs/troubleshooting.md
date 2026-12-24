@@ -4,7 +4,7 @@ Open the four-tile menu first. In normal use, the first line shows the app and i
 
 ## macOS says App Update Required
 
-If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.7.0 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
+If the message mentions macOS 28, it concerns [Apple’s changes to Rosetta](https://support.apple.com/en-us/102527). Wahoo 0.1.0 through 0.8.0 each ship one universal executable. Apple silicon Macs can run Wahoo natively. Forcing the Intel version during development can leave a record of Intel use even when the copy running now is native.
 
 1. In **Activity Monitor → CPU**, find Wahoo and check **Kind**. On an Apple silicon Mac, **Apple** means the running process is native.
 2. Select the app you use in Finder and press **⌘I**. The official download should show **Application (Universal)**. Check the copy in Applications if you also have a local build.
@@ -70,6 +70,18 @@ macOS can show a window before the app is ready to answer Accessibility requests
 
 If the delay repeats, note the app, how long the window was visible before it tiled, and whether another tiled window was already on that desktop. Include the Wahoo version from **Settings → General → Diagnostics → View Summary…** in a [bug report](https://github.com/VheissuLabs/Wahoo/issues/new?template=bug.md). You can omit window titles and screenshots.
 
+## A saved workspace didn’t return
+
+Open **Settings → General → Workspace Memory**. Check that **Remember window arrangements** is on and look for a warning or a saved display setup. Try the [two-app test](workspace-memory.md#try-a-6040-split) with one resizable window per app. Give Wahoo a moment to learn the positions on the visible desktop before quitting either app.
+
+- **Different split?** Reopen the same group of tiled apps with the same layout, direction and primary pane settings. Check for other windows from the same apps, including windows on other desktops. Wahoo skips ambiguous matches.
+- **Different desktop?** Check **When an app opens elsewhere → Return when safe**. The original desktop must still exist on the same display setup. Recreating a desktop with the same number gives it a new identity. Wahoo cancels a pending return if you move the window or another window from the app appears.
+- **File warning?** If Wahoo can’t read the [local file](trust.md#what-stays-on-disk), it pauses Workspace Memory to protect the file. Make a private backup before using **Forget…**. This turns off the feature and removes all saved arrangements from Wahoo.
+
+## Raycast can’t find Wahoo
+
+In **Wahoo → Settings → Raycast**, turn on **Enable Raycast commands** and copy the folder path. In **Raycast 2 → Settings**, search for **Script Commands**, turn on its switch and check **Script Folders**. Add the folder if it’s missing, then run **Reload Script Commands** and try **Open Wahoo Settings**. [Step-by-step setup](raycast.md#one-time-setup-in-raycast-2)
+
 ## A tile is the wrong size
 
 **A new tile overlaps a window that was alone on the desktop.** In 0.3.3 and earlier, an app could keep a size wider or taller than the usable desktop. Wahoo could remember that size as the app’s minimum and leave the window out of the next split. [Update to 0.3.4 or later](../README.md#install). If the app still refuses to shrink, try hiding its sidebar. When reporting an overlap, include the layout, the number of tiles and whether you just changed displays or padding.
@@ -130,7 +142,7 @@ open -g -n -W "$app" --args --verify-native
 
 - `--check-config` validates the JSON, names, ranges and bindings.
 - `--doctor` prints the installation type, layout, displays, Space IDs, enabled desktop keys and permissions seen by the calling process. Homebrew detection looks for the running copy in the standard Wahoo cask directories or the `HOMEBREW_PREFIX` and `HOMEBREW_CASKROOM` environment paths. If you use a custom prefix and Wahoo cannot see it, keep updating with Homebrew.
-- `--preview` compares actual frames with a fresh layout calculation. It reports the total number of affected desktop and display pairs and lists active desktop numbers when window details are missing. It does not move windows. A temporary float or split held in memory can differ from this fresh calculation.
+- `--preview` compares actual frames with a fresh layout calculation. It reports the total number of affected desktop and display pairs and lists active desktop numbers when window details are missing. It leaves windows in place and skips saved workspaces. Temporary floats and custom splits can differ from this fresh calculation.
 - `--check-menu` builds the menu and prints its entries without invoking an action.
 - `--verify-native` checks Wahoo’s own Accessibility and event-posting permissions when launched by macOS. This matters because shell diagnostics can inherit the terminal’s permissions. See the last entry in `~/Library/Logs/Wahoo.log`.
 

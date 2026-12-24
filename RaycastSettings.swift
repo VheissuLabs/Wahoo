@@ -15,14 +15,12 @@ struct RaycastSettings: View {
         Toggle(isOn: $model.preferences.raycastCommands) {
           Text("Enable Raycast commands")
           Text(
-            "Allow local scripts to control Wahoo while it’s running. Your Wahoo shortcuts stay active."
+            "Allow local scripts to control Wahoo while it’s running. Add the folder in Raycast once to make the commands searchable."
           )
         }.accessibilityLabel("Enable Raycast commands").settingsTarget(.raycast)
         if let error = model.raycastError { SettingsWarning(error) }
       }
       Section {
-        Text("In Raycast Settings, open Extensions and choose + → Add Script Directory.")
-          .fixedSize(horizontal: false, vertical: true).settingsTarget(.scripts)
         LabeledContent {
           HStack {
             Button(copied ? "Copied" : "Copy Folder Path") {
@@ -37,15 +35,26 @@ struct RaycastSettings: View {
             }
           }
         } label: {
-          Text("Script directory")
-          Text(
-            "Press ⇧⌘G in the folder picker and paste the path. Press Return and select the folder."
-          )
-        }
+          Text("1. Copy Wahoo’s script folder path")
+        }.settingsTarget(.scripts)
+        instruction(
+          "2. Enable Script Commands in Raycast",
+          "In Raycast, press ⌘, to open Settings. Search for “Script Commands” with ⌘F, select it in the sidebar and turn on the top-right switch."
+        )
+        instruction(
+          "3. Add the folder under Script Folders",
+          "Click + beside Script Folders. Press ⇧⌘G, paste the path with ⌘V and press Return. Select the Raycast folder and click Add."
+        )
+        instruction(
+          "4. Test the connection",
+          "Run “Open Wahoo Settings” from Raycast’s main search. This window should come forward."
+        )
       } header: {
         Text("Connect Raycast")
       } footer: {
-        Text("To check the connection, run “Open Wahoo Settings” in Raycast.")
+        Text(
+          "Missing a command? Run “Reload Script Commands” in Raycast and check the box beside the command in Script Commands."
+        )
       }
       Section {
         ForEach(CommandGroup.allCases, id: \.self) { group in
@@ -68,6 +77,16 @@ struct RaycastSettings: View {
       default: break
       }
     }
+  }
+
+  private func instruction(_ title: String, _ detail: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(title)
+      Text(detail).font(.callout).foregroundStyle(.secondary)
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
   }
 
   // Browsing works with the integration switched off and never runs a script.

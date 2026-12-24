@@ -1,5 +1,15 @@
 # What changed in Wahoo
 
+## 0.8.0
+
+[Download Wahoo 0.8.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Bring back a favorite split.** In **Settings → General → Workspace Memory**, turn on **Remember window arrangements**. Swap two tiles and give one a little more room. Quit either app and its neighbor fills the desktop. When both apps are back, Wahoo can [restore their sides and divider](workspace-memory.md#try-a-6040-split). It also remembers floating positions and keeps separate arrangements for each display setup.
+
+**Decide where reopened windows belong.** Keep apps where they open or let Wahoo return a single window to its saved desktop or display without switching your view. Wahoo remembers your choice for all apps and skips ambiguous matches. Memory starts off and uses the existing Accessibility permission. Saved arrangements [stay on this Mac](trust.md#what-stays-on-disk). If you share settings with an older Wahoo version, [check compatibility](configuration.md#sharing-settings-between-versions) before enabling it.
+
+**Connect Raycast 2.** [Settings → Raycast](raycast.md#one-time-setup-in-raycast-2) walks you through both switches, adding Wahoo’s folder under **Script Folders**, and testing with **Open Wahoo Settings**. Existing connections and all 44 commands carry over.
+
 ## 0.7.0
 
 [Download Wahoo 0.7.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.7.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

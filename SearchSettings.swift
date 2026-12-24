@@ -11,7 +11,7 @@ enum SettingsTarget: Hashable {
   case raycast, scripts, actions
   case commands(CommandGroup)
   case command(String)
-  case startup, displays, configuration, access, updates
+  case startup, displays, memory, configuration, access, updates
   case setup, firstLayout
 }
 
@@ -61,12 +61,17 @@ struct SettingsResult: Identifiable, Equatable {
     Self(.raycast, .raycast, "Enable Raycast commands", "raycastCommands"),
     Self(
       .scripts, .raycast, "Connect Raycast",
-      "extensions add script directory copy folder path finder"),
+      "extensions add script directory copy folder path finder enable script commands script folders reload"
+    ),
     Self(.actions, .raycast, "Available actions", "commands browse scripts"),
     Self(
       .startup, .general, "Startup and menu bar",
       "launch open at login show desktop number switching showNumber openAtLogin"),
     Self(.displays, .general, "Displays", "connect monitor refresh dock refreshDock"),
+    Self(
+      .memory, .general, "Workspace Memory",
+      "workspaceMemory remember restore forget restart relaunch app window positions floating tiles split monitor display desktops spaces"
+    ),
     Self(
       .configuration, .general, "Configuration",
       "settings file config.json dotfiles show reload import export reset"),

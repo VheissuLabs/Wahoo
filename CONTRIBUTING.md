@@ -37,6 +37,8 @@ The Settings probe and live tiler checks need Accessibility permission for the t
 
 `make test-primary` needs one visible ordinary desktop with at least 910 × 580 points of usable space on any display. It compares four disposable windows with the expected frames in Tall, Wide and Centered. `make test-live` and `make test-tiler` need two ordinary desktops on the main display, with one active.
 
+`make test-memory` uses simulated screens and temporary storage. `make test-memory-live` needs two ordinary desktops on the main display. It relaunches disposable apps, checks tile and floating geometry, and returns one window to another Space without switching your view. It leaves the real workspace file alone.
+
 With a second display showing an ordinary desktop, the live tiler also moves a disposable window across displays and back, checks both layouts and verifies the active Spaces did not change. With one display it skips that check.
 
 ```sh
@@ -44,6 +46,7 @@ make test-settings-live
 make test-primary
 make test-live
 make test-tiler
+make test-memory-live
 ```
 
 For a geometry fix, reproduce the smallest failing case in `Tests/main.swift` or `Tests/NativeControls.swift`. Test inactive Spaces as well. For changes involving macOS behavior, include the observed result on real windows or explain which environment you still need.
