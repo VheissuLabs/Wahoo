@@ -43,6 +43,7 @@ final class DropPreview {
 
   func begin(
     at start: CGPoint, behavior: DragBehavior, color: NSColor?, queue: DispatchQueue,
+    dragToMaximize: Bool = false,
     pointer: @escaping () -> DragPointer? = DragPointer.current,
     focus: FocusIndicator? = nil,
     resolve: @escaping (WindowDrag) -> DropTarget?,
@@ -73,7 +74,7 @@ final class DropPreview {
       }
       let action = behavior.withOption(sample.option)
       let away = abs(end.x - start.x) > 2 || abs(end.y - start.y) > 2
-      let previewColor = action == .swap || sample.option ? color : nil
+      let previewColor = action == .swap || sample.option || dragToMaximize ? color : nil
       let focused = focus?.current
       guard away, previewColor != nil || focused != nil else {
         self.lastPoint = nil
@@ -88,7 +89,8 @@ final class DropPreview {
       self.lastCheck = now
       self.checking = true
       let drag = WindowDrag(
-        start: start, end: end, behavior: action, resize: false, option: sample.option)
+        start: start, end: end, behavior: action, resize: false, option: sample.option,
+        dragToMaximize: dragToMaximize)
       queue.async {
         let target = previewColor == nil ? nil : resolve(drag)
         // A selection drag moves the pointer but leaves the window in place.

@@ -53,6 +53,8 @@ struct Preferences: Equatable {
   var edgePadding: EdgePadding?
   var screenPadding: EdgePadding { edgePadding ?? .uniform(padding) }
   var dragToResize = true
+  var dragToMaximize = false
+  var doubleClickToMaximize = false
   var drag: DragBehavior = .swap
   var showFocusOutline = true
   var hideFocusWhenAlone = false

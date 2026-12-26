@@ -720,6 +720,26 @@ private final class FixtureWindow: NSWindow {
           snapped.near(firstTile) && neighbor.near(secondTile),
           "Option edge snap differed from preview")
         print("Live read-only hover, swap, float and Option edge snap back passed")
+        // Move only the disposable fixture. Supply pointer positions separately
+        // so the menu bar and the user's active Space are left alone.
+        func dragZoom(_ from: CGRect, via moved: CGRect, end: CGPoint, to expected: CGRect) throws {
+          access.place([PlacementRequest(a.ref, moved)])
+          _ = try settled(a.ref, at: moved)
+          let gesture = WindowDrag(
+            start: CGPoint(x: from.midX, y: from.minY + 14), end: end, behavior: .swap,
+            resize: true, dragToMaximize: true)
+          try requireTest(pointer.dropTarget(gesture)?.frame == expected, "Wrong maximize preview")
+          try scan(gesture)
+          _ = try settled(a.ref, at: expected)
+        }
+        try dragZoom(
+          firstTile, via: firstTile.offsetBy(dx: 40, dy: 0),
+          end: CGPoint(x: firstTile.midX + 40, y: screens[0].bounds.minY + 1), to: area)
+        try dragZoom(
+          area, via: area.offsetBy(dx: 0, dy: 48),
+          end: CGPoint(x: area.midX, y: area.minY + 62), to: firstTile)
+        _ = try settled(b.ref, at: secondTile)
+        print("Live top-edge maximize and drag-down restore matched both previews")
         // Move a real bottom-right fixture into the lower third of the tall
         // left tile. The hover must show its future half without disturbing
         // either neighbor. A second drag restores the default three tiles.

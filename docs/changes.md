@@ -1,5 +1,15 @@
 # What changed in Wahoo
 
+## 0.9.0
+
+[Download Wahoo 0.9.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.9.0) or upgrade with Homebrew. Quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Maximize a tile with a drag.** In **Settings → Layout → Mouse**, enable **Drag to the top edge to maximize**. Drag a title bar to the top of the same display and release when the outline fills the work area. Drag down and release to restore the split. You can also restore it with your existing maximize shortcut.
+
+**Double-click to maximize or restore** is a separate option for empty space on standard title bars. Set the title bar double-click action to **Do Nothing** in **System Settings → Desktop & Dock** first.
+
+Both options start off. If you share your configuration, update every Mac to 0.9.0 or later before enabling either option. Earlier versions reject the new keys.
+
 ## 0.8.4
 
 [Download Wahoo 0.8.4](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.8.4) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

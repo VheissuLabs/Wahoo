@@ -145,6 +145,22 @@ final class Tiler {
       updated.frame = frame
       return updated
     }
+    if drag.dragToMaximize && !drag.option {
+      for source in before.windows where source.visible {
+        guard let tile = engine.targets[source.id], tile.contains(drag.start),
+          drag.start.y - tile.minY <= 64,
+          let zone = drag.topZone(on: source.board, in: before),
+          zone.contains(drag.end) || engine.maximized[source.board] == source.ref,
+          engine.maximized[source.board].map({ $0 == source.ref }) ?? true,
+          let updated = live(source)
+        else { continue }
+        var current = before
+        current.windows = [updated]
+        current.focused = source.id
+        if let target = engine.dropTarget(drag, from: before, to: current) { return target }
+        if engine.maximized[source.board] == source.ref { return nil }
+      }
+    }
     if drag.option {
       // A floating window has no tile to hit-test. Match its original frame
       // and project the entire affected desktop using the cached neighbors.

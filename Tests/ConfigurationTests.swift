@@ -158,6 +158,8 @@ func checkConfiguration() throws {
   edited.gap = 0
   edited.drag = .float
   edited.dragToResize = false
+  edited.dragToMaximize = true
+  edited.doubleClickToMaximize = true
   edited.showFocusOutline = false
   edited.hideFocusWhenAlone = true
   edited.refreshDock = false

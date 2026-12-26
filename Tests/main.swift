@@ -726,6 +726,37 @@ func testMouse() {
     let after = snapshot([moved, b, slack], a.id)
     var initial = TileEngine(layout: kind)
     precondition(initial.arrange(two).isEmpty)
+    do {
+      var base = two
+      base.displays[desktop3.display] = CGRect(x: 0, y: 0, width: 2056, height: 1340)
+      var engine = initial
+      var top = WindowDrag(
+        start: origin, end: CGPoint(x: 300, y: 2), behavior: .snapBack, resize: true)
+      var hover = base
+      hover.windows[0].frame = left.offsetBy(dx: 100, dy: -8)
+      precondition(engine.dropTarget(top, from: base, to: hover) == nil)
+      top.dragToMaximize = true
+      precondition(engine.dropTarget(top, from: base, to: base) == nil)
+      top.option = true
+      precondition(engine.dropTarget(top, from: base, to: hover) == nil)
+      top.option = false
+      precondition(engine.dropTarget(top, from: base, to: hover)?.frame == macArea)
+      precondition(engine.maximized.isEmpty)
+      precondition(engine.finishDrag(top, from: base, to: hover))
+      _ = engine.arrange(hover)
+      precondition(engine.targets[a.id] == macArea)
+      var full = base
+      full.windows[0].frame = macArea
+      var down = full
+      down.windows[0].frame = macArea.offsetBy(dx: 0, dy: 75)
+      let pull = WindowDrag(
+        start: origin, end: CGPoint(x: 200, y: 134), behavior: .swap, resize: true,
+        dragToMaximize: true)
+      precondition(engine.dropTarget(pull, from: full, to: down)?.frame == left)
+      precondition(engine.finishDrag(pull, from: full, to: down))
+      _ = engine.arrange(down)
+      precondition(engine.targets == initial.targets && engine.maximized.isEmpty)
+    }
     let vertical = kind == .wide
     let gapPoint =
       vertical

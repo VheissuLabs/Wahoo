@@ -135,6 +135,8 @@ case "Layout":
     selectLayout(name)
   }
   press("AXCheckBox", "Resize tiles")
+  press("AXCheckBox", "Drag to maximize")
+  press("AXCheckBox", "Double-click to maximize")
   let wells = nodes(window).filter { read($0, "AXRole") as? String == "AXColorWell" }
   guard wells.count == 1 else {
     print("Expected one shared outline color well, found \(wells.count)")

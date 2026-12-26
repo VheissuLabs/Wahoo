@@ -61,6 +61,25 @@ struct TitleBar {
     return result
   }
 
+  // Only accept bare window chrome at the height of a standard title bar.
+  // A toolbar button, document, tab or text field must keep its own clicks.
+  static func window(at point: CGPoint, pid: pid_t) -> WindowRef? {
+    let app = AXUIElementCreateApplication(pid)
+    let system = AXUIElementCreateSystemWide()
+    AXUIElementSetMessagingTimeout(app, 0.15)
+    AXUIElementSetMessagingTimeout(system, 0.15)
+    var hit: AXUIElement?
+    guard let window = child(app, "AXFocusedWindow"), standardWindow(window) == true,
+      let bounds = frameOfElement(window), bounds.contains(point),
+      point.y - bounds.minY < 56,
+      let button = child(window, "AXCloseButton"), let frame = frameOfElement(button),
+      abs(frame.midY - point.y) <= max(12, frame.height),
+      AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit) == .success,
+      let hit, CFEqual(hit, window)
+    else { return nil }
+    return WindowRef(id: windowID(window), pid: pid)
+  }
+
   static func points(_ window: AXUIElement) -> [CGPoint] {
     guard standardWindow(window) == true, let frame = frameOfElement(window) else { return [] }
     let buttons = ["AXZoomButton", "AXMinimizeButton", "AXCloseButton", "AXFullScreenButton"]

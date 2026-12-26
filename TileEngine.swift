@@ -681,6 +681,14 @@ struct WindowDrag {
   let behavior: DragBehavior
   let resize: Bool
   var option = false
+  var dragToMaximize = false
+
+  func topZone(on board: BoardKey, in snapshot: TileSnapshot) -> CGRect? {
+    guard dragToMaximize, !option, let screen = snapshot.displays[board.display],
+      screen.contains(start), screen.contains(end)
+    else { return nil }
+    return CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: 12)
+  }
 
   // Include the edge padding and a small band of the usable desktop. Stop at
   // the physical display boundary, even if a second screen touches this one.
@@ -706,6 +714,7 @@ extension TileEngine {
   // The hover preview and the final mouse-up use the same decision. Preview
   // computes the proposed board on a copy and never changes the live layout.
   private enum Drop {
+    case maximize(TileWindow, DropTarget)
     case resize(TileWindow)
     case float(TileWindow)
     case rearrange(BoardKey, Board, DropTarget)
@@ -742,6 +751,33 @@ extension TileEngine {
     }
     guard abs(drag.start.x - drag.end.x) > 2 || abs(drag.start.y - drag.end.y) > 2 else {
       return nil
+    }
+    // Require a real window move, not a selection, border resize or a drag
+    // across displays. Keep the original split tree intact for restoration.
+    if let zone = drag.topZone(on: w.board, in: before),
+      before.displays[w.board.display] == after.displays[w.board.display],
+      let screen = before.displays[w.board.display], let area = before.areas[w.board],
+      let tree = boards[w.board]?.tree, tree.ids.count > 1,
+      old.contains(drag.start), drag.start.y - old.minY <= 64,
+      after.focused == nil || after.focused == w.id
+    {
+      if maximized[w.board] == w.ref {
+        if !zone.contains(drag.end), drag.end.y - drag.start.y >= 12,
+          let slot = tree.frames(area, limits: limits, gap: gap)[w.id]
+        {
+          let y = max(zone.maxY, drag.start.y + 12)
+          return .maximize(
+            w,
+            DropTarget(
+              frame: slot,
+              zone: CGRect(
+                x: screen.minX, y: y, width: screen.width, height: screen.maxY - y)))
+        }
+        return nil
+      }
+      if zone.contains(drag.end), drag.start.y - drag.end.y >= 8 {
+        return .maximize(w, DropTarget(frame: area, zone: zone))
+      }
     }
     switch drag.behavior {
     case .snapBack: return nil
@@ -839,7 +875,8 @@ extension TileEngine {
     -> DropTarget?
   {
     switch drop(drag, from: before, to: after) {
-    case .rearrange(_, _, let target), .retile(_, _, let target): return target
+    case .maximize(_, let target), .rearrange(_, _, let target), .retile(_, _, let target):
+      return target
     default: return nil
     }
   }
@@ -851,11 +888,13 @@ extension TileEngine {
     guard let change = drop(drag, from: before, to: after) else { return false }
     let boardKey: BoardKey
     switch change {
+    case .maximize(let w, _): boardKey = w.board
     case .resize(let w), .float(let w), .retile(let w, _, _): boardKey = w.board
     case .rearrange(let key, _, _): boardKey = key
     }
     let previous = savedLayout(boardKey, in: before)
     switch change {
+    case .maximize(let w, _): return edit(.maximize, on: w, in: before) == nil
     case .resize(let w):
       resize(w)
       if boards[boardKey]?.tree == previous?.board.tree { return false }

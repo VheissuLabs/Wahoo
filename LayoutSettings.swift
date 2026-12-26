@@ -88,6 +88,18 @@ struct LayoutSettings: View {
           "Drag an inside edge to resize adjacent tiles", isOn: $model.preferences.dragToResize
         )
         .accessibilityLabel("Resize tiles")
+        Toggle(isOn: $model.preferences.dragToMaximize) {
+          Text("Drag to the top edge to maximize")
+          Text("Release at the top to fill the desktop. Drag down and release to restore the tile.")
+        }
+        .accessibilityLabel("Drag to maximize")
+        Toggle(isOn: $model.preferences.doubleClickToMaximize) {
+          Text("Double-click a title bar to maximize or restore")
+          Text(
+            "Requires the title bar double-click action in System Settings → Desktop & Dock to be set to Do Nothing."
+          )
+        }
+        .accessibilityLabel("Double-click to maximize")
       }
       OutlineSettings(model: model)
     }.formStyle(.grouped)

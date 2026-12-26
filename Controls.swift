@@ -282,7 +282,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if old.disabledKeys != next.disabledKeys || old.shortcuts != next.shortcuts { registerKeys() }
     if old.showNumber != next.showNumber { refreshIcon() }
     if old.outlineOpacity != next.outlineOpacity { outline.setOpacity(next.outlineOpacity) }
-    if old.drag != next.drag || old.outlineRGB != next.outlineRGB
+    if old.drag != next.drag || old.dragToMaximize != next.dragToMaximize
+      || old.outlineRGB != next.outlineRGB
       || old.showDropOutline != next.showDropOutline
     {
       dropPreview.cancel()
@@ -644,10 +645,36 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if self.mouseDown == nil { self.mousePressed(at: point) }
         self.dragging = self.mouseDown != nil
       case .leftMouseUp:
+        let doubleClick =
+          event.clickCount == 2 && !self.dragging && self.mouseDown != nil
+          && event.modifierFlags.intersection([.option, .shift, .control, .command]).isEmpty
         if self.mouseReleased(at: point, option: event.modifierFlags.contains(.option)) {
           self.schedule()
+        } else if doubleClick && self.preferences.doubleClickToMaximize {
+          self.titleBarDoubleClick(at: point)
         }
       default: break
+      }
+    }
+  }
+
+  private func titleBarDoubleClick(at point: CGPoint) {
+    // Global monitors cannot consume clicks. Leave native zoom, fill and
+    // minimize alone unless the user explicitly turned that action off.
+    guard UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") == "None",
+      let service = tiler, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    else { return }
+    queue.async {
+      guard let ref = TitleBar.window(at: point, pid: pid),
+        service.commands(for: ref)?.canMaximize == true
+      else { return }
+      DispatchQueue.main.async {
+        guard self.tiler === service, !self.busy, !self.paused, !self.needsAccess,
+          !self.recovering, !self.topology.settling, self.preferences.doubleClickToMaximize,
+          self.mouseDown == nil, self.pendingDrag == nil, NSEvent.pressedMouseButtons == 0,
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        else { return }
+        self.perform(.maximize, expected: ref)
       }
     }
   }
@@ -672,7 +699,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let color = preferences.showDropOutline ? preferences.outlineColor : nil
     dropPreview.begin(
       at: point, behavior: preferences.drag, color: color, queue: queue,
-      focus: focusIndicator, resolve: service.dropTarget
+      dragToMaximize: preferences.dragToMaximize, focus: focusIndicator, resolve: service.dropTarget
     ) { [weak self] sample in
       guard let self, self.mouseReleased(at: sample.point, option: sample.option) else { return }
       self.schedule()
@@ -692,7 +719,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     pendingDrag = WindowDrag(
       start: start, end: point,
       behavior: preferences.drag.withOption(option), resize: preferences.dragToResize,
-      option: option)
+      option: option, dragToMaximize: preferences.dragToMaximize)
     return true
   }
 

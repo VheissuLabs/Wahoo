@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.4/Wahoo-0.8.4.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.4/Wahoo-0.8.4.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.0/Wahoo-0.9.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.0/Wahoo-0.9.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.8.4](docs/changes.md#084)** · Wahoo uses less CPU to check open windows and skips redundant work while you drag.
+**[New in 0.9.0](docs/changes.md#090)** · [Drag a tile to the top edge](#mouse-controls) to maximize it. Drag down to restore the split.
+
+[New in 0.8.4](docs/changes.md#084) · Wahoo uses less CPU to check open windows and skips redundant work while you drag.
 
 [New in 0.8.3](docs/changes.md#083) · [Return and follow](docs/workspace-memory.md#try-return-and-follow) takes you to the saved desktop of the app you just opened. Background windows return quietly. Drag a window elsewhere to teach Wahoo its new home.
 
@@ -56,7 +58,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.4/Wahoo-0.8.4.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.8.4/Wahoo-0.8.4.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.0/Wahoo-0.9.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.0/Wahoo-0.9.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -192,6 +194,12 @@ Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop
 Turn on **Hide when alone** to suppress the focus outline on a desktop with just one visible window. Both floating and tiled windows count. The drop target remains available.
 
 ### Mouse controls
+
+Under **Settings → Layout → Mouse**, turn on **Drag to the top edge to maximize**. With two or more tiles, drag a title bar to the very top of the same display. Release when the outline fills the work area. Drag the maximized tile down and release to restore its original split. You can also use **Maximize or restore** from [Shortcuts](docs/shortcuts.md#resize-maximize-or-undo). Hold Option to use the usual alternate drag action.
+
+**Double-click a title bar to maximize or restore** is a separate option. Set the title bar double-click action to **Do Nothing** in **System Settings → Desktop & Dock** first. Double-click an empty part of a standard title bar. Custom tab strips and controls keep their own actions. If macOS takes over your top-edge drag, check the menu bar tiling option in Desktop & Dock. Wahoo leaves system settings alone.
+
+Both options start off. Wahoo 0.8.4 and earlier reject the new configuration keys, so upgrade any Macs sharing your settings before enabling them.
 
 - Drag a tile by its title bar and release over the center of another tile to swap them. Drop over a gap to return the window to its slot.
 - With **Swap tiles**, drag the title bar onto another display and release there. Wahoo can move the tile even if most of the window is still on the first display.

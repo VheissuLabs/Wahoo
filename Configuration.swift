@@ -23,6 +23,7 @@ struct Configuration: Equatable {
     let spacingMode: String?
     let gap, padding: Int
     let edgePadding: EdgePadding?
+    let dragToMaximize, doubleClickToMaximize: Bool?
     let drag: String
     let dragToResize, showFocusOutline, showDropOutline, hideFocusWhenAlone: Bool
     let outlineColor: String
@@ -57,6 +58,8 @@ struct Configuration: Equatable {
       spacingEnabled: p.spacingEnabled ? nil : false,
       spacingMode: p.spacingMode == .custom ? nil : p.spacingMode.rawValue,
       gap: p.gap, padding: p.padding, edgePadding: p.edgePadding,
+      dragToMaximize: p.dragToMaximize ? true : nil,
+      doubleClickToMaximize: p.doubleClickToMaximize ? true : nil,
       drag: p.drag.rawValue, dragToResize: p.dragToResize, showFocusOutline: p.showFocusOutline,
       showDropOutline: p.showDropOutline, hideFocusWhenAlone: p.hideFocusWhenAlone,
       outlineColor: p.outlineRGB.map { String(format: "#%06X", $0) } ?? "accent",
@@ -80,6 +83,8 @@ struct Configuration: Equatable {
     // readable by releases that predate these settings.
     fields["desktopLayouts"] = [String: String]()
     fields["pinwheelDirection"] = PinwheelDirection.clockwise.rawValue
+    fields["dragToMaximize"] = false
+    fields["doubleClickToMaximize"] = false
     fields["spacingEnabled"] = true
     fields["spacingMode"] = SpacingMode.custom.rawValue
     fields["workspaceMemory"] = WorkspaceMode.off.rawValue
@@ -187,6 +192,8 @@ struct Configuration: Equatable {
     for (name, pane) in doc.primaryPanes ?? [:] {
       if let mode = TileLayout(rawValue: name), mode.pane() != pane { p.primaryPanes[mode] = pane }
     }
+    p.dragToMaximize = doc.dragToMaximize ?? false
+    p.doubleClickToMaximize = doc.doubleClickToMaximize ?? false
     p.drag = drag
     p.spacingEnabled = spacingEnabled
     p.spacingMode = spacingMode

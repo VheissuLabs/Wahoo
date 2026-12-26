@@ -140,6 +140,10 @@ On Apple silicon running macOS 27.4 with two displays, the live tests checked th
 
 A separate read-only comparison on this Mac measured CPU time for inventory scans with a 450 ms pause between scans. Reading native window dictionaries reduced the average from 3.30 ms to 2.43 ms over 24 scans per version after warmup. This comparison isolated the dictionary change before the other optimizations. Total CPU and memory use depend on the workload.
 
+## Evidence for 0.9.0
+
+On Apple silicon with two displays, the live test moved disposable windows through Accessibility and supplied pointer coordinates for a top-edge drag and a downward drag. Both previews matched the final frames and the neighboring tile kept its position. The Settings probe toggled both options. These automated checks did not exercise a physical title bar double-click.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

@@ -348,6 +348,8 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `padding` | `8` | Custom shared margin around the desktop, 0–40 points |
 | `edgePadding` | Omitted | [Four separate margins](#screen-edge-padding), each 0–80 in `pt` or `px`. Takes precedence over `padding` |
 | `drag` | `"Swap tiles"` | `"Swap tiles"`, `"Float window"` or `"Snap back"` |
+| `dragToMaximize` | `false` (omitted) | [Drag to the top edge](../README.md#mouse-controls) to maximize, then drag down to restore. Requires Wahoo 0.9.0 or later. |
+| `doubleClickToMaximize` | `false` (omitted) | Double-click empty title bar space to toggle maximize when macOS is set to Do Nothing. Requires Wahoo 0.9.0 or later. |
 | `dragToResize` | `true` | Drag an inside edge to resize neighboring tiles |
 | `showFocusOutline` | `true` | Show the [focus outline](troubleshooting.md#a-popup-crosses-the-focus-outline) around tiled and floating windows |
 | `showDropOutline` | `true` | Preview a drop before letting go |

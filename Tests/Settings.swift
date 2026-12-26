@@ -218,6 +218,8 @@ func trace(_ message: String) { print(message) }
           switch page {
           case .layout:
             precondition(model.preferences.layout == .dwindle && !model.preferences.dragToResize)
+            precondition(
+              model.preferences.dragToMaximize && model.preferences.doubleClickToMaximize)
             print("Pinwheel direction visibility and Mirrored selection restoration passed")
             precondition(!model.preferences.showFocusOutline && !model.preferences.showDropOutline)
             precondition(
@@ -459,6 +461,7 @@ func trace(_ message: String) { print(message) }
       ("edgePadding", SettingsTarget.spacing), ("  pAdDinG  ", .spacing),
       ("match macOS", .spacing), ("no gaps", .spacing), ("tiled windows have margins", .spacing),
       ("layout opacity", .outlines), ("outlineColor", .outlines), ("mouse", .mouse),
+      ("drag to maximize", .mouse), ("double-click title bar", .mouse),
       ("mirror", .layouts), ("tall", .primary), ("desktopLayouts", .desktops),
       ("import", .configuration), ("bottom left", .shortcut(.stack)),
       ("ctrl+option+shift+h", .shortcut(.stack)), ("⌃⇧7", .shortcut(.move)),

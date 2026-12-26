@@ -47,7 +47,10 @@ struct SettingsResult: Identifiable, Equatable {
       .spacing, .layout, "Spacing",
       "between windows gap gaps screen edges padding pixels points per edge edgePadding margins spacingEnabled spacingMode custom match macOS tiled windows have margins off no gaps"
     ),
-    Self(.mouse, .layout, "Mouse", "drag swap tiles float option resize snap divider dragToResize"),
+    Self(
+      .mouse, .layout, "Mouse",
+      "drag swap tiles float option resize snap divider dragToResize"
+    ),
     Self(
       .outlines, .layout, "Outlines",
       "color opacity border focus drop target hide when alone single window showFocusOutline showDropOutline hideFocusWhenAlone outlineOpacity outlineColor"
@@ -129,6 +132,17 @@ struct SettingsResult: Identifiable, Equatable {
         entry.detail = group.isQuick ? label : "\(first.actionLabel)  \(label)"
       }
       if matches(title) { titles.append(entry) } else { related.append(entry) }
+    }
+
+    // Keep a general maximize search on the existing keyboard action.
+    if let mouse = sections.first(where: { $0.id == .mouse }),
+      !titles.contains(where: { $0.id == .mouse }),
+      !related.contains(where: { $0.id == .mouse }),
+      matches(
+        "Mouse Layout drag to maximize restore top edge double-click title bar dragToMaximize doubleClickToMaximize"
+      )
+    {
+      related.append(mouse)
     }
 
     // A specific script leads to its command name. Broader searches show
