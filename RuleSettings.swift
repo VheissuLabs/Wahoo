@@ -25,16 +25,16 @@ struct RuleSettings: View {
   private var custom: [PlacementRule] {
     let defaults = Set(FloatingApp.defaults.map(\.bundle))
     return model.rules.entries.filter {
-      ($0.title != nil || !defaults.contains($0.key)) && matches($0)
+      ($0.label != nil || !defaults.contains($0.key)) && matches($0)
     }.sorted {
-      ($0.app, $0.title ?? "") < ($1.app, $1.title ?? "")
+      ($0.app, $0.label ?? "") < ($1.app, $1.label ?? "")
     }
   }
 
   private func matches(_ rule: PlacementRule) -> Bool {
     query.isEmpty || rule.app.localizedCaseInsensitiveContains(query)
       || rule.key.localizedCaseInsensitiveContains(query)
-      || (rule.title?.localizedCaseInsensitiveContains(query) ?? false)
+      || (rule.label?.localizedCaseInsensitiveContains(query) ?? false)
   }
 
   var body: some View {
@@ -57,7 +57,7 @@ struct RuleSettings: View {
         }.settingsTarget(.rules)
         if let error = model.ruleError ?? pickerError { SettingsWarning(error) }
       } footer: {
-        Text("Windows tile by default. An exact title takes priority over an app rule.")
+        Text("Exact titles take priority over wildcards. Wildcards take priority over app rules.")
       }
       if !custom.isEmpty { rows("Your Rules", custom, builtIn: false) }
       if !builtIns.isEmpty { rows("Floats by Default", builtIns, builtIn: true) }
@@ -160,7 +160,7 @@ private struct RuleFilter: NSViewRepresentable {
 }
 
 extension PlacementRule {
-  fileprivate var identity: [String] { [key] + (title.map { [$0] } ?? []) }
+  fileprivate var identity: [String] { [key, title ?? "", titlePattern ?? ""] }
 }
 
 private struct RuleRow: View {
@@ -173,7 +173,7 @@ private struct RuleRow: View {
       ApplicationIcon(bundle: rule.key)
       VStack(alignment: .leading, spacing: 2) {
         Text(rule.app).lineLimit(1)
-        if let title = rule.title {
+        if let title = rule.label {
           Text(title).lineLimit(1).truncationMode(.middle).font(.callout).foregroundStyle(
             .secondary
           ).help(title)
@@ -236,7 +236,8 @@ private struct AddRuleSheet: View {
   let rules: Rules
   let save: (PlacementRule) -> Void
   @Environment(\.dismiss) private var dismiss
-  @State private var exact = false
+  private enum Match { case app, exact, wildcard }
+  @State private var match = Match.app
   @State private var title = ""
   @State private var placement = Placement.float
   @FocusState private var editingTitle: Bool
@@ -248,18 +249,23 @@ private struct AddRuleSheet: View {
         Text(target.name).font(.headline).lineLimit(1)
       }
       Form {
-        Picker("Match", selection: $exact) {
-          Text("All windows").tag(false)
-          Text("Exact title").tag(true)
+        Picker("Match", selection: $match) {
+          Text("All windows").tag(Match.app)
+          Text("Exact title").tag(Match.exact)
+          Text("Wildcard title").tag(Match.wildcard)
         }.pickerStyle(.segmented)
-        if exact {
+        if match != .app {
           TextField("Window title", text: $title)
             .textFieldStyle(.roundedBorder)
             .focused($editingTitle)
           LabeledContent("") {
-            Text("Wahoo stores this title locally. Match capitalization and spacing exactly.")
-              .font(.callout).foregroundStyle(.secondary).fixedSize(
-                horizontal: false, vertical: true)
+            Text(
+              match == .wildcard
+                ? "In Settings - *, the * matches any text, even an empty string. Match capitalization and spaces."
+                : "Wahoo stores this title locally. Match capitalization and spacing exactly."
+            )
+            .font(.callout).foregroundStyle(.secondary).fixedSize(
+              horizontal: false, vertical: true)
           }
         }
         Picker("Placement", selection: $placement) {
@@ -267,19 +273,22 @@ private struct AddRuleSheet: View {
           Text("Tile").tag(Placement.tile)
         }.pickerStyle(.segmented)
       }.formStyle(.columns)
-        .onChange(of: exact) { editingTitle = exact }
+        .onChange(of: match) { editingTitle = match != .app }
       HStack {
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         Button("Save Rule") {
           save(
             PlacementRule(
-              app: target.name, key: target.key, title: exact ? title : nil, placement: placement))
+              app: target.name, key: target.key, title: match == .exact ? title : nil,
+              placement: placement, titlePattern: match == .wildcard ? title : nil))
           dismiss()
-        }.keyboardShortcut(.defaultAction).disabled(exact && title.isEmpty)
+        }.keyboardShortcut(.defaultAction).disabled(
+          match == .exact && title.isEmpty
+            || match == .wildcard && !PlacementRule.validPattern(title))
       }
     }
-    .frame(width: 356).padding(20)
+    .frame(width: 440).padding(20)
     .onAppear {
       let name = WindowName(app: target.name, bundle: target.key, title: "")
       placement =

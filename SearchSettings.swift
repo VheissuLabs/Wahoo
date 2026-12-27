@@ -55,7 +55,9 @@ struct SettingsResult: Identifiable, Equatable {
       .outlines, .layout, "Outlines",
       "color opacity border focus drop target hide when alone single window showFocusOutline showDropOutline hideFocusWhenAlone outlineOpacity outlineColor"
     ),
-    Self(.rules, .rules, "Float and tile apps", "always exact title add rule"),
+    Self(
+      .rules, .rules, "Float and tile apps",
+      "always exact title wildcard pattern titlePattern add rule"),
     Self(
       .presets, .keys, "Shortcut presets",
       "keyboard hotkeys reset keys classic vim raycast enable all disabledKeys"),

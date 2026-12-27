@@ -4,11 +4,15 @@
 
 [Download Wahoo 0.9.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.9.0) or upgrade with Homebrew. Quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
 
+**Match changing window titles.** Choose **Settings → Window Rules → Add Rule**, select an app and pick **Wildcard title**. A `*` matches any amount of text. For example, `Settings - *` matches General, Server and Terminal settings in Rex. Exact titles take priority over wildcard patterns, then app rules. Existing exact titles keep their literal asterisks.
+
+Rex Settings now floats by default as you switch panes. The Rex client stays tiled unless you override it.
+
 **Maximize a tile with a drag.** In **Settings → Layout → Mouse**, enable **Drag to the top edge to maximize**. Drag a title bar to the top of the same display and release when the outline fills the work area. Drag down and release to restore the split. You can also restore it with your existing maximize shortcut.
 
 **Double-click to maximize or restore** is a separate option for empty space on standard title bars. Set the title bar double-click action to **Do Nothing** in **System Settings → Desktop & Dock** first.
 
-Both options start off. If you share your configuration, update every Mac to 0.9.0 or later before enabling either option. Earlier versions reject the new keys.
+Both options start off. If you share your configuration, update every Mac to 0.9.0 or later before enabling either option or saving wildcard rules. Earlier versions reject the new keys.
 
 ## 0.8.4
 

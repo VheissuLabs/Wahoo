@@ -21,6 +21,66 @@ precondition(floats("Terminal", title: "Terminal Preferences"))
 precondition(!floats("Editor", title: "Settings.swift"))
 precondition(!floats("Terminal", title: "vim Preferences.json"))
 precondition(floats("Slack", title: "Settings", isBrowser: true))
+do {
+  func rex(_ title: String) -> WindowName {
+    WindowName(app: "Rex", bundle: "com.superlogical.rex", title: title)
+  }
+  var rules = Rules()
+  for pane in ["General", "Server"] {
+    rules.set(.float, for: rex("Settings - " + pane), byTitle: true)
+  }
+  let terminal = rex("Settings - Terminal")
+  precondition(rules.placement(for: terminal) == .float)
+  precondition(rules.placement(for: rex("Settings - General")) == .float)
+  precondition(rules.placement(for: rex("Rex Client")) == .tile)
+  precondition(rules.placement(for: rex("Client - Settings - Terminal")) == .tile)
+  let unrelated = WindowName(app: "Rex", bundle: "other.app", title: terminal.title)
+  precondition(rules.placement(for: unrelated) == .tile)
+  rules.set(.tile, for: terminal, byTitle: true)
+  precondition(rules.placement(for: terminal) == .tile)
+  precondition(rules.placement(for: rex("Settings - Editor")) == .float)
+  rules.set(.tile, for: rex("Rex Client"), byTitle: false)
+  precondition(rules.placement(for: rex("Settings - Editor")) == .tile)
+  precondition(rules.placement(for: rex("Settings - Server")) == .float)
+}
+do {
+  func name(_ title: String) -> WindowName {
+    WindowName(app: "Editor", bundle: "editor", title: title)
+  }
+  func pattern(_ text: String, _ value: Placement = .float) -> PlacementRule {
+    PlacementRule(app: "Editor", key: "editor", title: nil, placement: value, titlePattern: text)
+  }
+  let broad = pattern("Settings*")
+  let specific = pattern("Settings - *", .tile)
+  precondition(broad.matches(name("Settings")))
+  precondition(!broad.matches(name("settings")))
+  precondition(!broad.matches(name("App Settings")))
+  precondition(!broad.matches(WindowName(app: "Editor", bundle: "other", title: "Settings")))
+  precondition(pattern("*.[a]?").matches(name("file.[a]?")))
+  precondition(!pattern("*.[a]?").matches(name("file.aa")))
+  precondition(pattern("A*🔥**C*Z").matches(name("A🔥C and Z")))
+  precondition(!pattern("A*🔥*C*Z").matches(name("AC🔥Z")))
+  precondition(!pattern("abc*bc").matches(name("abc")))
+  let general = name("Settings - General")
+  for order in [[broad, specific], [specific, broad]] {
+    var rules = Rules()
+    rules.set(.tile, for: general, byTitle: false)
+    for entry in order { rules.update(entry) }
+    precondition(rules.placement(for: general) == .tile)
+    precondition(rules.placement(for: name("Settings Panel")) == .float)
+    rules.set(.float, for: name("Settings - *"), byTitle: true)
+    precondition(rules.placement(for: name("Settings - *")) == .float)
+    precondition(rules.placement(for: general) == .tile)
+    rules.set(.float, for: general, byTitle: true)
+    precondition(rules.placement(for: general) == .float)
+    rules.set(nil, for: general, byTitle: true)
+    rules.update(specific, remove: true)
+    precondition(rules.placement(for: general) == .float)
+    rules.update(broad, remove: true)
+    precondition(rules.placement(for: general) == .tile)
+  }
+}
+print("App-scoped wildcard, exact title, overlap and fallback checks passed")
 print("Layout and floating checks passed")
 // Desktop 5 on this Mac had SkyLight ID 10, not 5.
 let source = Desktop(id: 8, number: 3, display: 0, active: true)

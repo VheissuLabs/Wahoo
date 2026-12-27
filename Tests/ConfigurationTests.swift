@@ -137,6 +137,15 @@ func checkConfiguration() throws {
   precondition(
     imported.preferences.outlineOpacity == 60 && imported.preferences.outlineRGB == 0x3366CC)
   precondition(imported.rules == savedRules)
+  let wild = try Configuration.decode(
+    Data(
+      #"{"rules":[{"app":"E","key":"ed","titlePattern":"Settings - *","placement":"float"}]}"#.utf8)
+  )
+  let roundTrip = try Configuration.decode(wild.encoded())
+  precondition(roundTrip == wild)
+  precondition(
+    roundTrip.rules.placement(for: WindowName(app: "E", bundle: "ed", title: "Settings - Editor"))
+      == .float)
   let root = folder.appendingPathComponent("dotfiles/wahoo")
   try manager.createDirectory(at: root, withIntermediateDirectories: true)
   let link = folder.appendingPathComponent("wahoo")
@@ -246,6 +255,11 @@ func checkConfiguration() throws {
     #"{"shortcuts":{"second.makePrimary":"shift+left"}}"#,
     #"{"shortcuts":{"stack.left":"shift+h"}}"#, #"{"shortcuts":{"stack.right":"ctrl+3"}}"#,
     #"{"rules":[{"app":"E","key":"ed","placement":"tile","typo":1}]}"#,
+    #"{"rules":[{"app":"E","key":"ed","titlePattern":"***","placement":"tile"}]}"#,
+    #"{"rules":[{"app":"E","key":"ed","titlePattern":"abc","placement":"tile"}]}"#,
+    #"{"rules":[{"app":"E","key":"ed","titlePattern":null,"placement":"tile"}]}"#,
+    #"{"rules":[{"app":"E","key":"ed","titlePattern":"x*","title":"x","placement":"tile"}]}"#,
+    #"{"rules":[{"app":"E","key":"ed","titlePattern":"x*","placement":"tile"},{"app":"E","key":"ed","titlePattern":"x*","placement":"float"}]}"#,
     #"{"rules":[{"app":"E","key":"ed","placement":"tile"},{"app":"E","key":"ed","placement":"float"}]}"#,
   ]
   for text in invalid {

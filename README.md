@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.9.0](docs/changes.md#090)** · [Drag a tile to the top edge](#mouse-controls) to maximize it. Drag down to restore the split.
+**[New in 0.9.0](docs/changes.md#090)** · [Drag a tile to the top edge](#mouse-controls) to maximize it. Drag down to restore the split. Use [wildcard titles](#window-rules) to match changing window names.
 
 [New in 0.8.4](docs/changes.md#084) · Wahoo uses less CPU to check open windows and skips redundant work while you drag.
 
@@ -210,7 +210,11 @@ Both options start off. Wahoo 0.8.4 and earlier reject the new configuration key
 
 ## Window rules
 
-The menu acts on the focused window. **Float this window** and **Tile this window** are temporary. **All [app] windows** and **This window title** save rules. Exact title matches take precedence over app rules.
+The menu acts on the focused window. **Float this window** and **Tile this window** are temporary. **All [app] windows** and **This window title** save rules. Exact titles take priority over wildcard titles, then app rules.
+
+To match changing titles, choose **Settings → Window Rules → Add Rule**, select an app, then choose **Wildcard title**. Use `Settings - *` for a family of settings panes, `*.pdf` for PDF filenames, or `*Preview*` for titles containing Preview. Choose **Float** or **Tile** and save. [Matching details and configuration](docs/configuration.md#window-rules)
+
+Rex Settings floats by default across pane changes, including General, Server and Terminal. The Rex client stays tiled unless you override it.
 
 Under **Window Rules**, change a built-in default or select **Add Rule** to choose a running app or browse for an application. Finder, Messages, Slack, Discord, Teams and several utilities float by default. Fixed-size windows, sheets and native fullscreen windows stay outside the tiled layout.
 

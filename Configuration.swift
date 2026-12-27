@@ -238,13 +238,19 @@ struct Configuration: Equatable {
     var rules = Rules()
     let raw = input["rules"] as? [[String: Any]] ?? []
     for (index, rule) in doc.rules.enumerated() {
-      let name = WindowName(app: rule.app, bundle: rule.key, title: rule.title ?? "")
+      if let pattern = rule.titlePattern {
+        guard rule.title == nil, PlacementRule.validPattern(pattern) else {
+          throw Problem(
+            "Rule \(index + 1) needs a wildcard and literal text in titlePattern, without title.")
+        }
+      }
       guard !rule.app.isEmpty, !rule.key.isEmpty, rule.title?.isEmpty != true,
         raw.indices.contains(index),
-        Set(raw[index].keys).isSubset(of: ["app", "key", "title", "placement"]),
-        rules.rule(for: name, byTitle: rule.title != nil) == nil
+        Set(raw[index].keys).isSubset(of: ["app", "key", "title", "titlePattern", "placement"]),
+        raw[index]["titlePattern"] == nil || rule.titlePattern != nil,
+        !rules.entries.contains(where: { $0.sameTarget(as: rule) })
       else { throw Problem("Invalid or duplicate window rule \(index + 1).") }
-      rules.set(rule.placement, for: name, byTitle: rule.title != nil)
+      rules.update(rule)
     }
     return Self(preferences: p, rules: rules)
   }

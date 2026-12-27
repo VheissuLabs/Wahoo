@@ -10,7 +10,7 @@ Wahoo keeps portable settings and rules in one file, **`~/.config/wahoo/config.j
 
 Open **General → Configuration**. To try someone else's dotfile, export yours first. You can import that copy to go back.
 
-- **Export…** writes a complete JSON copy of the last saved settings and window rules. Pick a separate file. The copy can contain private names from exact-title rules. A temporary command-line layout override stays out of it.
+- **Export…** writes a complete JSON copy of the last saved settings and window rules. Pick a separate file. The copy can contain private names from title and wildcard rules. A temporary command-line layout override stays out of it.
 - **Import…** validates the selected JSON and shows a summary before applying it. Check login startup, Dock refresh, Workspace Memory and local Raycast access. Selecting **Import Settings** replaces the whole configuration. For compatibility, files that omit desktop bindings keep the [original Command shortcuts](#desktop-shortcuts).
 - **Reset…** previews the defaults. **Reset Settings** clears saved rules, shortcuts and appearance changes, turns off login startup, Workspace Memory and Raycast commands, and restores the default display behavior. Saved arrangements stay on this Mac until you choose **Forget…**.
 
@@ -312,11 +312,25 @@ stow --dir="$HOME/dotfiles" --target="$HOME" wahoo
 
 Reopen Wahoo and check the file. On another Mac, stow the package before starting Wahoo. You still need to allow Accessibility and set up Mission Control on each Mac.
 
-**Review exact-title rules before committing.** Titles can include document names, chat names and other personal information. Wahoo writes only the exact titles you choose to save as rules. App rules avoid storing window titles. A shared config can also enable opening Wahoo at login, restarting the Dock on display changes, remembering workspaces and accepting local commands. Review those preferences when importing a file.
+**Review title and wildcard rules before committing.** Titles can include document names, chat names and other personal information. Wahoo writes only the titles and patterns you choose to save as rules. App rules avoid storing window titles. A shared config can also enable opening Wahoo at login, restarting the Dock on display changes, remembering workspaces and accepting local commands. Review those preferences when importing a file.
 
 ## Window rules
 
-Use **Settings → Window Rules → Add Rule** for an app, or focus a window and open the Wahoo menu to save a rule for its current title. Let Wahoo fill in the app identifier. A title match wins over an app rule, which wins over the built-in defaults.
+Use **Settings → Window Rules → Add Rule** for an app, or focus a window and open the Wahoo menu to save a rule for its current title. Let Wahoo fill in the app identifier. Wahoo checks exact titles first, then wildcard titles, then the app rule, then built-in defaults.
+
+Choose **Wildcard title** and enter a pattern like `Settings - *`. Each `*` matches zero or more characters. The whole title must match, including spaces and capitalization. Every other character is literal. Include at least one non-star character, or choose **All windows** instead. For a literal asterisk, choose **Exact title**.
+
+If several patterns match, the one with the most non-star characters wins. Ties use the first pattern in case-sensitive string order. Each pattern applies only to the selected app.
+
+Use `titlePattern` instead of `title` for a wildcard rule. Older builds without wildcard support reject this field. Update all Macs sharing your settings before saving patterns.
+
+```json
+{
+  "rules": [
+    { "app": "Rex", "key": "com.superlogical.rex", "titlePattern": "Settings - *", "placement": "float" }
+  ]
+}
+```
 
 Since 0.3.1, Wahoo floats a resizable settings panel by default when the whole title is `Settings`, `Preferences`, or the app name followed by either word, such as `Terminal Settings`. A filename like `Settings.swift` stays tiled. Wahoo skips this title check for apps that declare both HTTP and HTTPS support, as well as Yab and Zen. [How browser detection works](trust.md#what-wahoo-can-see-and-change)
 
@@ -331,7 +345,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 }
 ```
 
-`app` is the display name. `key` is the bundle identifier, with `name:App Name` as a fallback for apps without one. `title` is optional and case-sensitive. `placement` accepts `tile` or `float`. Each app can have one app rule and one rule per distinct title. Apps can change their window titles as you work. A fixed-size window cannot be forced to tile.
+`app` is the display name. `key` is the bundle identifier, with `name:App Name` as a fallback for apps without one. `title` is optional and case-sensitive. `placement` accepts `tile` or `float`. Each app can have one app rule and one rule per distinct title or pattern. Apps can change their window titles as you work. A fixed-size window cannot be forced to tile.
 
 ## All settings
 
@@ -363,7 +377,7 @@ This example floats TextEdit except for a window titled exactly `Notes.txt`.
 | `raycastCommands` | `false` | Allow local action requests while Wahoo runs |
 | `shortcuts` | [Nine Control–Shift moves](#desktop-shortcuts) | Overrides keyed by [primary or secondary shortcut ID](reference.md) |
 | `disabledKeys` | `desktop.1` through `desktop.9` | Releases the optional Command–number bindings on fresh installs |
-| `rules` | `[]` | Saved app and exact-title overrides |
+| `rules` | `[]` | Saved app, wildcard and exact-title overrides |
 
 Use integers for point sizes, pixel sizes and percentages. Window positions, temporary floating decisions, the current pause state, Settings window size, shortcut conflicts and macOS permissions stay local. On first launch with no config file, Wahoo imports its earlier macOS preferences, login status and `~/Library/Application Support/Wahoo/rules.json` if present.
 

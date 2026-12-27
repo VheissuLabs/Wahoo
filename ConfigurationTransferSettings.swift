@@ -51,7 +51,7 @@ struct ConfigurationTransfer: View {
     panel.nameFieldStringValue = "Wahoo.json"
     panel.prompt = "Export"
     panel.message =
-      "The copy includes your last saved settings and rules. Exact-title rules may contain private names."
+      "The copy includes your last saved settings and rules. Titles and wildcard patterns may contain private names."
     guard let window = NSApp.keyWindow else { return }
     panel.beginSheetModal(for: window) { response in
       guard response == .OK, let destination = panel.url else { return }
@@ -105,7 +105,8 @@ struct ConfigurationReview: View {
             "\(settings.shortcuts.count) custom · \(settings.disabledKeys.count) disabled")
           row(
             "Window rules",
-            "\(rules.count) total · \(rules.filter { $0.title != nil }.count) exact titles")
+            "\(rules.count) total · \(rules.filter { $0.title != nil }.count) exact titles · \(rules.filter { $0.titlePattern != nil }.count) wildcards"
+          )
           Divider()
           if !settings.desktopLayouts.isEmpty {
             row("Desktop overrides", String(settings.desktopLayouts.count))

@@ -919,8 +919,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func saveRule(_ target: PlacementRule, remove: Bool) {
     guard rulesReadable else { return }
     var edited = rules
-    let name = WindowName(app: target.app, bundle: target.key, title: target.title ?? "")
-    edited.set(remove ? nil : target.placement, for: name, byTitle: target.title != nil)
+    edited.update(target, remove: remove)
     guard edited != rules else { return }
     var next = config.saved
     next.rules = edited
@@ -975,11 +974,14 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       list.addItem(.separator())
     }
     let appDefault = WindowName(app: w.name.app, bundle: w.name.bundle, title: "").defaultPlacement
+    let pattern = byTitle ? rules.patternRule(for: w.name) : nil
     let inherited =
       byTitle
-      ? rules.rule(for: w.name, byTitle: false)?.placement ?? w.name.defaultPlacement : appDefault
+      ? pattern?.placement ?? rules.rule(for: w.name, byTitle: false)?.placement
+        ?? w.name.defaultPlacement : appDefault
     let fallback =
-      (byTitle ? "Use app setting" : "Use default") + " · " + inherited.rawValue.capitalized
+      (pattern != nil ? "Use wildcard" : byTitle ? "Use app setting" : "Use default") + " · "
+      + inherited.rawValue.capitalized
     let options: [(String, Placement?)] = [
       (fallback, nil), ("Always float", .float), ("Always tile", .tile),
     ]
@@ -1000,13 +1002,13 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     for rule in rules.entries.sorted(by: {
       $0.app.localizedCaseInsensitiveCompare($1.app) == .orderedAscending
     }) {
-      let name = rule.app + (rule.title.map { " · " + short($0) } ?? "")
+      let name = rule.app + (rule.label.map { " · " + short($0) } ?? "")
       let list = NSMenu()
       list.autoenablesItems = false
       let remove = add("Remove rule", #selector(editRule(_:)), in: list)
       remove.representedObject = Edit(rule: rule, remove: true)
       let entry = add(name + " · " + rule.placement.rawValue.capitalized, in: saved, submenu: list)
-      entry.toolTip = rule.title
+      entry.toolTip = rule.label
     }
     return saved
   }

@@ -64,8 +64,7 @@ func trace(_ message: String) { print(message) }
     let model = SettingsModel(Preferences(), readSystemMargin: { 13 })
     if interactive { model.preferences.outlineColor = .systemTeal }
     model.setRule = { [weak model] rule, remove in
-      let name = WindowName(app: rule.app, bundle: rule.key, title: rule.title ?? "")
-      model?.rules.set(remove ? nil : rule.placement, for: name, byTitle: rule.title != nil)
+      model?.rules.update(rule, remove: remove)
     }
     model.activeKeys = model.preferences.enabledKeys.count
     model.desktopNumbers = [1, 2, 5]
