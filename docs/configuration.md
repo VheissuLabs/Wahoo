@@ -97,6 +97,8 @@ Setting a mode in the file or importing it supplies the choice directly. Each Ma
 
 **Using Wahoo 0.3.5 or earlier on another Mac?** Leave out [`pinwheelDirection`](#pinwheel-direction) until every Mac sharing the file runs 0.4.0 or later. Selecting **Clockwise** in Settings removes the field on save.
 
+Wahoo 0.10.0 and later accept `"Scroll"` for `layout` and entries in `desktopLayouts`. Its shortcut ID is `layout.scroll`. Use `"scrollStyle": "fullWidth"` for one tile in view at a time, or omit `scrollStyle` for the default `"columns"` style. The setting applies to all [Scroll desktops](../README.md#scroll). Versions through 0.9.1 cannot read that choice. Switch back to an older layout and remove `scrollStyle`, Scroll overrides and bindings before downgrading or sharing a file with older installations.
+
 **Pinwheel was called Fib through 0.2.0.** Wahoo 0.3.0 and later accept `"Fib"` and `"Pinwheel"` in both `layout` and `desktopLayouts`. Opening a file leaves it untouched. Saving a change or exporting a copy writes `"Pinwheel"`. If you share a file with an older Mac, use `"Fib"` in both places before syncing to that Mac.
 
 While any Mac still runs **0.2.0**, stick to `"Fib"` and `"Dwindle"`. Omit `primaryPanes` and leave `makePrimary` and the `layout.*` action IDs out of `shortcuts` and `disabledKeys`. The older app rejects those additions. [Validate the file](#check-an-edit) with the oldest Wahoo you use.
@@ -231,11 +233,11 @@ Change direction while Wahoo is running to flip existing tiles. On launch, Wahoo
 
 ## A different layout on one desktop
 
-Choose **Layout → Desktops…** and change a desktop from **Default** to **Pinwheel**, **Dwindle**, **Tall**, **Wide** or **Centered**. The gallery, menu layout choices, keyboard shortcuts and Raycast layout commands set the default. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
+Choose **Layout → Desktops…** and change a desktop from **Default** to **Pinwheel**, **Dwindle**, **Tall**, **Wide**, **Centered** or **Scroll**. The gallery, menu layout choices, keyboard shortcuts and Raycast layout commands set the default. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="desktops-dark.png">
-  <img src="desktops-light.png" alt="Desktop 1 follows the default while desktops 2, 3 and 4 use Tall, Wide and Centered" width="608">
+  <img src="desktops-light.png" alt="Desktop 1 follows the default while desktops 2, 3 and 4 use Tall, Wide and Centered" width="672">
 </picture>
 
 For example, keep Pinwheel everywhere except Desktop 3.

@@ -412,7 +412,7 @@ func trace(_ message: String) { print(message) }
 
   static func testPairedKeys() throws {
     let keys = Hotkey.all
-    precondition(keys.count == 88 && keys.count < Int(wahooKeyCapacity))
+    precondition(keys.count == 90 && keys.count < Int(wahooKeyCapacity))
     var prefs = Preferences()
     precondition(prefs.assignedKeys.count == 33)
     var active = [Int: KeyChord]()
@@ -488,7 +488,7 @@ func trace(_ message: String) { print(message) }
     }
     let copy = try Configuration.decode(Configuration(preferences: prefs).encoded())
     precondition(copy.preferences == prefs)
-    precondition(refresh().isEmpty && keyboard.count == 88 && keyboard.moveCount == 18)
+    precondition(refresh().isEmpty && keyboard.count == 90 && keyboard.moveCount == 18)
     precondition(refresh().isEmpty && attempts.isEmpty)
     fired.removeAll()
     for index in keys.indices { keyboard.press(index) }
@@ -499,7 +499,7 @@ func trace(_ message: String) { print(message) }
     keyboard.close()
     precondition(active.isEmpty)
     print(
-      "44 paired shortcuts, all 88 slots, layer arrows, isolated conflicts and key exchange passed")
+      "45 paired shortcuts, all 90 slots, layer arrows, isolated conflicts and key exchange passed")
   }
 
   static func testWebHandlers() {
@@ -716,7 +716,8 @@ func trace(_ message: String) { print(message) }
       let selected = menu.items.filter { $0.representedObject is TileLayout && $0.state == .on }
       precondition(
         selected.count == 1 && selected[0].title == controls.state.preferences.layout.rawValue)
-      precondition(menu.item(withTitle: "Settings…")?.keyEquivalent == ",")
+      precondition(menu.item(withTitle: "Settings…")?.keyEquivalent == "")
+      precondition(menu.item(withTitle: "Quit Wahoo")?.keyEquivalent == "")
       precondition(menu.items[1].title == "Move focused window to")
       precondition(!menu.items[0].isSeparatorItem)
       controls.menuDidClose(menu)

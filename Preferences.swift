@@ -43,6 +43,7 @@ enum SystemMargins {
 struct Preferences: Equatable {
   static let spacing = 0...40
   var layout: TileLayout = .pinwheel
+  var scrollStyle: ScrollStyle = .columns
   var pinwheelDirection: PinwheelDirection = .clockwise
   var desktopLayouts: [Int: TileLayout] = [:]
   var primaryPanes: [TileLayout: PrimaryPane] = [:]

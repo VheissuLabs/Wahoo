@@ -38,7 +38,8 @@ struct SettingsResult: Identifiable, Equatable {
   private static let sections: [Self] = [
     Self(
       .layouts, .layout, "Default layout",
-      "pinwheel direction mirrored reverse clockwise dwindle preview windows pinwheelDirection"),
+      "pinwheel direction mirrored reverse clockwise dwindle scroll horizontal columns full width fullscreen scrollStyle preview windows pinwheelDirection"
+    ),
     Self(.desktops, .layout, "Desktop layouts", "spaces overrides desktopLayouts"),
     Self(
       .primary, .layout, "Primary layouts",

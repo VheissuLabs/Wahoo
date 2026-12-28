@@ -98,6 +98,7 @@ These are the defaults for a new installation of Wahoo 0.8.1 or later. Mission C
 | Use Tall Layout | `layout.tall` | Unassigned | `second.layout.tall` | Unassigned |
 | Use Wide Layout | `layout.wide` | Unassigned | `second.layout.wide` | Unassigned |
 | Use Centered Layout | `layout.centered` | Unassigned | `second.layout.centered` | Unassigned |
+| Use Scroll Layout | `layout.scroll` | Unassigned | `second.layout.scroll` | Unassigned |
 
 ## Wahoo Settings
 

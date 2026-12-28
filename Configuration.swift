@@ -16,6 +16,7 @@ struct Configuration: Equatable {
   private struct Document: Codable {
     let version: Int
     let layout: String
+    let scrollStyle: String?
     let pinwheelDirection: String?
     let desktopLayouts: [String: String]?
     let primaryPanes: [String: PrimaryPane]?
@@ -47,6 +48,7 @@ struct Configuration: Equatable {
     }
     let doc = Document(
       version: 1, layout: p.layout.rawValue,
+      scrollStyle: p.scrollStyle == .columns ? nil : p.scrollStyle.rawValue,
       pinwheelDirection: p.pinwheelDirection == .clockwise ? nil : p.pinwheelDirection.rawValue,
       desktopLayouts: p.desktopLayouts.isEmpty
         ? nil
@@ -82,6 +84,7 @@ struct Configuration: Equatable {
     // Omit empty overrides when writing so an untouched file remains
     // readable by releases that predate these settings.
     fields["desktopLayouts"] = [String: String]()
+    fields["scrollStyle"] = ScrollStyle.columns.rawValue
     fields["pinwheelDirection"] = PinwheelDirection.clockwise.rawValue
     fields["dragToMaximize"] = false
     fields["doubleClickToMaximize"] = false
@@ -155,7 +158,7 @@ struct Configuration: Equatable {
     }
     guard doc.version == 1 else { throw Problem("Unsupported config version \(doc.version).") }
     guard let layout = TileLayout(savedName: doc.layout) else {
-      throw Problem("Choose Pinwheel, Dwindle, Tall, Wide or Centered for layout.")
+      throw Problem("Choose Pinwheel, Dwindle, Tall, Wide, Centered or Scroll for layout.")
     }
     guard let name = doc.pinwheelDirection, let direction = PinwheelDirection(rawValue: name) else {
       throw Problem("Choose clockwise or mirrored for pinwheelDirection.")
@@ -180,6 +183,10 @@ struct Configuration: Equatable {
     }
     var p = Preferences()
     p.layout = layout
+    guard let style = doc.scrollStyle.flatMap(ScrollStyle.init(rawValue:)) else {
+      throw Problem("Choose columns or fullWidth for scrollStyle.")
+    }
+    p.scrollStyle = style
     p.pinwheelDirection = direction
     for (key, name) in doc.desktopLayouts ?? [:] {
       guard let number = Int(key), number > 0, String(number) == key,

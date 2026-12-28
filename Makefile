@@ -23,7 +23,7 @@ endif
 	swiftc $(flags) -import-objc-header Bridge.h *.swift Bridge.o -o $@
 	Tools/raycast.sh "$(app)"
 	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
-layoutSources=Layout.swift PrimaryPane.swift Rules.swift TileEngine.swift WorkspaceLayout.swift Spaces.swift DisplayChanges.swift DisplayMove.swift
+layoutSources=Strip.swift Layout.swift PrimaryPane.swift Rules.swift TileEngine.swift WorkspaceLayout.swift Spaces.swift DisplayChanges.swift DisplayMove.swift
 test: Bridge.o test-controls test-settings test-universal test-memory
 	mkdir -p .cache
 	swiftc $(flags) $(layoutSources) Tests/PrimaryLayouts.swift Tests/main.swift -o .tests
@@ -97,3 +97,29 @@ reference: .cache/settings-tests
 	swiftc $(flags) Tests/SettingsProbe.swift -o $@
 test-settings-live: .cache/settings-tests .cache/settings-probe
 	.cache/settings-tests --interact
+
+.PHONY: scroll-demo test-scroll probe-scroll
+scroll-demo: .cache/scroll-demo
+	.cache/scroll-demo
+.cache/scroll-demo: Strip.swift Tools/Scroll/Demo.swift
+	mkdir -p .cache
+	swiftc $(flags) $^ -o $@
+test-scroll: .cache/scroll-demo
+	swiftc $(flags) Strip.swift Tests/Scroll.swift -o .cache/scroll-tests
+	.cache/scroll-tests
+	.cache/scroll-demo --smoke
+probe-scroll: $(livebin)
+	swiftc $(flags) Windows.swift Tools/Scroll/Probe.swift -o .cache/scroll-probe
+	.cache/scroll-probe
+
+.PHONY: scroll-app
+scroll-app: .cache/scroll-demo .cache/Wahoo.icns Tools/Scroll/Info.plist
+	mkdir -p .cache/Scroll.app/Contents/MacOS .cache/Scroll.app/Contents/Resources
+	cp .cache/scroll-demo .cache/Scroll.app/Contents/MacOS/Scroll
+	cp .cache/Wahoo.icns .cache/Scroll.app/Contents/Resources/
+	cp Tools/Scroll/Info.plist .cache/Scroll.app/Contents/
+	codesign --force --sign - .cache/Scroll.app
+
+.PHONY: test-scroll-live
+test-scroll-live: $(livebin)
+	$(livebin) --scroll

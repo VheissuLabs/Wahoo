@@ -245,7 +245,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         access: WindowAccess(), rules: rules, layout: preferences.layout,
         gap: state.spacing.gap, desktopLayouts: preferences.desktopLayouts,
         primaryPanes: preferences.primaryPanes,
-        pinwheelDirection: preferences.pinwheelDirection,
+        pinwheelDirection: preferences.pinwheelDirection, scrollStyle: preferences.scrollStyle,
         recoverPaneSizes: Preferences.layoutOverride() == nil, memory: memory)
       startWatching()
     } else {
@@ -306,7 +306,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       old.layout != next.layout
         || old.resolvedSpacing(systemMargin: state.systemMargin) != state.spacing
         || old.desktopLayouts != next.desktopLayouts || old.primaryPanes != next.primaryPanes
-        || old.pinwheelDirection != next.pinwheelDirection
+        || old.pinwheelDirection != next.pinwheelDirection || old.scrollStyle != next.scrollStyle
     else { return }
     updateLayout()
     if old.layout != next.layout { report("Wahoo · \(next.layout.rawValue)") }
@@ -320,7 +320,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     queue.async {
       service.select(
         next.layout, gap: gap, desktopLayouts: next.desktopLayouts,
-        primaryPanes: next.primaryPanes, pinwheelDirection: next.pinwheelDirection)
+        primaryPanes: next.primaryPanes, pinwheelDirection: next.pinwheelDirection,
+        scrollStyle: next.scrollStyle)
     }
     schedule()
   }
@@ -946,7 +947,10 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func togglePause() {
     state.paused.toggle()
     if paused {
-      queue.async { self.memory.cancelReturns() }
+      queue.async {
+        self.tiler?.unparkScroll()
+        self.memory.cancelReturns()
+      }
       stopDiscovery()
       keyboard.close()
       state.waitingDesktops = []
@@ -1178,17 +1182,16 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       option.representedObject = layout
       option.state = layout == preferences.layout ? .on : .off
       option.toolTip = layout.hint(
-        in: preferences.primaryPanes, direction: preferences.pinwheelDirection)
+        in: preferences.primaryPanes, direction: preferences.pinwheelDirection,
+        scrollStyle: preferences.scrollStyle)
     }
     add(
       paused ? "Resume Wahoo" : "Pause Wahoo", #selector(pause(_:)), in: list,
       enabled: !busy && !needsAccess && rulesReadable)
     list.addItem(.separator())
     let settings = add("Settings…", #selector(showSettings(_:)), in: list)
-    settings.keyEquivalent = ","
     settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
     let quit = add("Quit Wahoo", #selector(NSApplication.terminate(_:)), in: list)
-    quit.keyEquivalent = "q"
     quit.target = NSApp
   }
 

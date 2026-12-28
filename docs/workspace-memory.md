@@ -2,7 +2,7 @@
 
 Give your editor a little extra room. Put your terminal on the right and park Messages near the bottom of the display. When you quit the terminal, the editor still fills the screen. When the terminal reopens, Wahoo can put the two apps back on their original sides and restore the divider.
 
-Workspace Memory is optional and starts **off**. It works with all five layouts and uses the same Accessibility permission as normal tiling.
+Workspace Memory is optional and starts **off**. It works with all six layouts and uses the same Accessibility permission as normal tiling. In Scroll, it can restore column order, widths and horizontal position.
 
 ## Turn it on
 

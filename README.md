@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.1/Wahoo-0.9.1.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.1/Wahoo-0.9.1.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.0/Wahoo-0.10.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.0/Wahoo-0.10.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -20,13 +20,15 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/layout-dark.png">
-    <img src="docs/layout-light.png" alt="Wahoo Layout settings comparing four windows in Pinwheel, Dwindle, Tall, Wide and Centered" width="824">
+    <img src="docs/layout-light.png" alt="Wahoo Layout settings comparing four windows in Pinwheel, Dwindle, Scroll, Tall, Wide and Centered" width="824">
   </picture>
 </p>
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.9.1](docs/changes.md#091)** · The focus outline hides in Mission Control and returns as your window settles.
+**[New in 0.10.0](docs/changes.md#0100)** · [Scroll](#scroll) through horizontal columns or give each window the full work area.
+
+[New in 0.9.1](docs/changes.md#091) · The focus outline hides in Mission Control and returns as your window settles.
 
 [New in 0.9.0](docs/changes.md#090) · [Drag a tile to the top edge](#mouse-controls) to maximize it. Drag down to restore the split. Use [wildcard titles](#window-rules) to match changing window names.
 
@@ -60,7 +62,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.1/Wahoo-0.9.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.1/Wahoo-0.9.1.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.0/Wahoo-0.10.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.0/Wahoo-0.10.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -154,6 +156,15 @@ Changing direction flips existing Pinwheel tiles left to right on every desktop 
 
 **Dwindle** splits the focused tile along its longer edge when possible. Each desktop keeps its own order and splits. Wahoo picks up compatible arrangements on launch.
 
+### Scroll
+
+Choose **Settings → Layout → Scroll**. Use **⌥← / ⌥→** to move through the windows on your desktop and **⌥⇧H / ⌥⇧L** to reorder them. Each desktop has its own order. Under **Scroll style**, choose how those windows share the screen.
+
+- **Columns** starts each new column at half width. A single tile fills the desktop. Use **Arrange window → Make tile wider** or **Make tile narrower** to step through one third, half, two thirds and full width. Wahoo leaves a narrow edge of parked windows visible to accommodate macOS placement limits. Columns uses Dwindle while multiple displays are connected.
+- **Full Width** gives all tiled windows the same work area. Moving focus brings one window to the front without creating a macOS fullscreen Space. This works independently on each display. Switching back to Columns restores your column widths.
+
+The style applies to every desktop using Scroll. Both styles respect screen padding and floating rules. Horizontal trackpad gestures still go to the focused app.
+
 ### Keep one window in the same place
 
 Choose a layout with a primary pane when you want to keep an editor, browser or video in view as other windows open. The first tile takes the primary pane. Switching focus leaves it there.
@@ -170,7 +181,7 @@ Choose **Layout → Desktops…** to [set a different layout for a desktop](docs
 
 ### Preview and spacing
 
-Move the **Preview** slider in **Settings → Layout** to compare all five layouts with 1–10 windows. It starts at four and changes only the illustrations. Click a preview to set your default, or [assign a shortcut](docs/shortcuts.md#choose-a-layout-or-a-primary-window).
+Move the **Preview** slider in **Settings → Layout** to compare all six layouts with 1–10 windows. It starts at four and changes only the illustrations. Click a preview to set your default, or [assign a shortcut](docs/shortcuts.md#choose-a-layout-or-a-primary-window).
 
 Turn **Spacing** off to remove both the gaps between tiles and the margins around the desktop. Turn it back on to restore your last [spacing mode](docs/configuration.md#window-spacing).
 
@@ -289,7 +300,7 @@ For read-only diagnostics, run
     Wahoo.app/Contents/MacOS/Wahoo --check-menu
     open -g -n -W Wahoo.app --args --verify-native
 
-The preview compares proposed and actual frames without moving windows. The last command checks the signed app's own permissions. Diagnostics go to `~/Library/Logs/Wahoo.log`. Use `--pinwheel`, `--dwindle`, `--tall`, `--wide` or `--centered` to override the default and per-desktop layouts for a preview or a single launch. The older flags `--fib` and `--tile` still select Pinwheel and Dwindle respectively.
+The preview compares proposed and actual frames without moving windows. The last command checks the signed app's own permissions. Diagnostics go to `~/Library/Logs/Wahoo.log`. Use `--pinwheel`, `--dwindle`, `--tall`, `--wide`, `--centered` or `--scroll` to override the default and per-desktop layouts for a preview or a single launch. The older flags `--fib` and `--tile` still select Pinwheel and Dwindle respectively.
 
 ## Feedback
 

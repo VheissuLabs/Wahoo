@@ -110,6 +110,8 @@ private final class FixtureWindow: NSWindow {
         || CommandLine.arguments.contains("--workspace-follow")
       {
         try testWorkspaceMemory(follow: CommandLine.arguments.contains("--workspace-follow"))
+      } else if CommandLine.arguments.contains("--scroll") {
+        try testScroll()
       } else if CommandLine.arguments.contains("--primary-layouts") {
         try testPrimaryLayouts()
       } else {
@@ -169,6 +171,73 @@ private final class FixtureWindow: NSWindow {
 
   // This smaller run can use any ordinary desktop, even when the main
   // display is in fullscreen. Only the four child processes are eligible.
+  static func testScroll() throws {
+    let screens = Region.screens()
+    guard screens.count == 1, let screen = screens.first, AXIsProcessTrusted()
+    else { throw Failure.test("Scroll test requires a single display and Accessibility") }
+    var fixtures = [Fixture]()
+    defer { for fixture in fixtures { fixture.stop() } }
+    for _ in 0..<4 { fixtures.append(try Fixture(foreground: true)) }
+    let refs = fixtures.map(\.ref).sorted { $0.id < $1.id }
+    let access = WindowAccess()
+    let manager = Tiler(access: access, rules: Rules(), onlyPIDs: Set(refs.map(\.pid)))
+    defer { manager.stop() }
+    func check(_ error: String?) throws {
+      if let error { throw Failure.test(error) }
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+    }
+    try check(nil)
+    try check(manager.scan(screens, force: true))
+    let normal = manager.engine.targets
+    try requireTest(normal.count == 4, "Missing initial tiles")
+    access.focus(refs[3])
+    try check(nil)
+    manager.select(.scroll)
+    try check(manager.scan(screens, force: true))
+    func visible(_ i: Int) -> Bool {
+      guard let frame = visibleFrame(of: refs[i]) else { return false }
+      return screen.bounds.contains(frame) && frame.height > screen.area.height - 2
+    }
+    try requireTest(visible(3) && !visible(0), "End column did not scroll into view")
+    for index in [2, 1, 0] {
+      try check(
+        manager.scan(screens, force: true, action: .focus(.left), expected: refs[index + 1]))
+      try requireTest(visible(index), "Failed to reveal column \(index)")
+    }
+    try check(manager.scan(screens, force: true, action: .resize(.wider), expected: refs[0]))
+    try requireTest(
+      (visibleFrame(of: refs[0])?.width ?? 0) > screen.area.width * 0.55, "Width failed")
+    try check(manager.scan(screens, force: true, action: .swap(.right), expected: refs[0]))
+    try requireTest(
+      manager.engine.boards.values.contains { $0.strip.index == 1 } && visible(0), "Reorder failed")
+    let wide = visibleFrame(of: refs[0])
+    try check(manager.scan(screens, force: true, action: .maximize, expected: refs[0]))
+    try requireTest(
+      (visibleFrame(of: refs[0])?.width ?? 0) > screen.area.width * 0.8, "Maximize failed")
+    try check(manager.scan(screens, force: true, action: .maximize, expected: refs[0]))
+    try requireTest(
+      visibleFrame(of: refs[0])?.width == wide?.width, "Column width lost after maximize")
+    manager.select(.scroll, scrollStyle: .fullWidth)
+    try check(manager.scan(screens, force: true))
+    try requireTest(
+      refs.allSatisfy { visibleFrame(of: $0)?.near(screen.area) == true },
+      "Full Width left a partial column")
+    try check(manager.scan(screens, force: true, action: .focus(.right), expected: refs[0]))
+    try check(manager.scan(screens, force: true, action: .focus(.left), expected: refs[2]))
+    manager.select(.scroll, scrollStyle: .columns)
+    try check(manager.scan(screens, force: true))
+    try requireTest(visibleFrame(of: refs[0])?.width == wide?.width, "Full Width lost custom width")
+    print("Full Width real window frames, focus and column restoration passed")
+    manager.select(.pinwheel)
+    try check(manager.scan(screens, force: true))
+    try requireTest(
+      refs.allSatisfy { ref in
+        guard let frame = visibleFrame(of: ref), let previous = normal[ref.id] else { return false }
+        return frame.near(previous)
+      }, "Restoration failed")
+    print("Live Scroll focus, width, swap and return to four tiles passed")
+  }
+
   static func testPrimaryLayouts() throws {
     let desktops = nativeDesktops()
     let regions = Region.screens()

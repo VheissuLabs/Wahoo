@@ -40,12 +40,13 @@ final class Tiler {
   init(
     access: WindowAccess, rules: Rules, layout: TileLayout = .pinwheel, gap: CGFloat = defaultGap,
     desktopLayouts: [Int: TileLayout] = [:], primaryPanes: [TileLayout: PrimaryPane] = [:],
-    pinwheelDirection: PinwheelDirection = .clockwise,
+    pinwheelDirection: PinwheelDirection = .clockwise, scrollStyle: ScrollStyle = .columns,
     recoverPaneSizes: Bool = true, onlyPIDs: Set<Int32>? = nil, memory: WorkspaceMemory? = nil
   ) {
     engine = TileEngine(
       layout: layout, gap: gap, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes,
-      pinwheelDirection: pinwheelDirection, recoverPaneSizes: recoverPaneSizes)
+      pinwheelDirection: pinwheelDirection, scrollStyle: scrollStyle,
+      recoverPaneSizes: recoverPaneSizes)
     self.access = access
     self.onlyPIDs = onlyPIDs
     self.memory = memory
@@ -68,7 +69,22 @@ final class Tiler {
     return nil
   }
 
+  // A paused or terminated manager must not leave inaccessible windows behind.
+  func unparkScroll() {
+    guard let scene = lastSnapshot else { return }
+    let requests = scene.windows.compactMap { window -> PlacementRequest? in
+      guard engine.boards[window.board]?.selectedLayout == .scroll,
+        let area = scene.areas[window.board], let frame = engine.targets[window.id],
+        !area.contains(frame), nativeMembership(window.id) == [window.board.space]
+      else { return nil }
+      return PlacementRequest(window.ref, frame.clamped(to: area))
+    }
+    access.place(requests)
+    lastInventory = nil
+  }
+
   func stop() {
+    unparkScroll()
     memory?.flush(force: true)
     access.release()
   }
@@ -84,12 +100,13 @@ final class Tiler {
 
   func select(
     _ layout: TileLayout, gap: CGFloat? = nil, desktopLayouts: [Int: TileLayout]? = nil,
-    primaryPanes: [TileLayout: PrimaryPane]? = nil, pinwheelDirection: PinwheelDirection? = nil
+    primaryPanes: [TileLayout: PrimaryPane]? = nil, pinwheelDirection: PinwheelDirection? = nil,
+    scrollStyle: ScrollStyle? = nil
   ) {
     memory?.cancelReturns()
     engine.select(
       layout, desktopLayouts: desktopLayouts, primaryPanes: primaryPanes,
-      pinwheelDirection: pinwheelDirection)
+      pinwheelDirection: pinwheelDirection, scrollStyle: scrollStyle)
     if let gap { engine.gap = gap }
     lastInventory = nil
     misses.removeAll()
@@ -124,7 +141,7 @@ final class Tiler {
       placement: engine.placement(w),
       canUndo: engine.canUndo(w.board), maximized: engine.maximized[w.board] == ref)
     if let board = engine.boards[w.board], engine.targets[ref.id] != nil {
-      result.canMaximize = (board.tree?.ids.count ?? 0) > 1
+      result.canMaximize = !board.fullWidth && board.tileOrder.count > 1
       if let primary = board.primaryID { result.canMakePrimary = primary != ref.id }
       result.sizes = TileResize.allCases.filter { change in
         var test = board
@@ -257,6 +274,7 @@ final class Tiler {
     lastSnapshot = snapshot
     var plan = engine.arrange(snapshot, restoring: restoring)
     deferred.inspect(snapshot, engine: engine, coverage: access.coverage)
+    var focusAfterPlacement: WindowRef?
     if let action {
       guard let id = snapshot.focused, let w = windows[id], w.visible,
         expected == nil || w.ref == expected
@@ -278,7 +296,14 @@ final class Tiler {
           w, direction: direction, windows: snapshot.windows, swap: false),
           let other = windows[id]
         {
-          access.focus(other.ref)
+          if engine.boards[w.board]?.selectedLayout == .scroll, other.board == w.board {
+            var next = snapshot
+            next.focused = other.id
+            plan = engine.arrange(next)
+            focusAfterPlacement = other.ref
+          } else {
+            access.focus(other.ref)
+          }
         }
       } else {
         if let error = engine.edit(action, on: w, in: snapshot) { return error }
@@ -304,6 +329,7 @@ final class Tiler {
       requests.append(PlacementRequest(w.ref, rect))
     }
     guard !requests.isEmpty else {
+      if let focusAfterPlacement { access.focus(focusAfterPlacement) }
       if let context, plan.isEmpty { memory?.record(snapshot, context: context, engine: engine) }
       return nil
     }
@@ -312,6 +338,7 @@ final class Tiler {
       return nil
     }
     access.place(requests)
+    if let focusAfterPlacement { access.focus(focusAfterPlacement) }
     // Verify against WindowServer even on inactive Spaces. Bound retries and
     // learn app-imposed minimum sizes instead of fighting a fixed edge forever.
     guard let observed = Inventory(screens: screens, onlyPIDs: onlyPIDs) else {

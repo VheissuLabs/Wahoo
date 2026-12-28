@@ -317,11 +317,17 @@ enum TileLayout: String, CaseIterable, Codable {
   case tall = "Tall"
   case wide = "Wide"
   case centered = "Centered"
+  case scroll = "Scroll"
 
   // Older dotfiles, desktop overrides and UserDefaults used the original name.
   init?(savedName: String) {
     self.init(rawValue: savedName == "Fib" ? Self.pinwheel.rawValue : savedName)
   }
+}
+
+enum ScrollStyle: String, CaseIterable, Codable {
+  case columns, fullWidth
+  var label: String { self == .columns ? "Columns" : "Full Width" }
 }
 
 enum PinwheelDirection: String, CaseIterable, Codable {

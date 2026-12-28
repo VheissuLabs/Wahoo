@@ -25,7 +25,7 @@ Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside
 
 ## Commands to try
 
-In Wahoo 0.5.0 or later, open **Settings → Raycast → Available Actions** to browse all 44 command names. Expand **Desktops and displays**, **Arrange windows** or **Layouts and Settings**. You can also press **⌘F** in Settings and search for `Raycast swap tile left` to reveal that command. Browsing works with the integration off. Run the actual command from Raycast.
+In Wahoo 0.5.0 or later, open **Settings → Raycast → Available Actions** to browse the available commands. Expand **Desktops and displays**, **Arrange windows** or **Layouts and Settings**. You can also press **⌘F** in Settings and search for `Raycast swap tile left` to reveal that command. Browsing works with the integration off. Run the actual command from Raycast.
 
 | Search in Raycast | What it does |
 | --- | --- |
@@ -39,7 +39,7 @@ In Wahoo 0.5.0 or later, open **Settings → Raycast → Available Actions** to 
 | **Make Tile Wider**, **Narrower**, **Taller** or **Shorter** | Move a shared divider in small steps |
 | **Maximize or Restore Tile** | Fill the work area or return to the previous split |
 | **Undo Layout Change** | Reverse the last local layout edit on this desktop and display |
-| **Use Pinwheel Layout**, **Use Dwindle Layout**, **Use Tall Layout**, **Use Wide Layout** or **Use Centered Layout** | Change the saved default. [Desktop overrides](configuration.md#a-different-layout-on-one-desktop) stay in place |
+| **Use Pinwheel Layout**, **Use Dwindle Layout**, **Use Tall Layout**, **Use Wide Layout**, **Use Centered Layout** or **Use Scroll Layout** | Change the saved default. [Desktop overrides](configuration.md#a-different-layout-on-one-desktop) stay in place |
 | **Make Window Primary** | Swap the focused tile with the [primary pane](configuration.md#primary-panes) in Tall, Wide or Centered |
 | **Open Wahoo Settings** | Open the Settings window |
 

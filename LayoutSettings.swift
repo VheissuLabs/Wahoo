@@ -30,18 +30,14 @@ struct LayoutSettings: View {
           }
         }
         VStack(spacing: 13) {
-          if count <= 4 {
-            choices(TileLayout.allCases)
-          } else {
-            // Denser grids need the same space as the smallest readable
-            // primary stack. Keep the slider above so it never moves away.
-            choices([.pinwheel, .dwindle])
-            choices([.tall, .wide, .centered])
-          }
+          choices([.pinwheel, .dwindle, .scroll])
+          choices([.tall, .wide, .centered])
           Text(
             count == 1
               ? "One window fills the available desktop."
-              : prefs.layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection)
+              : prefs.layout.hint(
+                in: prefs.primaryPanes, direction: prefs.pinwheelDirection,
+                scrollStyle: prefs.scrollStyle)
           )
           .font(.callout).foregroundStyle(.secondary)
           .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -49,6 +45,18 @@ struct LayoutSettings: View {
         }
         .padding(.top, 7).padding(.bottom, 4)
         .settingsTarget(.layouts)
+        if prefs.layout == .scroll || prefs.desktopLayouts.values.contains(.scroll) {
+          LabeledContent("Scroll style") {
+            Picker("Scroll style", selection: $model.preferences.scrollStyle) {
+              ForEach(ScrollStyle.allCases, id: \.self) { style in
+                Text(style.label).tag(style)
+              }
+            }
+            .labelsHidden().pickerStyle(.segmented).fixedSize()
+            .help(
+              "Applies to all Scroll desktops. Full Width keeps windows on their current desktop.")
+          }
+        }
         if prefs.layout == .pinwheel {
           LabeledContent("Pinwheel direction") {
             Picker("Pinwheel direction", selection: $model.preferences.pinwheelDirection) {
@@ -114,7 +122,9 @@ struct LayoutSettings: View {
     HStack(spacing: 14) {
       ForEach(layouts, id: \.self) { layout in
         let selected = prefs.layout == layout
-        let hint = layout.hint(in: prefs.primaryPanes, direction: prefs.pinwheelDirection)
+        let hint = layout.hint(
+          in: prefs.primaryPanes, direction: prefs.pinwheelDirection, scrollStyle: prefs.scrollStyle
+        )
         Button {
           model.preferences.layout = layout
         } label: {
@@ -171,7 +181,7 @@ struct DesktopLayoutSettings: View {
                   Text(layout.rawValue).tag(Optional(layout))
                 }
               }
-              .labelsHidden().pickerStyle(.segmented).frame(width: 394)
+              .labelsHidden().pickerStyle(.segmented).frame(width: 476)
             } label: {
               Text("Desktop \(number)")
               if !model.layoutDesktops.contains(number) { Text("Unavailable") }
@@ -189,7 +199,7 @@ struct DesktopLayoutSettings: View {
         Spacer()
         Button("Done", action: dismiss).keyboardShortcut(.defaultAction)
       }
-    }.frame(width: 564).padding(22)
+    }.frame(width: 628).padding(22)
   }
 }
 
@@ -482,6 +492,25 @@ enum LayoutPreview {
     let rect = spacing.padding.inset(
       CGRect(origin: .zero, size: screen), pointsPerPixel: CGSize(width: pixel, height: pixel),
       magnification: magnification)
+    if layout == .scroll {
+      if prefs.scrollStyle == .fullWidth {
+        return [
+          1: rect.applying(.init(scaleX: size.width / screen.width, y: size.height / screen.height))
+        ]
+      }
+      // Show the strip through a viewport, leaving part of its next column visible.
+      let width = count == 1 ? rect.width : count == 2 ? (rect.width - gap) / 2 : rect.width * 0.42
+      let step = width + min(gap, rect.width * 0.04)
+      return Dictionary(
+        uniqueKeysWithValues: ids.map { id in
+          let x = rect.minX + CGFloat(id - 1) * (count == 2 ? width + gap : step)
+          let frame = CGRect(x: x, y: rect.minY, width: width, height: rect.height)
+          return (
+            id,
+            frame.applying(.init(scaleX: size.width / screen.width, y: size.height / screen.height))
+          )
+        })
+    }
     if let pane = layout.pane(in: prefs.primaryPanes) {
       // Scale down preview gaps in dense stacks. A miniature isn't subject
       // to the minimum sizes of actual app windows.
@@ -546,6 +575,7 @@ struct LayoutThumbnail: View {
           }
         }
       }
+      .clipped()
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: count)
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: prefs.pinwheelDirection)
     }

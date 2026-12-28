@@ -150,6 +150,10 @@ On Apple silicon with two displays, the live test moved disposable windows throu
 
 On Apple silicon running macOS 27.4, a live Mission Control check showed the focus outline returning when the focused window regained its original frame, before the Dock removed the overview. Automated checks cover pauses, reversals and horizontal Space transitions. The Intel slice was checked statically.
 
+## Evidence for 0.10.0
+
+On Apple silicon, four disposable windows exercised Scroll navigation, reordering, width changes, maximize and restore. Full Width filled the usable area and switching back recovered the previous column width. Automated tests covered desktop overrides and the multi-display fallback. Intel verification was static.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

@@ -50,6 +50,10 @@ func press(_ role: String, _ label: String, action: String = kAXPressAction) {
 }
 func selectLayout(_ name: String) {
   press("AXButton", name)
+  if name == "Scroll" {
+    press("AXRadioButton", "Full Width")
+    press("AXRadioButton", "Columns")
+  }
   if name == "Pinwheel" {
     _ = control("AXRadioButton", "Clockwise")
     _ = control("AXRadioButton", "Mirrored")
@@ -131,7 +135,7 @@ case "MatchMac", "CustomSpacing":
   }
 case "ResetSpacing": press("AXButton", "spacing.reset")
 case "Layout":
-  for name in ["Tall", "Wide", "Centered", "Pinwheel", "Dwindle"] {
+  for name in ["Tall", "Wide", "Centered", "Scroll", "Pinwheel", "Dwindle"] {
     selectLayout(name)
   }
   press("AXCheckBox", "Resize tiles")

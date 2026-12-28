@@ -500,7 +500,8 @@ func trace(_ message: String) { print(message) }
     }
     let config = try JSONSerialization.jsonObject(with: Configuration().encoded()) as! [String: Any]
     for field in Array(config.keys) + [
-      "desktopLayouts", "edgePadding", "pinwheelDirection", "primaryPanes", "spacingMode",
+      "desktopLayouts", "edgePadding", "pinwheelDirection", "scrollStyle", "primaryPanes",
+      "spacingMode",
       "spacingEnabled",
     ] {
       let results = SettingsResult.matching(field, preferences: model.preferences)
@@ -618,6 +619,7 @@ func trace(_ message: String) { print(message) }
     {
       var scene = TileSnapshot(
         areas: [:], windows: windows, owners: [1: 123, 2: 123, 3: 123], focused: 1)
+      scene.displays[board.display] = screen
       var engine = TileEngine(layout: layout, pinwheelDirection: direction)
       prefs.layout = layout
       prefs.pinwheelDirection = direction
@@ -668,7 +670,7 @@ func trace(_ message: String) { print(message) }
       precondition(
         largest.count == 10, "Missing preview tiles at maximum system spacing in \(layout)")
     }
-    print("All five layouts preserved swaps and floating windows across spacing changes")
+    print("All six layouts preserved swaps and floating windows across spacing changes")
   }
 
   @MainActor static func checkPreviews() {
@@ -699,7 +701,12 @@ func trace(_ message: String) { print(message) }
               for id in 1...count {
                 let rect = frames[ID(id)]!
                 let bounds = CGRect(origin: .zero, size: size).insetBy(dx: -0.01, dy: -0.01)
-                precondition(!rect.isEmpty && bounds.contains(rect))
+                if layout == .scroll && count > 2 {
+                  precondition(!rect.isEmpty && rect.minY >= 0 && rect.maxY <= bounds.maxY)
+                  if id == 3 { precondition(rect.minX < size.width && rect.maxX > size.width) }
+                } else {
+                  precondition(!rect.isEmpty && bounds.contains(rect))
+                }
                 if edges == nil && gap == 8 { precondition(rect.height >= 16) }
                 precondition(
                   frames.allSatisfy { other, tile in

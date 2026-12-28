@@ -1,5 +1,19 @@
 # What changed in Wahoo
 
+## 0.10.0
+
+[Download Wahoo 0.10.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Scroll** joins the six layout previews in Settings → Layout. Choose **Columns** to move through a horizontal strip or **Full Width** to give every tiled window the entire work area without creating fullscreen Spaces.
+
+Use **⌥← / ⌥→** to switch windows and **⌥⇧H / ⌥⇧L** to reorder them. Scroll supports desktop overrides, Workspace Memory, custom shortcuts and Raycast.
+
+Full Width works across displays. Columns leaves a narrow edge of parked windows visible and uses Dwindle while multiple displays are connected.
+
+The menu bar icon no longer shows ⌘, and ⌘Q beside Settings and Quit. Both shortcuts still work when Wahoo Settings is active.
+
+Your default layout stays unchanged. If you share configuration files, upgrade all copies before saving Scroll settings. Versions through 0.9.1 cannot read those settings.
+
 ## 0.9.1
 
 [Download Wahoo 0.9.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.9.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

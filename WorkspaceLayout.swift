@@ -5,7 +5,9 @@ import Foundation
 // this type, including window and process numbers, is written to disk.
 struct WorkspaceRestore {
   struct Tiles {
-    let tree: Tree
+    let tree: Tree?
+    var widths: [Strip.Width]? = nil
+    var offset: CGFloat = 0
     let order: [ID]
     let stackOnLeft: Bool?
   }
@@ -78,17 +80,18 @@ struct WorkspaceLayout: Codable, Equatable {
   let direction: PinwheelDirection?
   let stackOnLeft: Bool?
   let apps: [String]
+  private var widths: [Strip.Width]?
+  private var offset: CGFloat?
   private var nodes = [Node]()
 
   init?(
     board: Board, desktop: WorkspaceDesktop, direction: PinwheelDirection, names: [ID: String]
   ) {
-    guard let layout = board.selectedLayout, let tree = board.tree,
+    guard let layout = board.selectedLayout,
       (2...Self.maxTiles).contains(names.count)
     else { return nil }
     let order = board.tileOrder
-    guard order.count == names.count, Set(order) == Set(names.keys),
-      Set(tree.ids) == Set(order), tree.ids.count == order.count
+    guard order.count == names.count, Set(order) == Set(names.keys)
     else { return nil }
     self.desktop = desktop
     self.layout = layout
@@ -96,6 +99,15 @@ struct WorkspaceLayout: Codable, Equatable {
     self.direction = layout == .pinwheel ? direction : nil
     self.stackOnLeft = layout == .pinwheel ? board.stackOnLeft : nil
     self.apps = order.compactMap { names[$0] }
+    if layout == .scroll {
+      offset = board.strip.offset
+      widths = board.strip.columns.map(\.width)
+      guard valid else { return nil }
+      return
+    }
+    guard let tree = board.tree, Set(tree.ids) == Set(order), tree.ids.count == order.count else {
+      return nil
+    }
     func visit(_ tree: Tree) {
       switch tree {
       case .tile(let id):
@@ -127,7 +139,11 @@ struct WorkspaceLayout: Codable, Equatable {
     {
       return false
     }
-    return tree(for: apps.indices.map { ID($0) }) != nil
+    if layout == .scroll {
+      return nodes.isEmpty && widths?.count == apps.count && offset?.isFinite == true
+        && (offset ?? -1) >= 0
+    }
+    return widths == nil && offset == nil && tree(for: apps.indices.map { ID($0) }) != nil
   }
 
   private func tree(for order: [ID]) -> Tree? {
@@ -160,7 +176,11 @@ struct WorkspaceLayout: Codable, Equatable {
       ids.count == apps.count
     else { return nil }
     let order = apps.compactMap { ids[$0] }
-    guard order.count == apps.count, let tree = tree(for: order) else { return nil }
+    guard order.count == apps.count else { return nil }
+    if layout == .scroll, valid {
+      return .init(tree: nil, widths: widths, offset: offset ?? 0, order: order, stackOnLeft: nil)
+    }
+    guard let tree = tree(for: order) else { return nil }
     return .init(tree: tree, order: order, stackOnLeft: stackOnLeft)
   }
 }

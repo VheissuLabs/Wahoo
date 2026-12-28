@@ -790,6 +790,7 @@ func testMouse() {
       var base = two
       base.displays[desktop3.display] = CGRect(x: 0, y: 0, width: 2056, height: 1340)
       var engine = initial
+      _ = engine.arrange(base)
       var top = WindowDrag(
         start: origin, end: CGPoint(x: 300, y: 2), behavior: .snapBack, resize: true)
       var hover = base
@@ -984,8 +985,11 @@ func checkEdgeDrops() {
           let target = engine.dropTarget(drag, from: before, to: after)!
           precondition(
             target.zone.contains(end) && target.frame.minY <= y + 4 && target.frame.maxY >= y - 4)
+          let rail: CGFloat = kind == .scroll && count > 2 ? 48 + defaultGap : 0
           precondition(
-            x < 100 ? target.frame.minX == usable.minX : target.frame.maxX == usable.maxX)
+            x < 100
+              ? target.frame.minX == max(usable.minX, rail)
+              : target.frame.maxX == min(usable.maxX, 2056 - rail))
           precondition(engine.placement(slack) == .float && engine.targets == original)
           var applied = engine
           precondition(applied.finishDrag(drag, from: before, to: after))
@@ -1375,3 +1379,47 @@ print(
 )
 
 checkPrimaryLayouts()
+
+func checkScrollBoards() {
+  let first = (1...5).map { window(ID($0), "Column\($0)", desktop3, macArea) }
+  let other = [window(12, "Other", desktop4, macArea), window(13, "Other2", desktop4, macArea)]
+  var scene = snapshot(first + other, 1)
+  scene.numbers = [desktop3.space: 3, desktop4.space: 4]
+  scene.areas[picture] = nil
+  scene.displays = ["main": CGRect(x: 0, y: 0, width: 2056, height: 1340)]
+  var engine = TileEngine(layout: .pinwheel, desktopLayouts: [3: .scroll])
+  _ = engine.arrange(scene)
+  precondition(engine.boards[desktop3]?.selectedLayout == .scroll)
+  precondition(engine.boards[desktop4]?.selectedLayout == .pinwheel)
+  let original = engine.targets
+  precondition(original[4] == original[5])
+  precondition(
+    engine.neighbour(first[3], direction: .right, windows: scene.windows, swap: false) == 5)
+  scene.focused = 5
+  _ = engine.arrange(scene)
+  precondition(macArea.contains(engine.targets[5]!))
+  let before = engine.targets
+  precondition(engine.edit(.resize(.wider), on: first[4], in: scene) == nil)
+  _ = engine.arrange(scene)
+  precondition(engine.targets[5]!.width > before[5]!.width)
+  precondition(engine.edit(.undo, on: first[4], in: scene) == nil)
+  _ = engine.arrange(scene)
+  precondition(engine.targets == before)
+  scene.displays["other"] = area.offsetBy(dx: 2056, dy: 0)
+  _ = engine.arrange(scene)
+  precondition(engine.boards[desktop3]?.selectedLayout == .dwindle)
+  precondition(first.allSatisfy { macArea.contains(engine.targets[$0.id]!) })
+  engine.select(.pinwheel, scrollStyle: .fullWidth)
+  _ = engine.arrange(scene)
+  precondition(first.allSatisfy { engine.targets[$0.id] == macArea })
+  precondition(engine.boards[desktop4]?.selectedLayout == .pinwheel)
+  precondition(engine.edit(.resize(.wider), on: first[4], in: scene) != nil)
+  precondition(engine.edit(.maximize, on: first[4], in: scene) != nil)
+  engine.select(.pinwheel, scrollStyle: .columns)
+  scene.displays["other"] = nil
+  _ = engine.arrange(scene)
+  precondition(engine.boards[desktop3]?.selectedLayout == .scroll)
+  precondition(engine.targets[12] == original[12])
+  print("Scroll overrides, parked neighbors, undo and display fallback passed")
+}
+checkScrollBoards()

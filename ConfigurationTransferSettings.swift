@@ -99,6 +99,11 @@ struct ConfigurationReview: View {
               "\(settings.layout.rawValue) · gap \(settings.gap) · padding \(settings.padding)")
           }
           row("Pinwheel direction", settings.pinwheelDirection.label)
+          if settings.scrollStyle != .columns || settings.layout == .scroll
+            || settings.desktopLayouts.values.contains(.scroll)
+          {
+            row("Scroll style", settings.scrollStyle.label)
+          }
           Divider()
           row(
             "Shortcuts",

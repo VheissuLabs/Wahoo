@@ -115,7 +115,7 @@ if CommandLine.arguments.contains("--preview") {
   var engine = TileEngine(
     layout: preferences.layout, gap: spacing.gap,
     desktopLayouts: preferences.desktopLayouts, primaryPanes: preferences.primaryPanes,
-    pinwheelDirection: preferences.pinwheelDirection,
+    pinwheelDirection: preferences.pinwheelDirection, scrollStyle: preferences.scrollStyle,
     recoverPaneSizes: Preferences.layoutOverride() == nil)
   engine.rules = configuration.rules
   let changes = engine.arrange(snapshot)
@@ -142,6 +142,7 @@ if CommandLine.arguments.contains("--doctor") {
   print("Accessibility:", AXIsProcessTrusted(), "Displays via SkyLight:", displays()?.count ?? 0)
   print("Enabled Mission Control number keys:", (1...9).filter { desktopKey($0) != nil })
   let prefs = diagnosticConfiguration().preferences
+  print("Scroll style:", prefs.scrollStyle.rawValue)
   print("Pinwheel direction:", prefs.pinwheelDirection.rawValue)
   let spacing = prefs.resolvedSpacing()
   let mode = prefs.spacingEnabled ? prefs.spacingMode.rawValue : "off"

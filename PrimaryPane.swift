@@ -7,7 +7,7 @@ extension TileLayout {
     case .tall: [.left, .right]
     case .wide: [.top, .bottom]
     case .centered: [.center]
-    case .dwindle, .pinwheel: []
+    case .dwindle, .pinwheel, .scroll: []
     }
   }
 
@@ -18,13 +18,23 @@ extension TileLayout {
 
   var actionID: String { "layout." + rawValue.lowercased() }
 
-  func hint(in choices: [Self: PrimaryPane], direction: PinwheelDirection = .clockwise) -> String {
+  func hint(
+    in choices: [Self: PrimaryPane], direction: PinwheelDirection = .clockwise,
+    scrollStyle: ScrollStyle = .columns
+  ) -> String {
     let side = pane(in: choices)?.position.rawValue ?? ""
     switch self {
     case .pinwheel:
       return direction == .clockwise
         ? "Start at the top left and fill corners clockwise."
         : "Start at the top right and fill corners in mirrored order."
+    case .scroll:
+      if scrollStyle == .fullWidth {
+        return
+          "Each tile fills the work area. Move focus left or right to bring another window forward."
+      }
+      return
+        "Move focus left or right to reveal columns. Scroll uses Dwindle while multiple displays are connected."
     case .dwindle: return "Split the focused tile along its long edge."
     case .tall: return "Keep the first window on the \(side) and stack the others beside it."
     case .wide: return "Keep the first window at the \(side) and line up the others in a row."

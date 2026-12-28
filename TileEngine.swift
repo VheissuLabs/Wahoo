@@ -108,6 +108,8 @@ extension Tree {
 // Each native Space owns its own focus and topology. Keep recent layouts
 // while minimized or temporarily floating leaves are absent.
 struct Board {
+  var strip = Strip()
+  var fullWidth = false
   var tree: Tree?
   var focus: ID?
   var area: CGRect = .zero
@@ -125,6 +127,7 @@ struct Board {
   // A swap changes the arrival order too. Tree traversal alone cannot
   // identify the primary pane or the next corner of a mirrored Pinwheel.
   var tileOrder: [ID] {
+    if selectedLayout == .scroll { return strip.columns.map { ID($0.id) } }
     let current = Set(tree?.ids ?? [])
     return arrivals.filter(current.contains)
   }
@@ -140,6 +143,7 @@ struct Board {
   }
 
   mutating func resetSplits() {
+    strip = Strip()
     stackOnLeft = nil
     primaryID = nil
     tree = nil
@@ -169,6 +173,17 @@ struct Board {
     var seen = Set(arrivals)
     arrivals += ids.filter { seen.insert($0).inserted }
     let ordered = arrivals.filter(active.contains)
+    if layout == .scroll {
+      area = rect
+      strip.gap = gap
+      let retained = strip.columns.map(\.id).filter { existing.contains(ID($0)) }
+      strip.reconcile(retained, focused: nil)
+      strip.reconcile(
+        ordered.map(Int.init),
+        focused: focus.map(Int.init) ?? strip.focused ?? ordered.first.map(Int.init))
+      focus = strip.focused.map(ID.init)
+      return
+    }
     history.removeAll { !Set($0.ids).isSubset(of: existing) }
     let old = tree?.prune(existing)
     let rotated = !area.isEmpty && Axis(area) != Axis(rect)
@@ -214,6 +229,15 @@ struct Board {
     if let focus, !existing.contains(focus) { self.focus = nil }
   }
 
+  mutating func frames(display: CGRect, limits: [ID: CGSize]) -> [ID: CGRect] {
+    if fullWidth {
+      // Stack in place. AXRaise reveals the next tile without moving other windows.
+      return Dictionary(uniqueKeysWithValues: tileOrder.map { ($0, area) })
+    }
+    if selectedLayout == .scroll { return strip.frames(in: area, display: display, limits: limits) }
+    return tree?.frames(area, limits: limits, gap: gap) ?? [:]
+  }
+
   mutating func moveToStack(_ id: ID, below: Bool, limits: [ID: CGSize]) -> CGRect? {
     guard let trio = tree?.trio, id == trio.top || id == trio.bottom else { return nil }
     let next = trio.moving(id, below: below)
@@ -231,6 +255,10 @@ struct Board {
   }
 
   mutating func swap(_ id: ID, _ other: ID, limits: [ID: CGSize]) {
+    if selectedLayout == .scroll {
+      strip.swap(Int(id), Int(other))
+      return
+    }
     guard let next = tree?.swapped(id, other), next.fits(area, limits, gap: gap) else { return }
     tree = next
     if let a = arrivals.firstIndex(of: id), let b = arrivals.firstIndex(of: other) {
@@ -240,11 +268,30 @@ struct Board {
     history.removeAll()
   }
   mutating func resize(_ id: ID, from old: CGRect, to rect: CGRect, limits: [ID: CGSize]) {
+    if selectedLayout == .scroll {
+      strip.select(Int(id))
+      let nearest = Strip.Width.allCases.min {
+        abs($0.points(area.width, gap: gap) - rect.width)
+          < abs($1.points(area.width, gap: gap) - rect.width)
+      }
+      if let nearest { strip.resize(nearest) }
+      return
+    }
     tree = tree?.resized(id, from: old, to: rect, in: area, limits: limits, gap: gap)
     history.removeAll()
   }
 
   mutating func adjust(_ id: ID, by change: TileResize, limits: [ID: CGSize]) -> Bool {
+    if selectedLayout == .scroll {
+      guard !fullWidth, change.axis == .x, tileOrder.contains(id), strip.columns.count > 1 else {
+        return false
+      }
+      strip.select(Int(id))
+      let value = strip.columns[strip.index].width.rawValue + (change.growing ? 1 : -1)
+      guard let width = Strip.Width(rawValue: value) else { return false }
+      strip.resize(width)
+      return true
+    }
     let step = max(1, (change.axis.length(area.size) * 0.05).rounded())
     guard let tree,
       let next = tree.adjusting(id, by: change, step: step, in: area, limits: limits, gap: gap),
@@ -262,6 +309,7 @@ struct TileEngine {
   private(set) var layout: TileLayout
   private(set) var desktopLayouts: [Int: TileLayout]
   private(set) var primaryPanes: [TileLayout: PrimaryPane]
+  private(set) var scrollStyle: ScrollStyle
   private(set) var pinwheelDirection: PinwheelDirection
   private let recoverPaneSizes: Bool
   var rules = Rules()
@@ -270,28 +318,38 @@ struct TileEngine {
   init(
     layout: TileLayout = .dwindle, gap: CGFloat = defaultGap,
     desktopLayouts: [Int: TileLayout] = [:], primaryPanes: [TileLayout: PrimaryPane] = [:],
-    pinwheelDirection: PinwheelDirection = .clockwise, recoverPaneSizes: Bool = true
+    pinwheelDirection: PinwheelDirection = .clockwise, scrollStyle: ScrollStyle = .columns,
+    recoverPaneSizes: Bool = true
   ) {
     self.layout = layout
     self.recoverPaneSizes = recoverPaneSizes
     self.gap = gap
     self.desktopLayouts = desktopLayouts
     self.primaryPanes = primaryPanes
+    self.scrollStyle = scrollStyle
     self.pinwheelDirection = pinwheelDirection
   }
 
   mutating func select(
     _ layout: TileLayout, desktopLayouts: [Int: TileLayout]? = nil,
-    primaryPanes: [TileLayout: PrimaryPane]? = nil, pinwheelDirection: PinwheelDirection? = nil
+    primaryPanes: [TileLayout: PrimaryPane]? = nil, pinwheelDirection: PinwheelDirection? = nil,
+    scrollStyle: ScrollStyle? = nil
   ) {
     self.layout = layout
     if let desktopLayouts { self.desktopLayouts = desktopLayouts }
     if let primaryPanes { self.primaryPanes = primaryPanes }
+    if let scrollStyle { self.scrollStyle = scrollStyle }
     if let pinwheelDirection { self.pinwheelDirection = pinwheelDirection }
   }
 
   func layout(for key: BoardKey, in snapshot: TileSnapshot) -> TileLayout {
-    snapshot.numbers[key.space].flatMap { desktopLayouts[$0] } ?? layout
+    let chosen = snapshot.numbers[key.space].flatMap { desktopLayouts[$0] } ?? layout
+    if chosen == .scroll && scrollStyle == .columns
+      && (snapshot.displays.count != 1 || snapshot.displays[key.display] == nil)
+    {
+      return .dwindle
+    }
+    return chosen
   }
   private(set) var boards = [BoardKey: Board]()
   private(set) var targets = [ID: CGRect]()
@@ -416,6 +474,17 @@ struct TileEngine {
   func neighbour(_ w: TileWindow, direction: Direction, windows: [TileWindow], swap: Bool) -> ID? {
     let tiled = targets[w.id] != nil
     if swap && !tiled { return nil }
+    if tiled, let board = boards[w.board], board.selectedLayout == .scroll,
+      let index = board.tileOrder.firstIndex(of: w.id)
+    {
+      guard direction == .left || direction == .right else { return nil }
+      let next = index + (direction == .left ? -1 : 1)
+      let order = board.tileOrder
+      guard order.indices.contains(next),
+        windows.contains(where: { $0.id == order[next] && $0.visible })
+      else { return nil }
+      return order[next]
+    }
     var managed = [ID: CGRect]()
     var all = [ID: CGRect]()
     for other in windows where other.visible && other.id != w.id {
@@ -428,7 +497,7 @@ struct TileEngine {
   }
 
   mutating func swap(_ w: TileWindow, with id: ID) {
-    guard let tree = boards[w.board]?.tree, tree.ids.contains(w.id), tree.ids.contains(id) else {
+    guard let order = boards[w.board]?.tileOrder, order.contains(w.id), order.contains(id) else {
       return
     }
     boards[w.board]?.swap(w.id, id, limits: limits)
@@ -472,18 +541,19 @@ struct TileEngine {
       }
       guard primary != w.id else { return nil }
       swap(w, with: primary)
-      guard boards[key]?.tree != previous.board.tree else { return "Tiles do not fit" }
+      guard boards[key]?.tileOrder != previous.board.tileOrder else { return "Tiles do not fit" }
     case .swap(let direction):
       guard let other = neighbour(w, direction: direction, windows: snapshot.windows, swap: true)
       else { return "No tile in that direction" }
       swap(w, with: other)
-      guard boards[key]?.tree != previous.board.tree else { return "Tiles do not fit" }
+      guard boards[key]?.tileOrder != previous.board.tileOrder else { return "Tiles do not fit" }
     case .resize(let change):
       guard boards[key]?.adjust(w.id, by: change, limits: limits) == true else {
         return "No room to adjust that divider"
       }
     case .maximize:
-      guard targets[w.id] != nil, (previous.board.tree?.ids.count ?? 0) > 1 else {
+      if previous.board.fullWidth { return "Scroll already fills the work area" }
+      guard targets[w.id] != nil, previous.board.tileOrder.count > 1 else {
         return "Maximize needs a tile with a neighbor"
       }
       maximized[key] = maximized[key] == w.ref ? nil : w.ref
@@ -553,6 +623,11 @@ struct TileEngine {
         limits[tile.id] = size == minimumTile ? nil : size
       }
       var board = boards[key] ?? Board()
+      let fullWidth = layout == .scroll && scrollStyle == .fullWidth
+      if board.fullWidth != fullWidth {
+        maximized[key] = nil
+        undo[key] = nil
+      }
       if let saved = undo[key],
         saved.refs != Set(windows.map(\.ref)) || saved.board.area != area
           || !saved.board.matches(layout, pane: pane, direction: pinwheelDirection)
@@ -560,7 +635,7 @@ struct TileEngine {
         undo[key] = nil
       }
       if board.area != area || !board.matches(layout, pane: pane, direction: pinwheelDirection)
-        || Set(board.tree?.ids ?? []) != Set(tiles.map(\.id))
+        || Set(board.tileOrder) != Set(tiles.map(\.id))
       {
         maximized[key] = nil
       }
@@ -568,11 +643,15 @@ struct TileEngine {
       // order independent of the current window stacking order.
       var order = tiles.map(\.id).sorted()
       if let saved = memory.boards[key], Set(saved.order) == Set(order),
-        saved.tree.fits(area, limits, gap: gap)
+        layout == .scroll ? saved.widths != nil : saved.tree?.fits(area, limits, gap: gap) == true
       {
         board = Board()
         order = saved.order
-        board.recover(saved.tree, stackOnLeft: saved.stackOnLeft)
+        if let widths = saved.widths {
+          board.strip.restore(order.map(Int.init), widths: widths, offset: saved.offset)
+        } else if let tree = saved.tree {
+          board.recover(tree, stackOnLeft: saved.stackOnLeft)
+        }
         undo[key] = nil
         maximized[key] = nil
       } else if boards[key] == nil && tiles.count > 1 {
@@ -604,12 +683,16 @@ struct TileEngine {
           board.recover(recovered)
         }
       }
+      board.fullWidth = fullWidth
       board.update(
         order, in: area, existing: live, limits: limits, layout: layout, gap: gap,
         primaryPanes: primaryPanes, pinwheelDirection: pinwheelDirection)
-      if let id = snapshot.focused, board.tree?.ids.contains(id) == true { board.focus = id }
+      if let id = snapshot.focused, board.tileOrder.contains(id) {
+        board.focus = id
+        if layout == .scroll { board.strip.select(Int(id)) }
+      }
+      var frames = board.frames(display: snapshot.displays[key.display] ?? area, limits: limits)
       boards[key] = board
-      var frames = board.tree?.frames(area, limits: limits, gap: gap) ?? [:]
       if let enlarged = maximized[key] {
         if frames.count > 1 && tiles.contains(where: { $0.ref == enlarged })
           && !tiles.contains(where: { $0.id == snapshot.focused && $0.ref != enlarged })
@@ -747,23 +830,24 @@ extension TileEngine {
     }
     let resized = abs(old.width - w.frame.width) > 2 || abs(old.height - w.frame.height) > 2
     if resized {
-      return drag.resize ? .resize(w) : nil
+      return drag.resize && boards[w.board]?.fullWidth != true ? .resize(w) : nil
     }
     guard abs(drag.start.x - drag.end.x) > 2 || abs(drag.start.y - drag.end.y) > 2 else {
       return nil
     }
+    if boards[w.board]?.fullWidth == true { return drag.behavior == .float ? .float(w) : nil }
     // Require a real window move, not a selection, border resize or a drag
     // across displays. Keep the original split tree intact for restoration.
     if let zone = drag.topZone(on: w.board, in: before),
       before.displays[w.board.display] == after.displays[w.board.display],
       let screen = before.displays[w.board.display], let area = before.areas[w.board],
-      let tree = boards[w.board]?.tree, tree.ids.count > 1,
+      var board = boards[w.board], board.tileOrder.count > 1,
       old.contains(drag.start), drag.start.y - old.minY <= 64,
       after.focused == nil || after.focused == w.id
     {
       if maximized[w.board] == w.ref {
         if !zone.contains(drag.end), drag.end.y - drag.start.y >= 12,
-          let slot = tree.frames(area, limits: limits, gap: gap)[w.id]
+          let slot = board.frames(display: screen, limits: limits)[w.id]
         {
           let y = max(zone.maxY, drag.start.y + 12)
           return .maximize(
@@ -790,8 +874,15 @@ extension TileEngine {
             && previous[candidate.id]?.ref == candidate.ref && placement(candidate) == .tile
             && targets[candidate.id]?.contains(drag.end) == true
         }), let frame = targets[other.id], var board = boards[w.board],
-        let oldTree = board.tree, oldTree.ids.contains(w.id), oldTree.ids.contains(other.id)
+        board.tileOrder.contains(w.id), board.tileOrder.contains(other.id)
       else { return nil }
+      if board.selectedLayout == .scroll, let display = after.displays[w.board.display] {
+        board.swap(w.id, other.id, limits: limits)
+        board.strip.select(Int(w.id))
+        guard let slot = board.frames(display: display, limits: limits)[w.id] else { return nil }
+        return .rearrange(w.board, board, DropTarget(frame: slot, zone: frame))
+      }
+      guard let oldTree = board.tree else { return nil }
       var zone = frame
       if layout(for: w.board, in: after) == .pinwheel, oldTree.trio?.tall == other.id {
         // Reserve the center for the existing swap gesture. The preview
@@ -847,10 +938,17 @@ extension TileEngine {
     }
     .map(\.id).sorted()
     var board = boards[w.board] ?? Board()
+    board.fullWidth = layout(for: w.board, in: after) == .scroll && scrollStyle == .fullWidth
     board.update(
       ids, in: area, existing: Set(after.owners.keys), limits: limits,
       layout: layout(for: w.board, in: after), gap: gap, primaryPanes: primaryPanes,
       pinwheelDirection: pinwheelDirection)
+    if board.selectedLayout == .scroll, let display = after.displays[w.board.display] {
+      board.strip.placeAtEdge(Int(w.id), left: edge.left)
+      board.focus = w.id
+      guard let frame = board.frames(display: display, limits: limits)[w.id] else { return nil }
+      return .retile(prior, board, DropTarget(frame: frame, zone: edge.zone))
+    }
     guard let tree = board.tree, Set(tree.ids) == Set(ids) else { return nil }
     let frames = tree.frames(area, limits: limits, gap: gap)
     let column = frames.filter { _, rect in
@@ -897,7 +995,11 @@ extension TileEngine {
     case .maximize(let w, _): return edit(.maximize, on: w, in: before) == nil
     case .resize(let w):
       resize(w)
-      if boards[boardKey]?.tree == previous?.board.tree { return false }
+      if boards[boardKey]?.tree == previous?.board.tree
+        && boards[boardKey]?.strip == previous?.board.strip
+      {
+        return false
+      }
     case .float(let w):
       manual[w.id] = .float
       // A drag expresses a new location. Don't restore the old floating frame.

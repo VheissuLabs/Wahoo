@@ -32,6 +32,15 @@ func checkConfiguration() throws {
   let mixed = try Configuration.decode(
     Data(#"{"layout":"Pinwheel","desktopLayouts":{"3":"Dwindle","5":"Pinwheel"}}"#.utf8))
   precondition(mixed.preferences.desktopLayouts == [3: .dwindle, 5: .pinwheel])
+  let scroll = try Configuration.decode(
+    Data(
+      #"{"layout":"Scroll","scrollStyle":"fullWidth","desktopLayouts":{"2":"Scroll"},"shortcuts":{"layout.scroll":"ctrl+option+s"}}"#
+        .utf8))
+  let scrollCopy = try Configuration.decode(scroll.encoded())
+  precondition(
+    scrollCopy == scroll && scroll.preferences.layout == .scroll
+      && scroll.preferences.scrollStyle == .fullWidth && mixed.preferences.scrollStyle == .columns
+      && scroll.preferences.desktopLayouts[2] == .scroll)
   let oldLayout = folder.appendingPathComponent("old-layout.json")
   let oldBytes = Data(#"{"layout":"Fib","desktopLayouts":{"3":"Dwindle","5":"Fib"}}"#.utf8)
   try oldBytes.write(to: oldLayout)
@@ -218,6 +227,7 @@ func checkConfiguration() throws {
     #"{"spacingEnabled":"false"}"#, #"{"spacingEnabled":1}"#, #"{"spacingEnabled":null}"#,
     #"{"spacingMode":false}"#, #"{"spacingMode":"auto"}"#, #"{"spacingMode":null}"#,
     #"{"spacingEnabled":false,"gap":-1}"#, #"{"spacingMode":"macOS","padding":41}"#,
+    #"{"scrollStyle":null}"#, #"{"scrollStyle":"invalid"}"#,
     #"{"pinwheelDirection":null}"#, #"{"pinwheelDirection":"reverse"}"#,
     #"{"pinwheelDirection":true}"#, #"{"pinwheelDirection":["clockwise"]}"#,
     #"{"primaryPanes":null}"#, #"{"primaryPanes":[]}"#, #"{"primaryPanes":{"Tall":false}}"#,

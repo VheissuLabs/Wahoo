@@ -25,7 +25,7 @@ Starting in 0.6.0, every action has a **Primary** and a **Secondary** shortcut. 
 
 Uncheck a combination to release it without losing the assignment. To remove the alternate, click it, choose **Clear Shortcut**, then **Save**. For a slot with a built-in binding, use **Restore Default** or switch it off.
 
-Search finds both shortcuts. To give Settings itself a shortcut, click **+** beside **Open Settings**. In 0.6.0, expand **Wahoo Settings** first and click **Add**. [See both IDs for all 44 actions](reference.md).
+Search finds both shortcuts. To give Settings itself a shortcut, click **+** beside **Open Settings**. In 0.6.0, expand **Wahoo Settings** first and click **Add**. [See both IDs for all 45 actions](reference.md).
 
 ## Change a single shortcut
 
@@ -83,7 +83,7 @@ The mouse equivalent is to drag a stacked tile by its title bar onto the lower t
 
 ## Choose a layout or a primary window
 
-In **Settings → Shortcuts → Choose default layout**, click **+** beside any of the five layouts. These keys set the saved default. Desktops with a [specific layout](configuration.md#a-different-layout-on-one-desktop) keep their own choice.
+In **Settings → Shortcuts → Choose default layout**, click **+** beside any of the six layouts. These keys set the saved default. Desktops with a [specific layout](configuration.md#a-different-layout-on-one-desktop) keep their own choice.
 
 In Tall, Wide or Centered, focus a secondary tile and choose **Arrange window → Make primary** in the menu bar. The two windows exchange places. **Undo layout change** puts them back. You can bind this action in **Shortcuts → Arrange window**. All six actions start unassigned.
 
