@@ -14,7 +14,7 @@ struct SetupSettings: View {
       VStack(alignment: .leading, spacing: 6) {
         Text("\(prefs.layout.rawValue) with three windows")
         Text(
-          "Open three resizable windows on a desktop using your default layout. Finder and chat apps float by default."
+          "Open three resizable windows on a desktop using your default layout. Add a rule in Window Rules to keep an app floating."
         )
         .font(.callout).foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)

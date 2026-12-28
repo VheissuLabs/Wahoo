@@ -47,6 +47,6 @@ Publish the two versioned archives and `SHA256SUMS` on the GitHub release tagged
 
 ## Homebrew
 
-Update `Casks/wahoo.rb` in [VheissuLabs/homebrew-tap](https://github.com/VheissuLabs/homebrew-tap) with the new version and the SHA-256 of the **stapled DMG**. Keep the minimum macOS version in sync with `Info.plist`. Preserve the user's configuration directory during uninstall and zap.
+Update `Casks/wahoo.rb` in [VheissuLabs/homebrew-tap](https://github.com/VheissuLabs/homebrew-tap) with the new version and the SHA-256 of the **stapled DMG**. Use `depends_on macos: :tahoe` for the macOS 26 minimum in `Info.plist`. Update the installation requirements in the README to match the new download. Preserve the user's configuration directory during uninstall and zap.
 
 Check the cask with `brew style Casks/wahoo.rb` from the tap directory. After pushing, verify `brew livecheck --cask vheissulabs/tap/wahoo` and `brew audit --cask --online vheissulabs/tap/wahoo` against a current copy of the tap. Test `brew install --cask vheissulabs/tap/wahoo` on a Mac without an existing Wahoo installation.

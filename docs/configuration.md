@@ -170,7 +170,7 @@ With **Spacing** on, **Custom** uses your saved `gap`, `padding` and optional `e
 }
 ```
 
-Wahoo still arranges the windows. It reads [Tiled windows have margins in Desktop & Dock](https://support.apple.com/en-gb/guide/mac-help/mchlp1119/mac) and applies the same spacing between tiles and around the desktop. Changes take effect while Wahoo runs. When system margins are off, the gap is zero. When they’re on, Wahoo uses the saved system value or 8 points if none is available. On macOS 14, **Match macOS** uses zero.
+Wahoo still arranges the windows. It reads [Tiled windows have margins in Desktop & Dock](https://support.apple.com/en-gb/guide/mac-help/mchlp1119/mac) and applies the same spacing between tiles and around the desktop. Changes take effect while Wahoo runs. When system margins are off, the gap is zero. When they’re on, Wahoo uses the saved system value or 8 points if none is available.
 
 The system value stays on that Mac. Switching modes leaves your custom numbers in the file and your macOS preferences untouched. To return to your own numbers, select **Custom** or set `"spacingMode": "custom"` with spacing enabled.
 
@@ -318,7 +318,7 @@ Reopen Wahoo and check the file. On another Mac, stow the package before startin
 
 ## Window rules
 
-Use **Settings → Window Rules → Add Rule** for an app, or focus a window and open the Wahoo menu to save a rule for its current title. Let Wahoo fill in the app identifier. Wahoo checks exact titles first, then wildcard titles, then the app rule, then built-in defaults.
+Use **Settings → Window Rules → Add Rule** for an app, or focus a window and open the Wahoo menu to save a rule for its current title. Let Wahoo fill in the app identifier. Wahoo checks exact titles first, then wildcard titles, then the app rule. Without a rule, ordinary resizable windows tile and recognized Settings and Preferences panels float.
 
 Choose **Wildcard title** and enter a pattern like `Settings - *`. Each `*` matches zero or more characters. The whole title must match, including spaces and capitalization. Every other character is literal. Include at least one non-star character, or choose **All windows** instead. For a literal asterisk, choose **Exact title**.
 

@@ -1,6 +1,12 @@
 # Checking Wahoo on another Mac
 
-The universal release targets macOS 14 and later. A successful build checks the target architecture and deployment version. Hardware reports help verify the private macOS interfaces Wahoo uses for Spaces and window IDs.
+Current builds target macOS 26 and later on Apple silicon and Intel. Earlier release notes below retain their original deployment targets. A successful build checks the target architecture and deployment version. Hardware reports help verify the private macOS interfaces Wahoo uses for Spaces and window IDs.
+
+## 0.10.1 testing on macOS 26.6.2
+
+On an Apple silicon VM running Tahoe 26.6.2 (25G83), the signed 0.10.0 release left Terminal windows untiled and logged “Exit Mission Control first” on an ordinary desktop. The Dock kept a display-sized layer 20 window visible. Opening Mission Control added display-sized windows at layers 18 and 20. Closing it removed both additions.
+
+The development build uses layer 18 on macOS 26. On the same VM it tiled two Terminal windows after Accessibility approval, added a third Pinwheel tile, paused during Mission Control and returned to a two-window split when the third window closed. This test used one virtual display. It did not cover Herdr, physical Mac hardware or an incomplete Accessibility inventory.
 
 ## Apple silicon and Rosetta
 
@@ -159,7 +165,7 @@ On Apple silicon, four disposable windows exercised Scroll navigation, reorderin
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.
 
 1. Note the Wahoo version in General, macOS version, Mac chip, display arrangement and install method. Leave System Integrity Protection enabled. Use two ordinary desktops on the same display.
-2. In Pinwheel (Fib through 0.2.0), open two disposable, resizable windows. Check both fit side by side. With the default clockwise order, the third window should land below the second. Finder or Messages should stay floating with the default rules.
+2. In Pinwheel (Fib through 0.2.0), open two disposable, resizable windows. Check both fit side by side. With the default clockwise order, the third window should land below the second. Try Finder as the third tile. Add a Float rule for Finder and check that the first two tiles fill the space again. Remove the test rule afterward.
 3. Move one tile to the other desktop from the Wahoo menu. Return by swiping. Check the original desktop reflows. Move another tile away and check the remaining tile fills the usable screen.
 4. Move the windows back. Try one shortcut, a title-bar swap and an Option drag to float. Option-drag the floating window to a side edge to tile it again.
 5. Pause Wahoo. Verify the outline disappears and the shortcuts are released. Resume and confirm the tiles return. Check any custom rules and bindings you depend on.

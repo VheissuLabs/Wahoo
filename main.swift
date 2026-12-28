@@ -86,9 +86,12 @@ if CommandLine.arguments.contains("--verify-native") {
     trace("Native check · Accessibility approval required")
     exit(2)
   }
-  let screens = diagnosticConfiguration().preferences.resolvedSpacing().screens
+  let config = diagnosticConfiguration()
+  let screens = config.preferences.resolvedSpacing().screens
   let access = WindowAccess()
-  guard let rooms = Inventory(screens: screens), let snapshot = rooms.snapshot(access) else {
+  guard let rooms = Inventory(screens: screens),
+    let snapshot = rooms.snapshot(access, rules: config.rules)
+  else {
     trace("Native check · window inventory unavailable")
     exit(3)
   }
@@ -106,7 +109,8 @@ if CommandLine.arguments.contains("--preview") {
   let configuration = diagnosticConfiguration()
   let spacing = configuration.preferences.resolvedSpacing()
   let screens = spacing.screens
-  guard let inventory = Inventory(screens: screens), let snapshot = inventory.snapshot(access)
+  guard let inventory = Inventory(screens: screens),
+    let snapshot = inventory.snapshot(access, rules: configuration.rules)
   else {
     print("Window inventory unavailable")
     exit(1)
@@ -127,12 +131,14 @@ if CommandLine.arguments.contains("--preview") {
     print(
       "Desktop", space, w.name.app, w.id, engine.placement(w).rawValue,
       engine.layout(for: w.board, in: snapshot).rawValue,
-      w.frame, changes[w.id].map { "→ \($0)" } ?? "unchanged")
+      w.frame,
+      snapshot.incomplete.contains(w.board)
+        ? "layout deferred" : (changes[w.id].map { "→ \($0)" } ?? "unchanged"))
   }
   print("Unknown windows on", snapshot.incomplete.count, "desktops")
-  let waiting = Set(
-    snapshot.incomplete.intersection(snapshot.active).compactMap { snapshot.numbers[$0.space] })
-  if !waiting.isEmpty { print("Waiting for window details on active desktops", waiting.sorted()) }
+  let waiting = DeferredLayouts.details(
+    for: snapshot.incomplete.intersection(snapshot.active), in: snapshot, coverage: access.coverage)
+  for desktop in waiting { print("Waiting for window details on", desktop.label) }
   access.release()
   exit(0)
 }

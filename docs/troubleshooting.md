@@ -106,7 +106,7 @@ In **Wahoo → Settings → Raycast**, turn on **Enable Raycast commands** and c
 
 ## The layout looks different from the preview
 
-- **Gaps disappeared.** Check [Layout → Spacing](configuration.md#window-spacing). With the switch off, Wahoo leaves no gaps. With **Match macOS** selected, it also uses zero if tiled window margins are off in Desktop & Dock or you’re on macOS 14. Select **Custom** to bring back your saved numbers.
+- **Gaps disappeared.** Check [Layout → Spacing](configuration.md#window-spacing). With the switch off, Wahoo leaves no gaps. With **Match macOS** selected, it also uses zero if tiled window margins are off in Desktop & Dock. Select **Custom** to bring back your saved numbers.
 - **A desktop ignores the new layout.** Check **Settings → Layout → Desktops…**. Choose **Default** for that number to follow the gallery, keyboard and Raycast selections.
 - **Centered looks like two columns.** Open a third tiled window. Wahoo uses both halves for a pair and puts the primary in the middle when the third tile arrives.
 - **A different window should be primary.** Focus the tile you want and choose **Arrange window → Make primary**. This appears for secondary tiles in Tall, Wide and Centered. A floating window must be tiled first.
@@ -120,7 +120,7 @@ If the screen arrangement changes while the Mac is locked, let the desktop finis
 
 ## A window keeps floating
 
-Check **Window Rules** for an app or exact-title rule. Finder and several chat apps float by default. To tile one window, choose **Tile this window** in the menu or Option-drag its title bar to a side edge. Change the app’s rule to **Tile** to make it stick for future windows. Fixed-size windows always float.
+Check **Window Rules** for an app, wildcard or exact-title rule. To tile one window, choose **Tile this window** in the menu or Option-drag its title bar to a side edge. Change the app’s rule to **Tile** to make it stick for future windows. Fixed-size windows always float.
 
 ## I can't see an outline
 
@@ -133,6 +133,12 @@ For a bug report, open **Settings → General → Diagnostics → View Summary**
 <img src="support-review.png" width="405" alt="Support summary showing version, display and layout details and status counts with a Copy Summary button">
 
 The summary includes the running app architecture. An Intel build can run on Apple silicon through Rosetta, so mention your Mac’s chip separately if relevant. The summary excludes app names, window titles, paths, keyboard combinations, rules and log messages. Nothing is uploaded. [What Wahoo reads and saves](trust.md)
+
+**Layout deferred** in the preview means Wahoo skipped that desktop because some windows could not be inspected. The preview lists known app names for active desktops immediately. The menu waits two seconds before showing a warning for a visible tile.
+
+**Tiling active** means Wahoo has permission, loaded its configuration and is running with tiling enabled. **Last scan** shows where the last scan stopped or how many visible windows made it through each step. Wahoo checks candidate windows for standard, resizable windows and assigns tile targets according to your rules. Matching frames counts windows within one point of their target. Apps that resize in fixed increments can fall outside that tolerance.
+
+If nothing tiles, open an ordinary Safari window and a Terminal window side by side on the same desktop, then reopen the summary. Desktop switching shortcuts can stay disabled for this check.
 
 For a standard install, use the following read-only commands in Terminal.
 

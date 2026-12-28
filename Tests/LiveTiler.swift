@@ -473,6 +473,11 @@ private final class FixtureWindow: NSWindow {
           + "Visible \(pointer.knownWindowPIDs.count), missing first \(pointer.missingVisible.contains(a.ref)), "
           + "missing second \(pointer.missingVisible.contains(b.ref)), targets \(pointer.engine.targets.count)"
       )
+      try requireTest(
+        pointer.scanReport
+          == .inspected(
+            candidates: 2, standard: 1, resizable: 1, targets: 0, aligned: 0, deferred: 1),
+        "Unexpected partial scan report: \(pointer.scanReport.summary)")
       var discovery = WindowDiscovery()
       func nextCheck() -> WindowDiscovery.Retry? {
         discovery.retry(found: pointer.knownWindowPIDs, missing: pointer.missingVisible)
@@ -528,6 +533,10 @@ private final class FixtureWindow: NSWindow {
         _ = try settled(b.ref, at: right)
         print("Live delayed Accessibility recovered two tiles after \(attempts) launch checks")
         try scan()
+        try requireTest(
+          pointer.scanReport
+            == .inspected(candidates: 2, standard: 2, resizable: 2, targets: 2, aligned: 2),
+          "Unexpected scan report: \(pointer.scanReport.summary)")
         let originalA = try actual(a.ref)
         let originalB = try actual(b.ref)
         try requireTest(
@@ -542,6 +551,37 @@ private final class FixtureWindow: NSWindow {
         _ = try settled(a.ref, at: originalA)
         _ = try settled(b.ref, at: originalB)
         print("Live title change left both tiles in place")
+        do {
+          // Model Terminal rounding down to a character boundary before a drag.
+          var grid = pointer.engine
+          let (first, second) = originalA.minX < originalB.minX ? (a.ref, b.ref) : (b.ref, a.ref)
+          var rounded = grid.targets[first.id]!
+          rounded.size.width -= 2
+          access.place([PlacementRequest(first, rounded)])
+          _ = try settled(first, at: rounded, tolerance: 0.1)
+          guard let before = try inventory().snapshot(access) else {
+            throw Failure.test("Missing rounded window")
+          }
+          var larger = rounded
+          larger.size.width += 64
+          access.place([PlacementRequest(first, larger)])
+          _ = try settled(first, at: larger)
+          guard let after = try inventory().snapshot(access) else {
+            throw Failure.test("Missing resized window")
+          }
+          let resize = WindowDrag(
+            start: CGPoint(x: rounded.maxX, y: rounded.midY),
+            end: CGPoint(x: larger.maxX, y: larger.midY), behavior: .swap, resize: true)
+          guard grid.finishDrag(resize, from: before, to: after),
+            let next = grid.arrange(after)[second.id], next.minX == larger.maxX + defaultGap
+          else { throw Failure.test("Rounded resize missed the shared divider") }
+          access.place([PlacementRequest(second, next)])
+          _ = try settled(second, at: next)
+          access.place([PlacementRequest(a.ref, originalA), PlacementRequest(b.ref, originalB)])
+          _ = try settled(a.ref, at: originalA)
+          _ = try settled(b.ref, at: originalB)
+          print("Live grid-rounded resize and neighbor reflow passed")
+        }
         try requireTest(
           pointer.commands(for: a.ref)?.sizes == [.wider, .narrower], "Incorrect divider choices")
         // Compare the real display's working area with a reduced copy for our

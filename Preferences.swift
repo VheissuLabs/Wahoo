@@ -22,7 +22,6 @@ enum SystemMargins {
   // Read only the two tiling preferences. Their absence is normal before
   // the user has changed the defaults in Desktop & Dock.
   static func current() -> Int {
-    guard #available(macOS 15, *) else { return 0 }
     let domain = "com.apple.WindowManager" as CFString
     return points(
       enabled: CFPreferencesCopyAppValue("EnableTiledWindowMargins" as CFString, domain)
@@ -205,6 +204,7 @@ final class SettingsModel: ObservableObject {
   @Published var rulesReadable = true
   @Published var paused = false
   @Published var needsAccess = false
+  var scanReport = Tiler.ScanReport.pending
   @Published var waitingDesktops = [DeferredLayouts.Desktop]()
   enum LayoutCheck { case idle, checking, waiting }
   @Published var layoutCheck: LayoutCheck = .idle

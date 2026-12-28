@@ -73,6 +73,17 @@ func trace(_ message: String) { print(message) }
     precondition(motion.restored)
     motion.observe(nil)
     precondition(!motion.restored)
+    // A Tahoe desktop keeps window 76 even after the overview closes.
+    let idle = [(76, 20)]
+    let open = idle + [(192, 20), (191, 18)]
+    func detected(_ rows: [(Int, Int)], on major: Int) -> Int? {
+      rows.first {
+        $0.1 == Inventory.overviewLayer(macOSMajor: major) && overview("Dock", true, screen)
+      }?.0
+    }
+    precondition(detected(idle, on: 26) == nil)
+    precondition(detected(open, on: 26) == 191)
+    precondition(detected([(192, 20)], on: 27) == 192)
     precondition(overview("Dock", true, screen))
     precondition(!overview("Dock", false, screen))
     precondition(!overview("Dock", true, regions[0].area))
@@ -548,6 +559,15 @@ func trace(_ message: String) { print(message) }
     check([], [first], [])
     check([hidden], [second], [first])
     check([visible, row(2, false, 18)], [first], [first])
+    var rules = Rules()
+    let editor = WindowName(app: hidden.app, bundle: hidden.bundle, title: "Project")
+    rules.set(.float, for: editor, byTitle: false)
+    func blocked(_ row: WindowRow) -> Bool {
+      coverage.incomplete(rows: [row], active: [first], inspected: [], rules: rules).contains(first)
+    }
+    precondition(!blocked(hidden) && blocked(visible))
+    rules.set(.tile, for: editor, byTitle: true)
+    precondition(blocked(hidden))
     print("Hidden panels, inactive tiles, missing owners, ID reuse and Space changes passed")
   }
 
@@ -663,6 +683,9 @@ func trace(_ message: String) { print(message) }
       active: mirrored.active, inspected: [1])
     var merged = DeferredLayouts()
     merged.inspect(mirrored, engine: engine, coverage: coverage, now: 0)
+    let preview = DeferredLayouts.details(
+      for: mirrored.incomplete.intersection(mirrored.active), in: mirrored, coverage: coverage)
+    precondition(merged.desktops.isEmpty && preview.map(\.label) == ["Desktop 3 · Editor, Rex"])
     merged.inspect(mirrored, engine: engine, coverage: coverage, now: 2)
     precondition(merged.desktops.map(\.label) == ["Desktop 3 · Editor, Rex"])
     engine.toggle(tile)

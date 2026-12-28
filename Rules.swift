@@ -1,38 +1,5 @@
 import Foundation
 
-// The settings list and window classification share one catalog. Bundle
-// identifiers also match localized names. Keep the aliases for older apps.
-struct FloatingApp {
-  let name: String
-  let bundle: String
-  let aliases: [String]
-
-  init(_ name: String, _ bundle: String, _ aliases: [String] = []) {
-    self.name = name
-    self.bundle = bundle
-    self.aliases = aliases
-  }
-
-  static let defaults = [
-    FloatingApp("Finder", "com.apple.finder"),
-    FloatingApp("Messages", "com.apple.MobileSMS"),
-    FloatingApp("Slack", "com.tinyspeck.slackmacgap"),
-    FloatingApp("Discord", "com.hnc.Discord"),
-    FloatingApp(
-      "Microsoft Teams", "com.microsoft.teams2", ["Microsoft Teams (work or school)", "Teams"]),
-    FloatingApp("FaceTime", "com.apple.FaceTime"),
-    FloatingApp("Telegram", "ru.keepcoder.Telegram"),
-    FloatingApp("Zoom Workplace", "us.zoom.xos", ["zoom Workplace", "zoom.us"]),
-    FloatingApp("Harvest", "com.getharvest.harvestxapp"),
-    FloatingApp("1Password", "com.1password.1password"),
-    FloatingApp("OrbStack", "dev.kdrag0n.MacVirt"),
-    FloatingApp("LilyView", "com.softwareambience.lilyview"),
-    FloatingApp("System Settings", "com.apple.systempreferences"),
-  ]
-  static let names = Set(defaults.flatMap { [$0.name] + $0.aliases })
-  static let bundles = Set(defaults.map(\.bundle) + ["com.microsoft.teams"])
-}
-
 // A tab, filename or terminal command can contain either word. Only match
 // conventional panel titles, and never infer a panel from a browser tab.
 func settingsTitle(_ title: String, app: String) -> Bool {
@@ -41,8 +8,7 @@ func settingsTitle(_ title: String, app: String) -> Bool {
 }
 
 func floats(_ app: String, title: String, isBrowser: Bool = false) -> Bool {
-  FloatingApp.names.contains(app)
-    || (!isBrowser && !["Yab", "Zen"].contains(app) && settingsTitle(title, app: app))
+  !isBrowser && !["Yab", "Zen"].contains(app) && settingsTitle(title, app: app)
 }
 
 enum Placement: String, Codable {
@@ -59,7 +25,7 @@ struct WindowName: Equatable {
     // Rex renames its Settings window on every pane change. The client
     // shares the bundle, so an app-wide default would float both windows.
     if bundle == "com.superlogical.rex", title.hasPrefix("Settings - ") { return .float }
-    return FloatingApp.bundles.contains(bundle) || floats(app, title: title, isBrowser: isBrowser)
+    return floats(app, title: title, isBrowser: isBrowser)
       ? .float : .tile
   }
 }

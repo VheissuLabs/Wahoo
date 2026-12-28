@@ -19,6 +19,7 @@ mkdir -p "$out" "$work"
 # A signed app is the input to both the ZIP and the Finder disk image.
 verify_app() {
   codesign --verify --strict --all-architectures --verbose=2 "$1"
+  [[ $(plutil -extract LSMinimumSystemVersion raw "$1/Contents/Info.plist") == "$minimum" ]]
   cmp LICENSE "$1/Contents/Resources/LICENSE"
   Tools/verify-universal.sh "$1"
   [[ $(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist") == "$identifier" ]]

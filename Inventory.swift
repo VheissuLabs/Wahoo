@@ -58,7 +58,7 @@ struct WindowCoverage {
   private(set) var missingVisible = Set<WindowRef>()
 
   mutating func incomplete(
-    rows: [WindowRow], active: Set<BoardKey>, inspected: Set<ID>
+    rows: [WindowRow], active: Set<BoardKey>, inspected: Set<ID>, rules: Rules = Rules()
   ) -> Set<BoardKey> {
     var missing = Set<BoardKey>()
     missingApps.removeAll(keepingCapacity: true)
@@ -76,7 +76,17 @@ struct WindowCoverage {
             })))
       {
         next[row.ref] = row.board
-      } else if row.visible || !floats(row.app, title: "") {
+      } else {
+        // An unseen window can be skipped only when its app always floats.
+        // A title-specific tile exception still needs inspection.
+        if !row.visible {
+          let name = WindowName(app: row.app, bundle: row.bundle, title: "")
+          if rules.rule(for: name, byTitle: false)?.placement == .float,
+            !rules.entries.contains(where: { $0.key == name.key && $0.placement == .tile })
+          {
+            continue
+          }
+        }
         missing.insert(row.board)
         if row.visible && active.contains(row.board) { missingVisible.insert(row.ref) }
         // The row has the owner even if AX couldn't provide the window.
@@ -163,12 +173,18 @@ struct DeferredLayouts {
     // Do one early recheck per new gap, without polling an unresponsive app
     // on every timer tick. Normal scans still run on window events.
     verifyAfter = since.values.map { $0 + 2 }.filter { $0 > now }.min()
+    desktops = Self.details(for: Set(stable.keys), in: scene, coverage: coverage)
+  }
+
+  static func details(for boards: Set<BoardKey>, in scene: TileSnapshot, coverage: WindowCoverage)
+    -> [Desktop]
+  {
     var apps = [Int: Set<String>]()
-    for key in stable.keys {
+    for key in boards {
       guard let number = scene.numbers[key.space] else { continue }
       apps[number, default: []].formUnion(coverage.missingApps[key] ?? [])
     }
-    desktops = apps.keys.sorted().map { Desktop(number: $0, apps: apps[$0, default: []].sorted()) }
+    return apps.keys.sorted().map { Desktop(number: $0, apps: apps[$0, default: []].sorted()) }
   }
 }
 
@@ -176,6 +192,12 @@ struct DeferredLayouts {
 // Skip the transition if there is no stable mapping between displays and Spaces.
 struct Inventory: Equatable {
   let overviewID: ID?
+
+  // On Tahoe a display-sized layer 20 Dock window can persist at rest.
+  // The layer 18 window exists only while Mission Control is open.
+  static func overviewLayer(macOSMajor: Int) -> Int { macOSMajor == 26 ? 18 : 20 }
+  private static let dockLayer = overviewLayer(
+    macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
 
   // Mission Control adds a display-sized Dock surface while WindowServer
   // reports scaled thumbnails. Ignore menu-bar-sized and offscreen surfaces.
@@ -196,7 +218,8 @@ struct Inventory: Equatable {
     if let id {
       guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [NSDictionary]
       else { return id }
-      if let row = rows.first, row[kCGWindowLayer] as? Int == 20, isOverview(row, screens: screens)
+      if let row = rows.first, row[kCGWindowLayer] as? Int == dockLayer,
+        isOverview(row, screens: screens)
       {
         return id
       }
@@ -209,7 +232,9 @@ struct Inventory: Equatable {
       let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
         as? [NSDictionary]
     else { return id }
-    return rows.first { $0[kCGWindowLayer] as? Int == 20 && isOverview($0, screens: screens) }?[
+    return rows.first {
+      $0[kCGWindowLayer] as? Int == dockLayer && isOverview($0, screens: screens)
+    }?[
       kCGWindowNumber] as? ID
   }
 
@@ -267,7 +292,7 @@ struct Inventory: Equatable {
     var overview: ID?
     for info in windows {
       let layer = info[kCGWindowLayer] as? Int
-      if layer == 20 && Self.isOverview(info, screens: screens) {
+      if layer == Self.dockLayer && Self.isOverview(info, screens: screens) {
         overview = info[kCGWindowNumber] as? ID
       }
       guard layer == 0,
@@ -320,7 +345,7 @@ struct Inventory: Equatable {
     front = NSWorkspace.shared.frontmostApplication?.processIdentifier
   }
 
-  func snapshot(_ access: WindowAccess) -> TileSnapshot? {
+  func snapshot(_ access: WindowAccess, rules: Rules = Rules()) -> TileSnapshot? {
     let inspection: Inspection
     if rows.isEmpty {
       inspection = Inspection(focus: nil, windows: [])
@@ -331,7 +356,7 @@ struct Inventory: Equatable {
     let details = Dictionary(
       (inspection.windows ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     let incomplete = access.coverage.incomplete(
-      rows: rows, active: active, inspected: Set(details.keys))
+      rows: rows, active: active, inspected: Set(details.keys), rules: rules)
     let list = rows.compactMap { row -> TileWindow? in
       guard let detail = details[row.ref.id], detail.eligible else { return nil }
       let name = access.name(for: row.ref, app: row.app, bundle: row.bundle, title: detail.title)

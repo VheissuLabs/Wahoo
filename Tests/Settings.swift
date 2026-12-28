@@ -62,7 +62,13 @@ func trace(_ message: String) { print(message) }
     try checkTransferUI(interactive: interactive, output: output)
     if interactive { try checkRecorder() }
     let model = SettingsModel(Preferences(), readSystemMargin: { 13 })
-    if interactive { model.preferences.outlineColor = .systemTeal }
+    precondition(model.rules.entries.isEmpty)
+    if interactive {
+      model.preferences.outlineColor = .systemTeal
+      model.rules.set(
+        .float, for: WindowName(app: "Finder", bundle: "com.apple.finder", title: ""),
+        byTitle: false)
+    }
     model.setRule = { [weak model] rule, remove in
       model?.rules.update(rule, remove: remove)
     }
@@ -621,6 +627,7 @@ func trace(_ message: String) { print(message) }
         areas: [:], windows: windows, owners: [1: 123, 2: 123, 3: 123], focused: 1)
       scene.displays[board.display] = screen
       var engine = TileEngine(layout: layout, pinwheelDirection: direction)
+      engine.rules.set(.float, for: windows[2].name, byTitle: false)
       prefs.layout = layout
       prefs.pinwheelDirection = direction
       func apply(
@@ -896,7 +903,13 @@ func trace(_ message: String) { print(message) }
         system: .init(majorVersion: 15, minorVersion: 6, patchVersion: 1), displays: 2,
         separate: true)
     }
+    precondition(sample().text.contains("Last scan · No scan yet"))
+    model.scanReport = .overview
+    precondition(sample().text.contains("Last scan · Mission Control detected"))
+    model.scanReport = .inspected(candidates: 5, standard: 4, resizable: 3, targets: 2, aligned: 0)
     let failed = sample()
+    precondition(failed.text.contains("Visible candidates 5 · standard 4 · resizable 3"))
+    precondition(failed.text.contains("Tile targets 2 · matching frames 0"))
     precondition(failed.text.contains("using last valid settings"))
     precondition(!failed.text.lowercased().contains("private") && !failed.text.contains("/"))
     model.configError = nil

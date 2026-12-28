@@ -2,7 +2,7 @@
 
 [Get the latest release](https://github.com/VheissuLabs/Wahoo/releases/latest) · [See what changed](changes.md) · [Report a problem](https://github.com/VheissuLabs/Wahoo/issues/new?template=bug.md)
 
-Wahoo automatically arranges windows on your existing macOS desktops. It runs on macOS 14 or later with System Integrity Protection enabled. You can **Pause Wahoo** from the four-tile menu at any time to release the shortcuts and stop tiling.
+Wahoo automatically arranges windows on your existing macOS desktops. It runs on macOS 26 or later with System Integrity Protection enabled. You can **Pause Wahoo** from the four-tile menu at any time to release the shortcuts and stop tiling.
 
 ## Get set up
 
@@ -17,7 +17,7 @@ Start on a clear desktop with the default Pinwheel layout. Use new, resizable wi
 
 | Try this | Look for |
 | --- | --- |
-| Open the two windows, then open Finder. | The first two sit side by side. Finder floats above them. |
+| Open the two windows. | They sit side by side. |
 | With the right tile focused, press ⌥H. Press ⌥→ to return, then ⌥←. | With Wahoo’s default shortcuts, both ⌥H and ⌥← focus the left tile. [View the pair in Settings](shortcuts.md#use-two-shortcuts-for-one-action). |
 | In **Settings → Layout**, turn [Spacing](configuration.md#window-spacing) off and back on. | The tiles meet in the middle and fill the usable desktop. Turning Spacing back on restores your previous margins. |
 | Drag one tile by its title bar into the middle of the other. | An outline marks the destination. The windows swap when you release. |
@@ -25,7 +25,7 @@ Start on a clear desktop with the default Pinwheel layout. Use new, resizable wi
 | Close one test window and reopen it. If that app has no other work open, try quitting and relaunching it too. | The remaining tile fills the desktop. The split returns without a click or a desktop switch. |
 | Open a third tiled window. Focus it and press ⌃⌥⇧H, then ⌃⌥⇧L. | With the default shortcuts, the lower tile moves from right to left and back. |
 
-**Try Mirrored in 0.4.0 or later.** With three Pinwheel tiles in their default positions, open **Settings → Layout**. Select **Pinwheel**, then choose **Mirrored** under **Pinwheel direction**. The full-height window moves to the right. The stacked pair moves to the left. Open a fourth tile to fill the bottom right. Finder should stay put. Choose **Clockwise** to flip the tiles back. This setting applies to every Pinwheel desktop. [Check compatibility](configuration.md#sharing-settings-between-versions) first if your Macs share one settings file.
+**Try Mirrored in 0.4.0 or later.** With three Pinwheel tiles in their default positions, open **Settings → Layout**. Select **Pinwheel**, then choose **Mirrored** under **Pinwheel direction**. The full-height window moves to the right. The stacked pair moves to the left. Open a fourth tile to fill the bottom right. Choose **Clockwise** to flip the tiles back. This setting applies to every Pinwheel desktop. [Check compatibility](configuration.md#sharing-settings-between-versions) first if your Macs share one settings file.
 
 **Optional desktop check.** With two ordinary desktops on the same display, follow [First launch](../README.md#first-launch) to enable the matching Control–number keys in Mission Control. Focus a test window, choose **Move focused window to** from Wahoo’s menu and pick the other desktop. Wahoo should follow it. Swipe back and check that the remaining tiles have filled the gap.
 

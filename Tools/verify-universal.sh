@@ -27,6 +27,14 @@ check_binary() {
 }
 
 check_binary "$main"
+minimum=$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")
+for cpu in arm64 x86_64; do
+  actual=$(xcrun vtool -arch "$cpu" -show-build "$main" | awk '$1 == "minos" {print $2}')
+  if [[ "$actual" != "$minimum" ]]; then
+    echo "Unexpected $cpu deployment target $actual, expected $minimum" >&2
+    exit 1
+  fi
+done
 /usr/bin/find "$app" -type f -print0 | while IFS= read -r -d '' path; do
   [[ "$path" == "$main" ]] && continue
   kind=$(/usr/bin/file -b -E "$path")

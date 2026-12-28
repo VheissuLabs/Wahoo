@@ -766,6 +766,40 @@ struct WindowDrag {
   var option = false
   var dragToMaximize = false
 
+  // A terminal may stop a character cell short of the requested tile. Only
+  // accept that mismatch when a real edge follows the pointer. Keep the
+  // other edges at their targets so rounding cannot move another divider.
+  func roundedResize(tile: CGRect, prior: CGRect, actual: CGRect) -> CGRect? {
+    let cell: CGFloat = 24
+    guard resize, prior.near(tile, tolerance: cell),
+      prior.insetBy(dx: -8, dy: -8).contains(start)
+    else { return nil }
+    func follows(_ edge: CGFloat, _ moved: CGFloat, _ down: CGFloat, _ up: CGFloat) -> Bool {
+      let shift = moved - edge
+      let travel = up - down
+      return abs(edge - down) <= 8 && abs(shift) > 2 && shift * travel > 0
+        && abs(shift - travel) <= cell
+    }
+    var result = tile
+    if abs(actual.width - prior.width) > 2 {
+      if follows(prior.minX, actual.minX, start.x, end.x) {
+        result.origin.x = actual.minX
+        result.size.width = tile.maxX - actual.minX
+      } else if follows(prior.maxX, actual.maxX, start.x, end.x) {
+        result.size.width = actual.maxX - tile.minX
+      }
+    }
+    if abs(actual.height - prior.height) > 2 {
+      if follows(prior.minY, actual.minY, start.y, end.y) {
+        result.origin.y = actual.minY
+        result.size.height = tile.maxY - actual.minY
+      } else if follows(prior.maxY, actual.maxY, start.y, end.y) {
+        result.size.height = actual.maxY - tile.minY
+      }
+    }
+    return result.near(tile, tolerance: 2) || result.isEmpty ? nil : result
+  }
+
   func topZone(on board: BoardKey, in snapshot: TileSnapshot) -> CGRect? {
     guard dragToMaximize, !option, let screen = snapshot.displays[board.display],
       screen.contains(start), screen.contains(end)
@@ -810,20 +844,26 @@ extension TileEngine {
     if drag.option, let result = edgeDrop(drag, from: before, to: after, previous: previous) {
       return result
     }
-    let candidates = after.windows.filter { w in
+    let candidates = after.windows.compactMap { w -> TileWindow? in
       guard w.visible, w.resizable, let tile = targets[w.id],
         let prior = previous[w.id], prior.ref == w.ref, prior.visible,
         prior.board == w.board, before.areas[w.board] == after.areas[w.board],
         !before.incomplete.contains(w.board), !after.incomplete.contains(w.board),
-        !tile.near(w.frame, tolerance: 2),
-        tile.insetBy(dx: -8, dy: -8).contains(drag.start)
-      else { return false }
+        !tile.near(w.frame, tolerance: 2), placement(w) == .tile
+      else { return nil }
+      if !prior.frame.near(tile),
+        let adjusted = drag.roundedResize(tile: tile, prior: prior.frame, actual: w.frame)
+      {
+        var resized = w
+        resized.frame = adjusted
+        return resized
+      }
+      guard tile.insetBy(dx: -8, dy: -8).contains(drag.start) else { return nil }
       // WindowServer can report the pre-swap frame until the next scan.
       // Accept a rapid second drag only if the pointer motion accounts for
       // the new position relative to the tile we just requested.
       let translated = tile.offsetBy(dx: drag.end.x - drag.start.x, dy: drag.end.y - drag.start.y)
-      return placement(w) == .tile
-        && (prior.frame.near(tile) || translated.near(w.frame, tolerance: 3))
+      return prior.frame.near(tile) || translated.near(w.frame, tolerance: 3) ? w : nil
     }
     guard candidates.count == 1, let w = candidates.first, let old = targets[w.id] else {
       return nil

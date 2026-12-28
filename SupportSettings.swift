@@ -39,6 +39,7 @@ struct SupportSummary: Identifiable {
       "macOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)",
       "Displays \(displays) · separate Spaces \(separate ? "on" : "off")",
       "Tiling \(tiling) · Accessibility \(model.needsAccess ? "required" : "allowed")",
+      "Last scan · \(model.scanReport.summary)",
       "Configuration \(config)",
       "Default layout \(settings.layout.rawValue) · desktop overrides \(settings.desktopLayouts.count)",
       "Pinwheel direction \(settings.pinwheelDirection.rawValue)",

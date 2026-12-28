@@ -2,11 +2,13 @@ app?=Wahoo.app
 signing_identity?=$(shell cat .signing-identity 2>/dev/null || echo -)
 local_bundle_id?=$(shell cat .local-bundle-id 2>/dev/null)
 bin=$(app)/Contents/MacOS/Wahoo
-flags=-module-cache-path .cache -swift-version 5
+minimum := $(shell plutil -extract LSMinimumSystemVersion raw Info.plist)
+target := -target $(shell uname -m)-apple-macosx$(minimum)
+flags=-module-cache-path .cache -swift-version 5 $(target)
 .PHONY: all test
 all: $(bin)
-Bridge.o: Bridge.m Bridge.h
-	clang -fobjc-arc -Wall -c Bridge.m -o $@
+Bridge.o: Bridge.m Bridge.h Info.plist Makefile
+	clang $(target) -fobjc-arc -Wall -c Bridge.m -o $@
 .cache/Wahoo.icns: Tools/Icon.swift
 	mkdir -p .cache
 	swift $(flags) Tools/Icon.swift .cache/Wahoo.iconset
@@ -28,7 +30,7 @@ test: Bridge.o test-controls test-settings test-universal test-memory
 	mkdir -p .cache
 	swiftc $(flags) $(layoutSources) Tests/PrimaryLayouts.swift Tests/main.swift -o .tests
 	./.tests
-	clang -I. -fobjc-arc -Wall -framework AppKit -framework Carbon -framework ApplicationServices Tests/Hotkeys.m Bridge.o -o .cache/hotkey-tests
+	clang $(target) -I. -fobjc-arc -Wall -framework AppKit -framework Carbon -framework ApplicationServices Tests/Hotkeys.m Bridge.o -o .cache/hotkey-tests
 	.cache/hotkey-tests
 
 .PHONY: test-memory

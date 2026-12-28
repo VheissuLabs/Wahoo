@@ -164,6 +164,7 @@ import Foundation
     var engine = TileEngine(layout: .pinwheel)
     let rect = CGRect(x: 1420, y: 693, width: 602, height: 650)
     var original = scene([window(chat, 101, frame: rect), window(a, 22)])
+    engine.rules.set(.float, for: original.windows[0].name, byTitle: false)
     scan(memory, &engine, &original)
     memory.flush(force: true)
     var next = scene([window(chat, 9)])
@@ -413,6 +414,7 @@ import Foundation
     let laptopFrames = laptop.windows.map(\.frame)
     var desk = scene(
       apps + [window(chat, 3, on: external, frame: outer.insetBy(dx: 300, dy: 80))], display: true)
+    engine.rules.set(.float, for: desk.windows[2].name, byTitle: false)
     scan(memory, &engine, &desk)
     precondition(engine.edit(.swap(.right), on: desk.windows[0], in: desk) == nil)
     scan(memory, &engine, &desk, editing: true)

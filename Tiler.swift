@@ -17,6 +17,30 @@ final class Tiler {
       }
     }
   }
+  // Only aggregate data from the last automatic scan leaves the tiler queue.
+  enum ScanReport: Equatable {
+    case pending, sessionUnavailable, mouseDown, desktopsUnavailable, overview, noDesktop,
+      windowsUnavailable
+    case inspected(
+      candidates: Int, standard: Int, resizable: Int, targets: Int, aligned: Int, deferred: Int = 0)
+
+    var summary: String {
+      switch self {
+      case .pending: return "No scan yet"
+      case .sessionUnavailable: return "Desktop session unavailable"
+      case .mouseDown: return "Mouse button held"
+      case .desktopsUnavailable: return "Desktop inventory unavailable"
+      case .overview: return "Mission Control detected"
+      case .noDesktop: return "No active ordinary desktop"
+      case .windowsUnavailable: return "Cannot read windows"
+      case .inspected(
+        let candidates, let standard, let resizable, let targets, let aligned, let deferred):
+        return
+          "Visible candidates \(candidates) · standard \(standard) · resizable \(resizable)\nTile targets \(targets) · matching frames \(aligned) · deferred desktops \(deferred)"
+      }
+    }
+  }
+  private(set) var scanReport = ScanReport.pending
   private(set) var overviewID: ID?
   private(set) var lastInspection = Date.distantPast
   private var lastSnapshot: TileSnapshot?
@@ -59,7 +83,7 @@ final class Tiler {
       return "Allow Wahoo Accessibility"
     }
     guard let inventory = Inventory(screens: screens, onlyPIDs: onlyPIDs),
-      let snapshot = inventory.snapshot(access)
+      let snapshot = inventory.snapshot(access, rules: engine.rules)
     else { return "Cannot read windows" }
     guard snapshot.incomplete.isDisjoint(with: inventory.active) else {
       return "Cannot read all visible windows"
@@ -217,32 +241,43 @@ final class Tiler {
     _ screens: [Region], force: Bool = false, drag: WindowDrag? = nil, action: LayoutAction? = nil,
     expected: WindowRef? = nil
   ) -> String? {
-    guard desktopSessionAvailable() else { return action == nil ? nil : "Desktop unavailable" }
+    guard desktopSessionAvailable() else {
+      scanReport = .sessionUnavailable
+      return action == nil ? nil : "Desktop unavailable"
+    }
     memory?.flush()
     guard onlyPIDs != nil || NSEvent.pressedMouseButtons == 0 else {
+      scanReport = .mouseDown
       return action == nil ? nil : "Mouse button held"
     }
     guard let inventory = Inventory(screens: screens, onlyPIDs: onlyPIDs) else {
+      scanReport = .desktopsUnavailable
       return "Waiting for desktops"
     }
     overviewID = onlyPIDs == nil ? inventory.overviewID : nil
     if overviewID != nil {
       // Never teach the layout or workspace memory a Mission Control thumbnail.
       lastInventory = nil
+      scanReport = .overview
       return action == nil ? nil : "Exit Mission Control first"
     }
     if inventory.active.isEmpty && onlyPIDs == nil {
       deferred = DeferredLayouts()
+      scanReport = .noDesktop
       return action == nil ? nil : "Switch to an ordinary desktop"
     }
-    if action == nil && !force && drag == nil && !pending && !deferred.shouldVerify()
-      && memory?.due() != true
-      && inventory == lastInventory
-      && Date().timeIntervalSince(lastInspection) < 5
+    if case .inspected = scanReport,
+      action == nil && !force && drag == nil && !pending && !deferred.shouldVerify()
+        && memory?.due() != true
+        && inventory == lastInventory
+        && Date().timeIntervalSince(lastInspection) < 5
     {
       return nil
     }
-    guard let snapshot = inventory.snapshot(access) else { return "Cannot read windows" }
+    guard let snapshot = inventory.snapshot(access, rules: engine.rules) else {
+      scanReport = .windowsUnavailable
+      return "Cannot read windows"
+    }
     let windows = snapshot.byID
     let context = memory?.enabled == true ? WorkspaceContext(snapshot) : nil
     var restoring = WorkspaceRestore()
@@ -274,6 +309,30 @@ final class Tiler {
     lastSnapshot = snapshot
     var plan = engine.arrange(snapshot, restoring: restoring)
     deferred.inspect(snapshot, engine: engine, coverage: access.coverage)
+    // Use the frames already read by the scan or its verification pass.
+    // A submitted AX request alone doesn't mean the window moved.
+    var verifiedRows: [ID: WindowRow]?
+    defer {
+      var standard = 0
+      var resizable = 0
+      var targets = 0
+      var aligned = 0
+      for window in snapshot.windows where window.visible {
+        standard += 1
+        guard window.resizable else { continue }
+        resizable += 1
+        guard !snapshot.incomplete.contains(window.board), let target = engine.targets[window.id]
+        else { continue }
+        targets += 1
+        let row = verifiedRows?[window.id]
+        if let row, row.ref != window.ref || row.board != window.board { continue }
+        if (row?.frame ?? window.frame).near(target) { aligned += 1 }
+      }
+      scanReport = .inspected(
+        candidates: inventory.rows.lazy.filter(\.visible).count,
+        standard: standard, resizable: resizable, targets: targets, aligned: aligned,
+        deferred: snapshot.incomplete.intersection(snapshot.active).count)
+    }
     var focusAfterPlacement: WindowRef?
     if let action {
       guard let id = snapshot.focused, let w = windows[id], w.visible,
@@ -346,6 +405,7 @@ final class Tiler {
       return nil
     }
     let rows = Dictionary(uniqueKeysWithValues: observed.rows.map { ($0.ref.id, $0) })
+    verifiedRows = rows
     for r in requests {
       guard let row = rows[r.id], let prior = windows[r.id], row.ref.pid == r.pid,
         row.board == prior.board, row.visible == prior.visible
@@ -404,7 +464,8 @@ final class Tiler {
       app.bundleIdentifier == window.name.bundle, !app.isTerminated, !app.isHidden, !dockPin(app),
       let fresh = Inventory(screens: screens, onlyPIDs: onlyPIDs),
       fresh.active == scene.active, fresh.areas == scene.areas,
-      fresh.spaceUUIDs == scene.spaceUUIDs, let checked = fresh.snapshot(access),
+      fresh.spaceUUIDs == scene.spaceUUIDs,
+      let checked = fresh.snapshot(access, rules: engine.rules),
       let context = WorkspaceContext(checked), context.apps[window.name.bundle] == ref,
       checked.incomplete.isDisjoint(with: [move.source, move.destination]),
       checked.byID[ref.id] == window,

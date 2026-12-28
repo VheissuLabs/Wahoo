@@ -862,6 +862,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       self.queue.async {
         let previous = service.lastInspection
         let error = service.scan(screens, force: force, drag: drag)
+        let scanReport = service.scanReport
         let overview = service.overviewID
         let inspected = previous != service.lastInspection
         let neighbors = inspected ? service.windowsWithNeighbors : nil
@@ -875,6 +876,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !self.overviewVisible { self.schedule(delay: 0) }
             return
           }
+          self.state.scanReport = scanReport
           let returningFromOverview = self.overviewVisible && overview == nil
           if overview != self.overviewID || returningFromOverview { self.overviewGeneration += 1 }
           self.overviewID = overview

@@ -14,19 +14,8 @@ struct RuleSettings: View {
   @State private var running = [RuleTarget]()
   @State private var pickerError: String?
 
-  private var builtIns: [PlacementRule] {
-    FloatingApp.defaults.map { app in
-      let name = WindowName(app: app.name, bundle: app.bundle, title: "")
-      return model.rules.rule(for: name, byTitle: false)
-        ?? PlacementRule(app: app.name, key: app.bundle, title: nil, placement: .float)
-    }.filter(matches)
-  }
-
-  private var custom: [PlacementRule] {
-    let defaults = Set(FloatingApp.defaults.map(\.bundle))
-    return model.rules.entries.filter {
-      ($0.label != nil || !defaults.contains($0.key)) && matches($0)
-    }.sorted {
+  private var filteredRules: [PlacementRule] {
+    model.rules.entries.filter(matches).sorted {
       ($0.app, $0.label ?? "") < ($1.app, $1.label ?? "")
     }
   }
@@ -57,17 +46,32 @@ struct RuleSettings: View {
         }.settingsTarget(.rules)
         if let error = model.ruleError ?? pickerError { SettingsWarning(error) }
       } footer: {
+        Text(
+          "Settings and Preferences windows usually float. Fixed-size windows stay outside the layout."
+        )
         Text("Exact titles take priority over wildcards. Wildcards take priority over app rules.")
       }
-      if !custom.isEmpty { rows("Your Rules", custom, builtIn: false) }
-      if !builtIns.isEmpty { rows("Floats by Default", builtIns, builtIn: true) }
-      if custom.isEmpty && builtIns.isEmpty {
+      if model.rules.entries.isEmpty {
+        ContentUnavailableView {
+          Label("No rules yet", systemImage: "rectangle.split.2x1")
+        } description: {
+          Text(
+            "Resizable windows tile automatically. Use Add Rule to float an app or match a window title."
+          )
+        }
+      } else if filteredRules.isEmpty {
         ContentUnavailableView {
           Label("No matching rules", systemImage: "magnifyingglass")
         } description: {
           Text("Filter by app name, bundle ID or window title.")
         } actions: {
           Button("Clear Filter") { query = "" }
+        }
+      } else {
+        Section("Your Rules") {
+          ForEach(filteredRules, id: \.identity) { rule in
+            RuleRow(rule: rule, edit: { rule, remove in model.setRule?(rule, remove) })
+          }.disabled(!model.rulesReadable)
         }
       }
     }.formStyle(.grouped)
@@ -82,24 +86,6 @@ struct RuleSettings: View {
           model.setRule?(rule, false)
         }
       }
-  }
-
-  private func rows(_ header: String, _ list: [PlacementRule], builtIn: Bool) -> some View {
-    Section {
-      ForEach(list, id: \.identity) { rule in
-        RuleRow(
-          rule: rule, builtIn: builtIn, saved: model.rules.entries.contains(rule),
-          edit: { rule, remove in model.setRule?(rule, remove) })
-      }.disabled(!model.rulesReadable)
-    } header: {
-      Text(header)
-    } footer: {
-      if builtIn && query.isEmpty {
-        Text(
-          "Settings and Preferences windows usually float. Fixed-size windows stay outside the layout."
-        )
-      }
-    }
   }
 
   private func updateApps() {
@@ -165,8 +151,6 @@ extension PlacementRule {
 
 private struct RuleRow: View {
   let rule: PlacementRule
-  let builtIn: Bool
-  let saved: Bool
   let edit: (PlacementRule, Bool) -> Void
   var body: some View {
     HStack(spacing: 11) {
@@ -180,18 +164,15 @@ private struct RuleRow: View {
         }
       }.help(rule.key)
       Spacer(minLength: 4)
-      if saved {
-        Button {
-          edit(rule, true)
-        } label: {
-          Image(systemName: builtIn ? "arrow.counterclockwise" : "minus.circle")
-            .frame(width: 19, height: 20)
-        }
-        .buttonStyle(.borderless)
-        .help(builtIn ? "Restore default" : "Remove rule")
-        .accessibilityLabel((builtIn ? "Restore default for " : "Remove rule for ") + rule.app)
-
+      Button {
+        edit(rule, true)
+      } label: {
+        Image(systemName: "minus.circle")
+          .frame(width: 19, height: 20)
       }
+      .buttonStyle(.borderless)
+      .help("Remove rule")
+      .accessibilityLabel("Remove rule for " + rule.app)
       Picker(
         "Placement for " + rule.app,
         selection: Binding(
@@ -199,7 +180,7 @@ private struct RuleRow: View {
           set: { value in
             var updated = rule
             updated.placement = value
-            edit(updated, builtIn && value == .float)
+            edit(updated, false)
           })
       ) {
         Text("Float").tag(Placement.float)

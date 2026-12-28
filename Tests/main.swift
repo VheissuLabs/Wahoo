@@ -11,7 +11,7 @@ precondition(three.prune([1, 3])?.frames(area)[3] == pair.frames(area)[2])
 precondition(Tree.update(pair, windows: [2, 1, 3], focus: 1, in: area)?.ids == [1, 3, 2])
 precondition(three.prune([]) == nil)
 for name in ["Slack", "Discord", "Finder", "Microsoft Teams", "Messages"] {
-  precondition(floats(name, title: ""))
+  precondition(!floats(name, title: ""))
 }
 precondition(!floats("Zen", title: "Settings"))
 precondition(!floats("Yab", title: "Preferences"))
@@ -20,7 +20,7 @@ precondition(floats("Terminal", title: "Terminal Settings"))
 precondition(floats("Terminal", title: "Terminal Preferences"))
 precondition(!floats("Editor", title: "Settings.swift"))
 precondition(!floats("Terminal", title: "vim Preferences.json"))
-precondition(floats("Slack", title: "Settings", isBrowser: true))
+precondition(!floats("Slack", title: "Settings", isBrowser: true))
 do {
   func rex(_ title: String) -> WindowName {
     WindowName(app: "Rex", bundle: "com.superlogical.rex", title: title)
@@ -167,7 +167,8 @@ func snapshot(_ list: [TileWindow], _ focus: ID? = nil, missing: [ID: Int32] = [
 let editor = window(363, "Editor", desktop4, left)
 let browser4 = window(179, "Browser", desktop4, right)
 let browser3 = window(179, "Browser", desktop3, right)
-let slack = window(68, "Slack", desktop3, CGRect(x: 15, y: 210, width: 650, height: 750))
+let slack = window(
+  68, "Slack", desktop3, CGRect(x: 15, y: 210, width: 650, height: 750), title: "Settings")
 let mail = window(71, "Mail", picture, area)
 let dialog = window(98, "Terminal", desktop4, right, resize: false)
 let before = snapshot([editor, browser4, slack, mail, dialog])
@@ -407,9 +408,11 @@ func checkRules() throws {
   let another = WindowName(app: "Slack", bundle: name.bundle, title: "Other")
   let copy = WindowName(app: "Other", bundle: "other", title: name.title)
   var prefs = Rules()
-  precondition(prefs.placement(for: name) == .float)
+  precondition(prefs.placement(for: name) == .tile)
+  prefs.set(.float, for: name, byTitle: false)
+  precondition(prefs.placement(for: another) == .float)
   precondition(
-    WindowName(app: "Equipo", bundle: "com.microsoft.teams2", title: "").defaultPlacement == .float)
+    WindowName(app: "Equipo", bundle: "com.microsoft.teams2", title: "").defaultPlacement == .tile)
   prefs.set(.tile, for: name, byTitle: false)
   prefs.set(.float, for: name, byTitle: true)
   precondition(prefs.placement(for: name) == .float)
@@ -426,7 +429,7 @@ func checkRules() throws {
   loaded.remove(loaded.rule(for: name, byTitle: true)!)
   precondition(loaded.placement(for: name) == .tile)
   loaded.set(nil, for: name, byTitle: false)
-  precondition(loaded.placement(for: name) == .float && loaded.entries.isEmpty)
+  precondition(loaded.placement(for: name) == .tile && loaded.entries.isEmpty)
   try Data("broken".utf8).write(to: file)
   precondition((try? Rules.load(from: file)) == nil)
 }
@@ -1423,3 +1426,55 @@ func checkScrollBoards() {
   print("Scroll overrides, parked neighbors, undo and display fallback passed")
 }
 checkScrollBoards()
+
+// Terminal quantizes the requested tile to its character grid.
+func checkGridResize() {
+  for layout in [TileLayout.pinwheel, .dwindle] {
+    for axis in [Axis.x, .y] {
+      var engine = TileEngine(layout: layout, pinwheelDirection: .mirrored)
+      var before = snapshot(
+        [
+          window(10, "Terminal", desktop3, macArea),
+          window(20, "Editor", desktop3, macArea),
+        ], 10)
+      if axis == .y { before.areas[desktop3] = CGRect(x: 0, y: 0, width: 800, height: 1600) }
+      _ = engine.arrange(before)
+      let tile = engine.targets[10]!
+      let peer = engine.targets[20]!
+      let split: Axis = tile.minX == peer.minX ? .y : .x
+      let leading = split.low(tile) > split.low(peer)
+      var prior = tile
+      prior.size.width -= 2
+      prior.size.height -= 9
+      before.windows[0].frame = prior
+      before.windows[1].frame = peer
+      var after = before
+      var start = CGPoint(x: prior.midX, y: prior.midY)
+      if split == .x {
+        start.x = leading ? prior.minX : prior.maxX
+        if leading { after.windows[0].frame.origin.x -= 80 }
+        after.windows[0].frame.size.width += 80
+      } else {
+        start.y = leading ? prior.minY : prior.maxY
+        if leading { after.windows[0].frame.origin.y -= 80 }
+        after.windows[0].frame.size.height += 80
+      }
+      let delta: CGFloat = leading ? -82 : 82
+      let end = CGPoint(
+        x: start.x + (split == .x ? delta : 0), y: start.y + (split == .y ? delta : 0))
+      let drag = WindowDrag(start: start, end: end, behavior: .swap, resize: true)
+      precondition(!engine.finishDrag(drag, from: before, to: before))
+      let selection = WindowDrag(
+        start: CGPoint(x: prior.midX, y: prior.midY), end: end, behavior: .swap, resize: true)
+      precondition(!engine.finishDrag(selection, from: before, to: after))
+      precondition(
+        engine.finishDrag(drag, from: before, to: after), "Rounded terminal resize rejected")
+      _ = engine.arrange(after)
+      precondition(split.length(engine.targets[20]!.size) < split.length(peer.size))
+      precondition(
+        split.opposite.length(engine.targets[10]!.size) == split.opposite.length(tile.size))
+    }
+  }
+  print("Grid-rounded window resize, neighbor reflow and unrelated drag checks passed")
+}
+checkGridResize()

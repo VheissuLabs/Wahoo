@@ -1,5 +1,19 @@
 # What changed in Wahoo
 
+## 0.10.1
+
+[Download Wahoo 0.10.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+Wahoo now requires macOS 26 or later. Version 0.10.0 remains available for Macs running macOS 14 or 15.
+
+On macOS 26, Wahoo could mistake the ordinary desktop for Mission Control and suspend tiling indefinitely. Wahoo now checks the Dock window that appears during Mission Control on Tahoe.
+
+Ordinary resizable windows now tile by default across all apps. This also applies on upgrade. Saved rules still take priority. To keep an app such as Finder or Slack floating, choose **Settings → Window Rules → Add Rule**, select the app and choose **Float**.
+
+Dragging an inside edge of a tiled Terminal window adjusts the neighboring tile even when Terminal rounds its size to the character grid.
+
+The support summary now reports the last scan and how many windows match their tiles. The local layout preview identifies deferred desktops and lists known apps with missing window details.
+
 ## 0.10.0
 
 [Download Wahoo 0.10.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

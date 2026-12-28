@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.0/Wahoo-0.10.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.0/Wahoo-0.10.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.1/Wahoo-0.10.1.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.1/Wahoo-0.10.1.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.10.0](docs/changes.md#0100)** · [Scroll](#scroll) through horizontal columns or give each window the full work area.
+**[Fixed in 0.10.1](docs/changes.md#0101)** · Automatic tiling resumes on macOS Tahoe when the Dock leaves a full-screen window behind. Finder and chat windows now tile unless you set a Float rule.
+
+[New in 0.10.0](docs/changes.md#0100) · [Scroll](#scroll) through horizontal columns or give each window the full work area.
 
 [New in 0.9.1](docs/changes.md#091) · The focus outline hides in Mission Control and returns as your window settles.
 
@@ -50,7 +52,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 ## Install
 
-The universal download targets **macOS 14 or later** on Apple silicon and Intel. It is signed with Developer ID and notarized by Apple. The release includes SHA-256 checksums.
+Wahoo requires **macOS 26 or later** on Apple silicon and Intel. The universal download is signed with Developer ID and notarized by Apple. The release includes SHA-256 checksums. For macOS 14 and 15, use [Wahoo 0.10.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.0).
 
 ### Homebrew
 
@@ -62,7 +64,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.0/Wahoo-0.10.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.0/Wahoo-0.10.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.1/Wahoo-0.10.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.1/Wahoo-0.10.1.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -231,7 +233,7 @@ To match changing titles, choose **Settings → Window Rules → Add Rule**, sel
 
 Rex Settings floats by default across pane changes, including General, Server and Terminal. The Rex client stays tiled unless you override it.
 
-Under **Window Rules**, change a built-in default or select **Add Rule** to choose a running app or browse for an application. Finder, Messages, Slack, Discord, Teams and several utilities float by default. Fixed-size windows, sheets and native fullscreen windows stay outside the tiled layout.
+Ordinary resizable windows tile by default, including Finder and chat windows. To keep an app floating, choose **Window Rules → Add Rule**, select the app and choose **Float**. Fixed-size windows, sheets and native fullscreen windows stay outside the tiled layout.
 
 ## Workspace Memory
 

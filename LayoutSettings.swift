@@ -357,11 +357,7 @@ private struct SpacingSettings: View {
             Text("\(model.systemMargin) pt").monospacedDigit()
           } label: {
             Text("Between windows and at screen edges")
-            if #available(macOS 15, *) {
-              Text("Follows “Tiled windows have margins” in System Settings → Desktop & Dock.")
-            } else {
-              Text("Tiled window margins require macOS 15 or later.")
-            }
+            Text("Follows “Tiled windows have margins” in System Settings → Desktop & Dock.")
           }
         }
       } else {
