@@ -1,5 +1,11 @@
 # What changed in Wahoo
 
+## 0.10.2
+
+[Download Wahoo 0.10.2](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.2) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+Wahoo now ignores a Dock window that can stay visible after Mission Control closes and keep tiling paused on macOS 27.
+
 ## 0.10.1
 
 [Download Wahoo 0.10.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

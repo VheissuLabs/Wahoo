@@ -48,12 +48,13 @@ func trace(_ message: String) { print(message) }
   static func testWorkspaceSwitch() {
     let screen = CGRect(x: -1440, y: 0, width: 1440, height: 900)
     let regions = [Region(display: "external", bounds: screen, area: screen.insetBy(dx: 8, dy: 40))]
-    func overview(_ owner: String, _ visible: Bool, _ frame: CGRect) -> Bool {
-      Inventory.isOverview(
-        [
-          kCGWindowOwnerName: owner, kCGWindowIsOnscreen: visible,
-          kCGWindowBounds: frame.dictionaryRepresentation,
-        ], screens: regions)
+    func surface(
+      _ id: ID, _ owner: String, _ layer: Int, visible: Bool = true, frame: CGRect = screen
+    ) -> NSDictionary {
+      [
+        kCGWindowNumber: id, kCGWindowOwnerName: owner, kCGWindowLayer: layer,
+        kCGWindowIsOnscreen: visible, kCGWindowBounds: frame.dictionaryRepresentation,
+      ]
     }
     let focused = FocusTarget(ref: WindowRef(id: 1, pid: 2), frame: screen)
     precondition(!focused.needsOverviewCheck(screen.offsetBy(dx: 120, dy: 0)))
@@ -73,21 +74,19 @@ func trace(_ message: String) { print(message) }
     precondition(motion.restored)
     motion.observe(nil)
     precondition(!motion.restored)
-    // A Tahoe desktop keeps window 76 even after the overview closes.
-    let idle = [(76, 20)]
-    let open = idle + [(192, 20), (191, 18)]
-    func detected(_ rows: [(Int, Int)], on major: Int) -> Int? {
-      rows.first {
-        $0.1 == Inventory.overviewLayer(macOSMajor: major) && overview("Dock", true, screen)
-      }?.0
+    // Replay the idle Dock and both observed Mission Control sequences.
+    func detected(_ rows: [NSDictionary]) -> ID? {
+      rows.lazy.compactMap { Inventory.overviewSurface($0, screens: regions) }.first
     }
-    precondition(detected(idle, on: 26) == nil)
-    precondition(detected(open, on: 26) == 191)
-    precondition(detected([(192, 20)], on: 27) == 192)
-    precondition(overview("Dock", true, screen))
-    precondition(!overview("Dock", false, screen))
-    precondition(!overview("Dock", true, regions[0].area))
-    precondition(!overview("Other", true, screen))
+    let dock = surface(76, "Dock", 20)
+    precondition(detected([dock]) == nil)
+    precondition(detected([dock, surface(192, "Dock", 20), surface(191, "Dock", 18)]) == 191)
+    precondition(detected([dock, surface(37, "WindowManager", 19)]) == 37)
+    precondition(detected([dock, surface(37, "WindowManager", 19, visible: false)]) == nil)
+    precondition(detected([surface(1, "Dock", 18, visible: false)]) == nil)
+    precondition(detected([surface(2, "Dock", 18, frame: regions[0].area)]) == nil)
+    precondition(detected([surface(3, "Dock", 19), surface(4, "WindowManager", 18)]) == nil)
+    precondition(detected([surface(5, "Other", 18), surface(6, "Other", 19)]) == nil)
     let first = Desktop(id: 11, number: 1, display: 0, active: true, uuid: UUID())
     let last = Desktop(id: 91, number: 3, display: 0, active: false, uuid: UUID())
     let original = [first, last]

@@ -2,6 +2,12 @@
 
 Current builds target macOS 26 and later on Apple silicon and Intel. Earlier release notes below retain their original deployment targets. A successful build checks the target architecture and deployment version. Hardware reports help verify the private macOS interfaces Wahoo uses for Spaces and window IDs.
 
+## Mission Control detection after 0.10.1
+
+On macOS 27.3.1, a user reported that 0.10.1 showed “Last scan · Mission Control detected” on an ordinary desktop. That build treated a display-sized Dock window at layer 20 as Mission Control on macOS 27. The updated detector ignores that window on all versions.
+
+On Apple silicon running macOS 27.4, Mission Control showed a display-sized WindowManager window at layer 19. It disappeared when the app windows returned to their normal frames. A live check confirmed that the full inventory, fresh focus scan and cached focus scan detected Mission Control and cleared on exit. The change still needs verification on 27.3.1.
+
 ## 0.10.1 testing on macOS 26.6.2
 
 On an Apple silicon VM running Tahoe 26.6.2 (25G83), the signed 0.10.0 release left Terminal windows untiled and logged “Exit Mission Control first” on an ordinary desktop. The Dock kept a display-sized layer 20 window visible. Opening Mission Control added display-sized windows at layers 18 and 20. Closing it removed both additions.

@@ -193,24 +193,21 @@ struct DeferredLayouts {
 struct Inventory: Equatable {
   let overviewID: ID?
 
-  // On Tahoe a display-sized layer 20 Dock window can persist at rest.
-  // The layer 18 window exists only while Mission Control is open.
-  static func overviewLayer(macOSMajor: Int) -> Int { macOSMajor == 26 ? 18 : 20 }
-  private static let dockLayer = overviewLayer(
-    macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
-
-  // Mission Control adds a display-sized Dock surface while WindowServer
-  // reports scaled thumbnails. Ignore menu-bar-sized and offscreen surfaces.
-  static func isOverview(_ info: NSDictionary, screens: [Region]) -> Bool {
-    guard info[kCGWindowOwnerName] as? String == "Dock",
+  // The Dock can keep a display-sized layer 20 window on an idle desktop.
+  // Track the temporary overview surface instead. Its owner and layer vary
+  // across systems, so use the observed pair rather than the OS version.
+  static func overviewSurface(_ info: NSDictionary, screens: [Region]) -> ID? {
+    guard let layer = info[kCGWindowLayer] as? Int, layer == 18 || layer == 19,
+      info[kCGWindowOwnerName] as? String == (layer == 18 ? "Dock" : "WindowManager"),
       info[kCGWindowIsOnscreen] as? Bool == true,
       let data = info[kCGWindowBounds] as? NSDictionary,
-      let frame = CGRect(dictionaryRepresentation: data)
-    else { return false }
-    return screens.contains { $0.bounds.near(frame) }
+      let frame = CGRect(dictionaryRepresentation: data),
+      screens.contains(where: { $0.bounds.near(frame) })
+    else { return nil }
+    return info[kCGWindowNumber] as? ID
   }
 
-  // Most samples read a single window. Only search for the Dock surface
+  // Most samples read a single window. Only search for the overview surface
   // when the focused window changes geometry or that surface disappears.
   static func overviewSample(_ id: ID?, target: FocusTarget?, frame: CGRect?, screens: [Region])
     -> ID?
@@ -218,11 +215,7 @@ struct Inventory: Equatable {
     if let id {
       guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [NSDictionary]
       else { return id }
-      if let row = rows.first, row[kCGWindowLayer] as? Int == dockLayer,
-        isOverview(row, screens: screens)
-      {
-        return id
-      }
+      if let row = rows.first, overviewSurface(row, screens: screens) == id { return id }
     } else if let target, let frame,
       !target.needsOverviewCheck(frame)
     {
@@ -232,10 +225,7 @@ struct Inventory: Equatable {
       let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
         as? [NSDictionary]
     else { return id }
-    return rows.first {
-      $0[kCGWindowLayer] as? Int == dockLayer && isOverview($0, screens: screens)
-    }?[
-      kCGWindowNumber] as? ID
+    return rows.lazy.compactMap { overviewSurface($0, screens: screens) }.first
   }
 
   let areas: [BoardKey: CGRect]
@@ -292,8 +282,8 @@ struct Inventory: Equatable {
     var overview: ID?
     for info in windows {
       let layer = info[kCGWindowLayer] as? Int
-      if layer == Self.dockLayer && Self.isOverview(info, screens: screens) {
-        overview = info[kCGWindowNumber] as? ID
+      if overview == nil && (layer == 18 || layer == 19) {
+        overview = Self.overviewSurface(info, screens: screens)
       }
       guard layer == 0,
         let pid = info[kCGWindowOwnerPID] as? Int32,
