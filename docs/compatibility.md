@@ -146,6 +146,10 @@ During a keyboard-triggered Space transition, the Messages window and its outlin
 
 On Apple silicon with two displays, the live test moved disposable windows through Accessibility and supplied pointer coordinates for a top-edge drag and a downward drag. Both previews matched the final frames and the neighboring tile kept its position. The Settings probe toggled both options. These automated checks did not exercise a physical title bar double-click.
 
+## Evidence for 0.9.1
+
+On Apple silicon running macOS 27.4, a live Mission Control check showed the focus outline returning when the focused window regained its original frame, before the Dock removed the overview. Automated checks cover pauses, reversals and horizontal Space transitions. The Intel slice was checked statically.
+
 ## A five-minute check
 
 If you’re installing Wahoo for the first time, [start with two empty windows](trying-wahoo.md). For a compatibility report, include the following checks where possible.

@@ -175,6 +175,44 @@ struct DeferredLayouts {
 // CG supplies actual frame and membership even when AXWindows is empty.
 // Skip the transition if there is no stable mapping between displays and Spaces.
 struct Inventory: Equatable {
+  let overviewID: ID?
+
+  // Mission Control adds a display-sized Dock surface while WindowServer
+  // reports scaled thumbnails. Ignore menu-bar-sized and offscreen surfaces.
+  static func isOverview(_ info: NSDictionary, screens: [Region]) -> Bool {
+    guard info[kCGWindowOwnerName] as? String == "Dock",
+      info[kCGWindowIsOnscreen] as? Bool == true,
+      let data = info[kCGWindowBounds] as? NSDictionary,
+      let frame = CGRect(dictionaryRepresentation: data)
+    else { return false }
+    return screens.contains { $0.bounds.near(frame) }
+  }
+
+  // Most samples read a single window. Only search for the Dock surface
+  // when the focused window changes geometry or that surface disappears.
+  static func overviewSample(_ id: ID?, target: FocusTarget?, frame: CGRect?, screens: [Region])
+    -> ID?
+  {
+    if let id {
+      guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [NSDictionary]
+      else { return id }
+      if let row = rows.first, row[kCGWindowLayer] as? Int == 20, isOverview(row, screens: screens)
+      {
+        return id
+      }
+    } else if let target, let frame,
+      !target.needsOverviewCheck(frame)
+    {
+      return nil
+    }
+    guard
+      let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0)
+        as? [NSDictionary]
+    else { return id }
+    return rows.first { $0[kCGWindowLayer] as? Int == 20 && isOverview($0, screens: screens) }?[
+      kCGWindowNumber] as? ID
+  }
+
   let areas: [BoardKey: CGRect]
   let numbers: [UInt64: Int]
   let spaceUUIDs: [UInt64: UUID]
@@ -226,8 +264,13 @@ struct Inventory: Equatable {
       let pid = app.processIdentifier
       if pid > 0 { apps[pid] = app }
     }
+    var overview: ID?
     for info in windows {
-      guard info[kCGWindowLayer] as? Int == 0,
+      let layer = info[kCGWindowLayer] as? Int
+      if layer == 20 && Self.isOverview(info, screens: screens) {
+        overview = info[kCGWindowNumber] as? ID
+      }
+      guard layer == 0,
         let pid = info[kCGWindowOwnerPID] as? Int32,
         onlyPIDs?.contains(pid) != false,
         let app = apps[pid], let id = info[kCGWindowNumber] as? ID, id > 0
@@ -266,6 +309,7 @@ struct Inventory: Equatable {
     }
     screenBounds = Dictionary(
       screens.map { ($0.display, $0.bounds) }, uniquingKeysWith: { a, _ in a })
+    self.overviewID = overview
     self.areas = areas
     self.numbers = numbers
     self.spaceUUIDs = uuids

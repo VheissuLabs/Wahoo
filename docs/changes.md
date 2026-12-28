@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.9.1
+
+[Download Wahoo 0.9.1](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.9.1) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Mission Control** now hides the focus outline while windows shrink. When the same focused window returns to its original position and size, the outline can reappear before macOS finishes dismissing the overview. Wahoo pauses tiling during the overview so thumbnails do not change your layout.
+
+No configuration changes are required.
+
 ## 0.9.0
 
 [Download Wahoo 0.9.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.9.0) or upgrade with Homebrew. Quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

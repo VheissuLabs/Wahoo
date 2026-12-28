@@ -46,6 +46,37 @@ func trace(_ message: String) { print(message) }
   }
 
   static func testWorkspaceSwitch() {
+    let screen = CGRect(x: -1440, y: 0, width: 1440, height: 900)
+    let regions = [Region(display: "external", bounds: screen, area: screen.insetBy(dx: 8, dy: 40))]
+    func overview(_ owner: String, _ visible: Bool, _ frame: CGRect) -> Bool {
+      Inventory.isOverview(
+        [
+          kCGWindowOwnerName: owner, kCGWindowIsOnscreen: visible,
+          kCGWindowBounds: frame.dictionaryRepresentation,
+        ], screens: regions)
+    }
+    let focused = FocusTarget(ref: WindowRef(id: 1, pid: 2), frame: screen)
+    precondition(!focused.needsOverviewCheck(screen.offsetBy(dx: 120, dy: 0)))
+    precondition(focused.needsOverviewCheck(screen.offsetBy(dx: 0, dy: 1)))
+    precondition(focused.needsOverviewCheck(screen.insetBy(dx: 1, dy: 1)))
+    precondition(!focused.needsOverviewCheck(screen))
+    var motion = OverviewReturn(focused)
+    motion.observe(screen)
+    precondition(!motion.restored)
+    for _ in 0..<100 { motion.observe(screen.insetBy(dx: 30, dy: 30)) }
+    precondition(!motion.restored)
+    motion.observe(screen)
+    precondition(motion.restored)
+    motion.observe(screen.offsetBy(dx: 0, dy: 1))
+    precondition(!motion.restored)
+    motion.observe(screen)
+    precondition(motion.restored)
+    motion.observe(nil)
+    precondition(!motion.restored)
+    precondition(overview("Dock", true, screen))
+    precondition(!overview("Dock", false, screen))
+    precondition(!overview("Dock", true, regions[0].area))
+    precondition(!overview("Other", true, screen))
     let first = Desktop(id: 11, number: 1, display: 0, active: true, uuid: UUID())
     let last = Desktop(id: 91, number: 3, display: 0, active: false, uuid: UUID())
     let original = [first, last]

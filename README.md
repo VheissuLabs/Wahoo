@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.0/Wahoo-0.9.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.0/Wahoo-0.9.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.1/Wahoo-0.9.1.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.1/Wahoo-0.9.1.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,9 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.9.0](docs/changes.md#090)** · [Drag a tile to the top edge](#mouse-controls) to maximize it. Drag down to restore the split. Use [wildcard titles](#window-rules) to match changing window names.
+**[New in 0.9.1](docs/changes.md#091)** · The focus outline hides in Mission Control and returns as your window settles.
+
+[New in 0.9.0](docs/changes.md#090) · [Drag a tile to the top edge](#mouse-controls) to maximize it. Drag down to restore the split. Use [wildcard titles](#window-rules) to match changing window names.
 
 [New in 0.8.4](docs/changes.md#084) · Wahoo uses less CPU to check open windows and skips redundant work while you drag.
 
@@ -58,7 +60,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.0/Wahoo-0.9.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.0/Wahoo-0.9.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.1/Wahoo-0.9.1.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.9.1/Wahoo-0.9.1.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -190,6 +192,8 @@ With the default clockwise order, focus window 3 and press **Control–Option–
 The outline follows the focused window, including floating windows. Wahoo draws the outer border behind the window, so [suggestions and popups](docs/troubleshooting.md#a-popup-crosses-the-focus-outline) cover it naturally. Where a screen edge leaves too little room, the border moves inside the window. During a drag the outline marks the drop target. Release to return to the focused window. Pausing Wahoo hides both indicators.
 
 Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. The sample draws two example windows so you can see the result while Settings is in front. **Reset Color** restores the macOS accent color.
+
+During Mission Control, Wahoo pauses tiling and hides the outline. If the same window stays focused, its outline can return as soon as the window reaches its original position and size.
 
 Turn on **Hide when alone** to suppress the focus outline on a desktop with just one visible window. Both floating and tiled windows count. The drop target remains available.
 

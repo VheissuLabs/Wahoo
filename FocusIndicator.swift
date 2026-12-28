@@ -1,8 +1,28 @@
 import Cocoa
 
+// The Dock surface can linger after the window has finished animating.
+// Require actual displacement first, and revoke the preview on reversal.
+struct OverviewReturn {
+  let target: FocusTarget
+  private var displaced = false
+  private(set) var restored = false
+
+  init(_ target: FocusTarget) { self.target = target }
+
+  mutating func observe(_ frame: CGRect?) {
+    if let frame, target.needsOverviewCheck(frame) { displaced = true }
+    restored = displaced && frame == target.frame
+  }
+}
+
 struct FocusTarget: Equatable {
   let ref: WindowRef
   let frame: CGRect
+
+  // Horizontal translation alone is the ordinary Space swipe.
+  func needsOverviewCheck(_ visible: CGRect) -> Bool {
+    visible.size != frame.size || visible.minY != frame.minY
+  }
 
   static func frontPID() -> pid_t? {
     guard let app = NSWorkspace.shared.frontmostApplication, app.activationPolicy == .regular,

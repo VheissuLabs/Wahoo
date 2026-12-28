@@ -40,6 +40,14 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     panel.setOpacity(preferences.outlineOpacity)
     return panel
   }()
+  private var overviewReturn: OverviewReturn?
+  private var overviewVisible = false
+  private var overviewID: ID?
+  private var overviewGeneration = 0
+  private var overviewScreens = [Region]()
+  private var overviewTimer: Timer?
+  private var samplingOverview = false
+  private let overviewQueue = DispatchQueue(label: "com.vheissulabs.wahoo.overview")
   private var windowsWithNeighbors = Set<WindowRef>()
   private lazy var focusIndicator = FocusIndicator(panel: outline)
   private lazy var dropPreview = DropPreview(panel: outline)
@@ -376,6 +384,15 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     observers.append(
       NotificationCenter.default.addObserver(
+        forName: WindowEvents.overviewBegan, object: nil, queue: .main
+      ) {
+        [weak self] _ in
+        guard let self else { return }
+        self.overviewGeneration += 1
+        self.beginOverview(self.focusIndicator.current)
+      })
+    observers.append(
+      NotificationCenter.default.addObserver(
         forName: WindowEvents.changed, object: nil, queue: .main
       ) { [weak self] _ in
         self?.refreshFocus()
@@ -601,8 +618,19 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
+  private func beginOverview(_ target: FocusTarget?) {
+    if !overviewVisible {
+      overviewReturn = target.map(OverviewReturn.init)
+      overviewVisible = true
+      cancelDrag()
+    }
+  }
+
   private func refreshFocus() {
-    guard preferences.showFocusOutline, preferences.outlineOpacity > 0, tiler != nil, !paused,
+    let expected = overviewReturn?.target
+    guard !overviewVisible || overviewReturn?.restored == true, preferences.showFocusOutline,
+      preferences.outlineOpacity > 0,
+      tiler != nil, !paused,
       !needsAccess,
       !busy, !recovering, !topology.settling, NSApp.keyWindow == nil, desktopSessionAvailable()
     else {
@@ -614,10 +642,55 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard mouseDown == nil, pendingDrag == nil else { return }
     focusIndicator.update(
       color: preferences.outlineColor,
-      eligible: preferences.hideFocusWhenAlone ? windowsWithNeighbors : nil)
+      eligible: preferences.hideFocusWhenAlone ? windowsWithNeighbors : nil,
+      resolve: { pid in
+        guard let target = FocusTarget.resolve(pid), expected == nil || expected == target
+        else { return nil }
+        return target
+      })
+  }
+
+  private func sampleOverview() {
+    guard !samplingOverview, !paused, !needsAccess, !busy, !recovering,
+      mouseDown == nil, pendingDrag == nil, preferences.showFocusOutline,
+      preferences.outlineOpacity > 0
+    else { return }
+    let target = overviewReturn?.target ?? focusIndicator.current
+    guard overviewVisible || target != nil else { return }
+    let screens = overviewScreens
+    guard !screens.isEmpty else { return }
+    let id = overviewID
+    let generation = overviewGeneration
+    samplingOverview = true
+    overviewQueue.async {
+      let frame = target.flatMap { visibleFrame(of: $0.ref) }
+      let found = Inventory.overviewSample(id, target: target, frame: frame, screens: screens)
+      DispatchQueue.main.async {
+        self.samplingOverview = false
+        guard generation == self.overviewGeneration, self.overviewTimer != nil else { return }
+        if found != id || self.overviewVisible != (found != nil) {
+          self.overviewGeneration += 1
+          self.overviewID = found
+        }
+        if found != nil {
+          self.beginOverview(target)
+          let wasRestored = self.overviewReturn?.restored
+          self.overviewReturn?.observe(frame)
+          if wasRestored != self.overviewReturn?.restored { self.refreshFocus() }
+        } else if self.overviewVisible {
+          self.overviewVisible = false
+          self.overviewReturn = nil
+          self.refreshFocus()
+          self.schedule(delay: 0)
+        }
+      }
+    }
   }
 
   private func startWatching() {
+    overviewTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) {
+      [weak self] _ in self?.sampleOverview()
+    }
     windowEvents.watchRegularApps()
     timer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: true) { [weak self] _ in
       guard desktopSessionAvailable() else {
@@ -724,6 +797,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   private func stopWatching() {
+    overviewTimer?.invalidate()
+    overviewTimer = nil
     windowEvents.update([])
     timer?.invalidate()
     timer = nil
@@ -780,10 +855,13 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       let drag = self.pendingDrag
       self.forceScan = false
       self.pendingDrag = nil
+      self.overviewScreens = screens
+      let overviewGeneration = self.overviewGeneration
       self.scanRunning = true
       self.queue.async {
         let previous = service.lastInspection
         let error = service.scan(screens, force: force, drag: drag)
+        let overview = service.overviewID
         let inspected = previous != service.lastInspection
         let neighbors = inspected ? service.windowsWithNeighbors : nil
         let waiting = service.waitingDesktops
@@ -792,6 +870,19 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.async {
           self.scanRunning = false
           guard service === self.tiler, !self.paused, !self.needsAccess else { return }
+          guard self.overviewGeneration == overviewGeneration else {
+            if !self.overviewVisible { self.schedule(delay: 0) }
+            return
+          }
+          let returningFromOverview = self.overviewVisible && overview == nil
+          if overview != self.overviewID || returningFromOverview { self.overviewGeneration += 1 }
+          self.overviewID = overview
+          if overview != nil {
+            self.beginOverview(self.focusIndicator.current)
+            return
+          }
+          self.overviewVisible = false
+          self.overviewReturn = nil
           if error == nil, inspected || self.discoveryCheck == nil {
             self.retryDiscovery(found: found, missing: missing)
           }
@@ -808,7 +899,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
           } else if force && self.state.layoutCheck == .checking && !self.forceScan {
             self.state.layoutCheck = waiting.isEmpty ? .idle : .waiting
           }
-          if inspected || force || drag != nil { self.refreshFocus() }
+          if returningFromOverview || inspected || force || drag != nil { self.refreshFocus() }
           if self.forceScan { self.schedule() }
         }
       }

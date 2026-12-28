@@ -17,6 +17,7 @@ final class Tiler {
       }
     }
   }
+  private(set) var overviewID: ID?
   private(set) var lastInspection = Date.distantPast
   private var lastSnapshot: TileSnapshot?
   var windowsWithNeighbors: Set<WindowRef> { lastSnapshot?.windowsWithNeighbors ?? [] }
@@ -206,6 +207,12 @@ final class Tiler {
     }
     guard let inventory = Inventory(screens: screens, onlyPIDs: onlyPIDs) else {
       return "Waiting for desktops"
+    }
+    overviewID = onlyPIDs == nil ? inventory.overviewID : nil
+    if overviewID != nil {
+      // Never teach the layout or workspace memory a Mission Control thumbnail.
+      lastInventory = nil
+      return action == nil ? nil : "Exit Mission Control first"
     }
     if inventory.active.isEmpty && onlyPIDs == nil {
       deferred = DeferredLayouts()

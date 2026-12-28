@@ -14,11 +14,12 @@ func desktopSessionAvailable(
 // change notifications are delivered on AppKit's main run loop.
 final class WindowEvents {
   static let changed = Notification.Name("com.vheissulabs.wahoo.windowChanged")
+  static let overviewBegan = Notification.Name("com.vheissulabs.wahoo.overviewBegan")
   static let geometryChanged = Notification.Name("com.vheissulabs.wahoo.geometryChanged")
   private let registration = DispatchQueue(label: "com.vheissulabs.wahoo.observers", qos: .utility)
   private var observers = [Int32: AXObserver]()
 
-  func update(_ pids: Set<Int32>) {
+  func update(_ pids: Set<Int32>, dock: Int32? = nil) {
     registration.async {
       for pid in Set(self.observers.keys).subtracting(pids) {
         if let observer = self.observers.removeValue(forKey: pid) {
@@ -31,6 +32,12 @@ final class WindowEvents {
         let error = AXObserverCreate(
           pid,
           { _, _, event, _ in
+            if event as String == "AXExposeShowAllWindows"
+              || event as String == "AXExposeShowFrontWindows"
+            {
+              NotificationCenter.default.post(name: WindowEvents.overviewBegan, object: nil)
+              return
+            }
             // Moving or resizing can be a consequence of a layout pass.
             // Refresh the outline without feeding the change back into tiling.
             let geometry =
@@ -42,11 +49,17 @@ final class WindowEvents {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.12)
         var attached = false
-        for event in [
-          kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification,
-          kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
-          kAXUIElementDestroyedNotification, kAXMovedNotification, kAXResizedNotification,
-        ] {
+        // These Dock notifications are optional hints. Some macOS versions
+        // accept registration but do not send them, so the scan is authoritative.
+        let events =
+          pid == dock
+          ? ["AXExposeShowAllWindows", "AXExposeShowFrontWindows", "AXExposeExit"]
+          : [
+            kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification,
+            kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
+            kAXUIElementDestroyedNotification, kAXMovedNotification, kAXResizedNotification,
+          ]
+        for event in events {
           let code = AXObserverAddNotification(observer, app, event as CFString, nil)
           if code == .success { attached = true }
           if code == .cannotComplete || code == .apiDisabled { break }
@@ -62,7 +75,11 @@ final class WindowEvents {
     let pids = NSWorkspace.shared.runningApplications.filter {
       $0.activationPolicy == .regular && !$0.isTerminated && $0.processIdentifier > 0
     }.map(\.processIdentifier)
-    update(Set(pids))
+    let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+      .first?.processIdentifier
+    var observed = Set(pids)
+    if let dock, dock > 0 { observed.insert(dock) }
+    update(observed, dock: dock)
   }
 }
 
