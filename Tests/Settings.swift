@@ -1506,6 +1506,18 @@ func trace(_ message: String) { print(message) }
     focus.update(color: color, front: { nil })
     precondition(!overlay.isVisible)
     show(first)
+    // A swipe can reverse before the active Space changes. No notification
+    // or deferred refresh is available to repair a doubly translated ring.
+    let desktop = CGRect(x: 530, y: 234, width: 863, height: 490)
+    for shift: CGFloat in [-111, -768, 180, 0] {
+      let visible = desktop.offsetBy(dx: shift, dy: 0)
+      let corrected = FocusTarget.desktopFrame(visible, position: desktop.origin)
+      precondition(corrected.offsetBy(dx: shift, dy: 0) == visible)
+      precondition(FocusTarget.desktopFrame(visible, position: nil) == visible)
+      precondition(FocusTarget.desktopFrame(visible, position: visible.origin) == visible)
+      precondition(FocusTarget.desktopFrame(visible, position: CGPoint(x: 0, y: 0)) == visible)
+    }
+    print("Space swipe coordinates kept the focus outline aligned in both directions")
     // The AX call is already in progress when the drag takes the panel.
     let started = DispatchSemaphore(value: 0)
     let resume = DispatchSemaphore(value: 0)

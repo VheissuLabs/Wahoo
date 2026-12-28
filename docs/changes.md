@@ -4,6 +4,8 @@
 
 [Download Wahoo 0.9.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.9.0) or upgrade with Homebrew. Quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
 
+**Focus outlines stay aligned during desktop switches.** Wahoo now accounts for the horizontal slide when you swipe between Spaces, so the outline follows the window through the animation.
+
 **Match changing window titles.** Choose **Settings → Window Rules → Add Rule**, select an app and pick **Wildcard title**. A `*` matches any amount of text. For example, `Settings - *` matches General, Server and Terminal settings in Rex. Exact titles take priority over wildcard patterns, then app rules. Existing exact titles keep their literal asterisks.
 
 Rex Settings now floats by default as you switch panes. The Rex client stays tiled unless you override it.

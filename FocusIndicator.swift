@@ -11,6 +11,26 @@ struct FocusTarget: Equatable {
     return app.processIdentifier
   }
 
+  // During an interactive Space transition WindowServer includes the slide
+  // in the reported x coordinate. The outline is on the same Space and
+  // already receives that transform. AXPosition stays in desktop coordinates.
+  static func desktopFrame(_ visible: CGRect, position: CGPoint?) -> CGRect {
+    guard let position, position.x.isFinite, abs(position.y - visible.minY) <= 1,
+      abs(position.x - visible.minX) > 1
+    else { return visible }
+    var result = visible
+    result.origin.x = position.x
+    return result
+  }
+
+  private static func position(of window: AXUIElement) -> CGPoint? {
+    guard let value = read(window, "AXPosition"), CFGetTypeID(value) == AXValueGetTypeID()
+    else { return nil }
+    var point = CGPoint.zero
+    guard AXValueGetValue(value as! AXValue, .cgPoint, &point) else { return nil }
+    return point
+  }
+
   // Read just the key window, including floating windows. Never infer focus
   // from stacking order, a layout prediction or the cursor's position.
   static func resolve(_ pid: pid_t) -> Self? {
@@ -25,7 +45,7 @@ struct FocusTarget: Equatable {
       let spaces = nativeMembership(ref.id), spaces.count == 1,
       nativeDesktops().contains(where: { $0.id == spaces.first && $0.active && $0.ordinary })
     else { return nil }
-    return Self(ref: ref, frame: frame)
+    return Self(ref: ref, frame: desktopFrame(frame, position: position(of: window)))
   }
 }
 

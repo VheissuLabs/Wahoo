@@ -142,6 +142,8 @@ A separate read-only comparison on this Mac measured CPU time for inventory scan
 
 ## Evidence for 0.9.0
 
+During a keyboard-triggered Space transition, the Messages window and its outline maintained a five-point horizontal gap at every sampled frame where both were visible. Simulated tests also covered reversing a swipe and missing Accessibility coordinates.
+
 On Apple silicon with two displays, the live test moved disposable windows through Accessibility and supplied pointer coordinates for a top-edge drag and a downward drag. Both previews matched the final frames and the neighboring tile kept its position. The Settings probe toggled both options. These automated checks did not exercise a physical title bar double-click.
 
 ## A five-minute check
