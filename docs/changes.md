@@ -1,5 +1,11 @@
 # What changed in Wahoo
 
+## 0.10.4
+
+[Download Wahoo 0.10.4](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.4) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+Wahoo reclaims space macOS can leave reserved for an auto-hidden Dock. Tiles and outlines now use the same screen edge before your padding is applied.
+
 ## 0.10.3
 
 [Download Wahoo 0.10.3](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.3) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

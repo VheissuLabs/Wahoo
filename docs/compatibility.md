@@ -2,6 +2,10 @@
 
 Current builds target macOS 26 and later on Apple silicon and Intel. Earlier release notes below retain their original deployment targets. A successful build checks the target architecture and deployment version. Hardware reports help verify the private macOS interfaces Wahoo uses for Spaces and window IDs.
 
+## 0.10.4 Dock auto-hide
+
+On Apple silicon running macOS 27.4, macOS reserved 64 points for an auto-hidden Dock on the left. With 12 points of padding, the first tile started at 76 points. The patched build restored 12-point margins on both sides and kept the 10-point gap between tiles. Automated checks cover left, right and bottom placement, a visible Dock, safe insets and a secondary display with a negative origin.
+
 ## 0.10.3 focus outline
 
 On Apple silicon running macOS 27.4, the live outline test checked the stacking order around a disposable window with and without an attached suggestion panel. A screen-edge outline used one foreground panel when unobstructed. The exterior moved behind the window when the suggestion panel overlapped it. Rendering tests covered all 16 edge combinations at 1× and 2×. The Intel build was checked statically.

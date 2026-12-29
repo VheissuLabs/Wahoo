@@ -1,5 +1,44 @@
 import Cocoa
 
+// AppKit can retain a Dock-sized inset after the Dock hides. Keep the
+// work area stable even when the user briefly reveals an auto-hidden Dock.
+enum AutoHiddenDock: String {
+  case left, right, bottom
+
+  static var current: Self? {
+    let domain = "com.apple.dock" as CFString
+    guard CFPreferencesCopyAppValue("autohide" as CFString, domain) as? Bool == true
+    else { return nil }
+    let orientation = CFPreferencesCopyAppValue("orientation" as CFString, domain) as? String
+    return Self(rawValue: orientation ?? "bottom")
+  }
+
+  // AppKit coordinates, before converting to the tiler's top-left origin.
+  func reclaim(in visible: CGRect, screen: CGRect, safe: NSEdgeInsets) -> CGRect {
+    var result = visible
+    switch self {
+    case .left:
+      let gain = max(0, visible.minX - screen.minX - safe.left)
+      result.origin.x -= gain
+      result.size.width += gain
+    case .right:
+      result.size.width += max(0, screen.maxX - safe.right - visible.maxX)
+    case .bottom:
+      let gain = max(0, visible.minY - screen.minY - safe.bottom)
+      result.origin.y -= gain
+      result.size.height += gain
+    }
+    return result
+  }
+}
+
+extension NSScreen {
+  func workArea(dock: AutoHiddenDock?) -> CGRect {
+    let visible = visibleFrame
+    return dock?.reclaim(in: visible, screen: frame, safe: safeAreaInsets) ?? visible
+  }
+}
+
 struct Region: Equatable {
   let display: String
   let bounds: CGRect
@@ -11,6 +50,7 @@ struct Region: Equatable {
       CGRect(
         x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
     }
+    let dock = AutoHiddenDock.current
     return NSScreen.screens.compactMap { screen in
       guard
         let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32,
@@ -18,7 +58,7 @@ struct Region: Equatable {
       else { return nil }
       let display = CFUUIDCreateString(nil, uuid)! as String
       let pixel = screen.convertRectFromBacking(CGRect(x: 0, y: 0, width: 1, height: 1)).size
-      let area = padding.inset(convert(screen.visibleFrame), pointsPerPixel: pixel)
+      let area = padding.inset(convert(screen.workArea(dock: dock)), pointsPerPixel: pixel)
       return Region(
         display: display, bounds: convert(screen.frame), area: area)
     }

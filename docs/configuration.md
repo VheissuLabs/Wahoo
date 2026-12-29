@@ -151,7 +151,7 @@ Turning off a Wahoo shortcut frees it for other apps. A disabled action keeps it
 
 ## Window spacing
 
-In Wahoo 0.7.0 or later, open **Settings → Layout** and turn **Spacing** off to make tiles meet each other and the edges of the usable desktop. The menu bar and Dock still have room. Wahoo remembers your mode, gap and margins. Turning the switch back on restores them.
+In Wahoo 0.7.0 or later, open **Settings → Layout** and turn **Spacing** off to make tiles meet each other and the edges of the usable desktop. Wahoo leaves room for the menu bar and a permanently visible Dock. With Dock auto-hide enabled, tiles use that edge even when you briefly reveal the Dock. Wahoo remembers your mode, gap and margins. Turning the switch back on restores them.
 
 To turn spacing off from your dotfiles, add this field to your existing configuration.
 

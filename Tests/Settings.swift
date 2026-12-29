@@ -39,6 +39,7 @@ func trace(_ message: String) { print(message) }
     }
     try checkConfiguration()
     checkPreviews()
+    checkDockGeometry()
     checkSpacingGeometry()
     checkShortcutGroups()
     try checkPresets()
@@ -599,6 +600,32 @@ func trace(_ message: String) { print(message) }
     print(
       "Settings search, navigation, shortcut lookup and cancellation passed without editing preferences"
     )
+  }
+
+  @MainActor static func checkDockGeometry() {
+    let screen = CGRect(x: 0, y: 0, width: 3200, height: 1800)
+    let visible = CGRect(x: 64, y: 0, width: 3136, height: 1770)
+    let expected = CGRect(x: 0, y: 0, width: 3200, height: 1770)
+    let zero = NSEdgeInsets()
+    let restored = AutoHiddenDock.left.reclaim(in: visible, screen: screen, safe: zero)
+    precondition(restored == expected)
+    precondition(AutoHiddenDock.left.reclaim(in: restored, screen: screen, safe: zero) == restored)
+    precondition(AutoHiddenDock.right.reclaim(in: visible, screen: screen, safe: zero) == visible)
+    precondition(AutoHiddenDock.bottom.reclaim(in: visible, screen: screen, safe: zero) == visible)
+    let other = CGRect(x: -1600, y: -200, width: 1600, height: 1000)
+    let inset = CGRect(x: -1590, y: -140, width: 1530, height: 910)
+    let safe = NSEdgeInsets(top: 30, left: 10, bottom: 12, right: 4)
+    precondition(AutoHiddenDock.left.reclaim(in: inset, screen: other, safe: safe) == inset)
+    precondition(
+      AutoHiddenDock.right.reclaim(in: inset, screen: other, safe: safe)
+        == CGRect(x: -1590, y: -140, width: 1586, height: 910))
+    precondition(
+      AutoHiddenDock.bottom.reclaim(in: inset, screen: other, safe: safe)
+        == CGRect(x: -1590, y: -188, width: 1530, height: 958))
+    for display in NSScreen.screens {
+      precondition(display.workArea(dock: nil) == display.visibleFrame)
+    }
+    print("Hidden Dock edges, safe insets, menu bar and visible Dock geometry passed")
   }
 
   // Apply each change to the same two tiles and a floating window, keeping
@@ -1498,9 +1525,10 @@ func trace(_ message: String) { print(message) }
     // Reuse the same outline across three clipped edges, an ordinary
     // window, a drag and cancellation. Inward strips must never linger.
     let screen = NSScreen.screens[0]
+    let work = screen.workArea(dock: AutoHiddenDock.current)
     let edge = CGRect(
-      x: screen.visibleFrame.minX, y: screen.frame.maxY - screen.visibleFrame.maxY,
-      width: screen.visibleFrame.width, height: 236)
+      x: work.minX, y: screen.frame.maxY - work.maxY,
+      width: work.width, height: 236)
     func showEdge() {
       overlay.show(around: edge, color: color, focused: first.ref)
       precondition(overlay.isVisible && overlay.edgePanels.allSatisfy { !$0.isVisible })
@@ -1510,7 +1538,7 @@ func trace(_ message: String) { print(message) }
         overlay.frame
           == WindowOutline.bounds(
             for: edge, primaryTop: screen.frame.maxY,
-            visible: [screen.visibleFrame]))
+            visible: [work]))
     }
     showEdge()
     focus.cancel()

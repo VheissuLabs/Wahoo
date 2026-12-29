@@ -149,8 +149,10 @@ final class WindowOutline: OutlinePanel {
 
   func show(around tile: CGRect, color: NSColor, focused owner: WindowRef? = nil) {
     let screens = NSScreen.screens
+    let dock = AutoHiddenDock.current
     guard let top = screens.first?.frame.maxY,
-      let box = Self.bounds(for: tile, primaryTop: top, visible: screens.map(\.visibleFrame))
+      let box = Self.bounds(
+        for: tile, primaryTop: top, visible: screens.map { $0.workArea(dock: dock) })
     else {
       orderOut(nil)
       return
