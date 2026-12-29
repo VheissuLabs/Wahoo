@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.10.5
+
+[Download Wahoo 0.10.5](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.5) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+Wahoo keeps tiling the active desktop when an app leaves an unreadable offscreen window behind after you close its last visible window. Wahoo still waits for details about visible windows and checks inactive desktops separately. No settings changes are needed.
+
+Thanks to [Emmett Naughton](https://github.com/enaughton) for [#2](https://github.com/VheissuLabs/Wahoo/pull/2).
+
 ## 0.10.4
 
 [Download Wahoo 0.10.4](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.4) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
