@@ -569,16 +569,22 @@ func trace(_ message: String) { print(message) }
     check([visible, hidden], [first], [])
     check([], [first], [])
     check([hidden], [second], [first])
-    check([visible, row(2, false, 18)], [first], [first])
+    // A different app has closed its last window, leaving only a surface.
+    check([visible, row(2, false, 18)], [first], [])
+    precondition(coverage.missingVisible.isEmpty && coverage.missingApps.isEmpty)
+    check([row(2, false, 18)], [second], [first])
+    check([row(2, true, 18)], [first], [first])
+    check([row(2, true, 18)], [first], [], [2])
+    check([hidden], [first], [], [])
     var rules = Rules()
     let editor = WindowName(app: hidden.app, bundle: hidden.bundle, title: "Project")
     rules.set(.float, for: editor, byTitle: false)
-    func blocked(_ row: WindowRow) -> Bool {
-      coverage.incomplete(rows: [row], active: [first], inspected: [], rules: rules).contains(first)
+    func blocked(_ row: WindowRow, active: Set<BoardKey>) -> Bool {
+      coverage.incomplete(rows: [row], active: active, inspected: [], rules: rules).contains(first)
     }
-    precondition(!blocked(hidden) && blocked(visible))
+    precondition(!blocked(hidden, active: [second]) && blocked(visible, active: [first]))
     rules.set(.tile, for: editor, byTitle: true)
-    precondition(blocked(hidden))
+    precondition(blocked(hidden, active: [second]))
     print("Hidden panels, inactive tiles, missing owners, ID reuse and Space changes passed")
   }
 
