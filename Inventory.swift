@@ -116,8 +116,13 @@ struct WindowCoverage {
             })))
       {
         next[row.ref] = row.board
+      } else if !row.visible && active.contains(row.board) {
+        // Closing the last window can leave an offscreen surface with no
+        // AX sibling. Skip it for this scan only. On an inactive Space,
+        // offscreen status alone cannot distinguish a panel from a tile.
+        continue
       } else {
-        // An unseen window can be skipped only when its app always floats.
+        // An unseen window on an inactive Space can be skipped if its app always floats.
         // A title-specific tile exception still needs inspection.
         if !row.visible {
           let name = WindowName(app: row.app, bundle: row.bundle, title: "")
