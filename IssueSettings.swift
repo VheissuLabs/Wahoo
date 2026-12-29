@@ -55,6 +55,14 @@ struct IssueDetails: View {
               model.requestAccess?()
             }.buttonStyle(.borderedProminent).accessibilityIdentifier("issue.access")
           }
+        } else if issue == .overview {
+          Text(
+            "Wahoo has detected Mission Control for at least 30 seconds. Tiling pauses while macOS shows window thumbnails."
+          )
+          Text(
+            "Exit Mission Control to resume tiling. If it’s already closed, check the last scan in General → Diagnostics → View Summary."
+          )
+          .font(.callout).foregroundStyle(.secondary)
         } else if issue == .layout {
           VStack(alignment: .leading, spacing: 4) {
             ForEach(model.waitingDesktops, id: \.number) { desktop in

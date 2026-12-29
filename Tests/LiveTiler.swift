@@ -71,7 +71,9 @@ private final class FixtureWindow: NSWindow {
           limited = false
           window.minSize = NSSize(width: 160, height: 96)
           window.title = "Flexible width"
-        } else if window.title != "Settings — Example" {
+        } else if window.title != "Settings — Example"
+          && !CommandLine.arguments.contains("--outline")
+        {
           window.title = "Settings — Example"
         } else if let popup = suggestion {
           window.removeChildWindow(popup)
@@ -106,7 +108,27 @@ private final class FixtureWindow: NSWindow {
       return
     }
     do {
-      if CommandLine.arguments.contains("--workspace-memory")
+      if CommandLine.arguments.contains("--outline") {
+        let fixture = try Fixture()
+        defer { fixture.stop() }
+        guard waitUntil({ visibleFrame(of: fixture.ref) != nil }),
+          let frame = visibleFrame(of: fixture.ref)
+        else {
+          throw Failure.test("No visible fixture")
+        }
+        let panel = WindowOutline()
+        panel.alphaValue = 0
+        let focus = FocusIndicator(panel: panel)
+        defer {
+          focus.cancel()
+          panel.close()
+        }
+        let target = FocusTarget(ref: fixture.ref, frame: frame)
+        focus.update(color: .systemBlue, front: { fixture.ref.pid }, resolve: { _ in target })
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.12))
+        try checkOutlineOrder(fixture, panel: panel, focus: focus, focused: target)
+        print("Live clipped and ordinary focus rings passed with and without an attached popup")
+      } else if CommandLine.arguments.contains("--workspace-memory")
         || CommandLine.arguments.contains("--workspace-follow")
       {
         try testWorkspaceMemory(follow: CommandLine.arguments.contains("--workspace-follow"))
@@ -138,6 +160,7 @@ private final class FixtureWindow: NSWindow {
       if lateAX { child.arguments?.append("--late-ax") }
       if foreground { child.arguments?.append("--foreground") }
       if wideMinimum { child.arguments?.append("--wide-minimum") }
+      if CommandLine.arguments.contains("--outline") { child.arguments?.append("--outline") }
       child.standardOutput = pipe
       try child.run()
       let output = pipe.fileHandleForReading.availableData
@@ -421,6 +444,66 @@ private final class FixtureWindow: NSWindow {
       return
     }
     throw Failure.test("A prior oversized window overlapped the other tile")
+  }
+
+  static func checkOutlineOrder(
+    _ a: Fixture, panel: WindowOutline, focus: FocusIndicator, focused: FocusTarget
+  ) throws {
+    let originalA = focused.frame
+    // Ask WindowServer for the real front-to-back order across two
+    // processes. Ordering above a parent also jumps above its children.
+    panel.alphaValue = 0.01
+    func stacking() -> [String] {
+      let rows =
+        CGWindowListCopyWindowInfo(
+          [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+      return (rows ?? []).compactMap { row in
+        guard let id = row[kCGWindowNumber as String] as? ID else { return nil }
+        if id == ID(panel.windowNumber) { return "ring" }
+        if id == a.ref.id { return "owner" }
+        if row[kCGWindowOwnerPID as String] as? pid_t == a.ref.pid,
+          let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+          CGRect(dictionaryRepresentation: bounds)?.size == CGSize(width: 164, height: 26)
+        {
+          return "popup"
+        }
+        return nil
+      }
+    }
+    for showing in [true, false] {
+      try requireTest(
+        a.process.isRunning && kill(a.ref.pid, SIGUSR2) == 0, "Popup fixture stopped")
+      let expected = showing ? ["popup", "owner", "ring"] : ["owner", "ring"]
+      try requireTest(
+        waitUntil { stacking() == expected },
+        "Unexpected outline order as the child changed: \(stacking())")
+      panel.show(around: originalA, color: .systemBlue, focused: a.ref)
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.06))
+      try requireTest(
+        stacking() == expected && focus.current == focused && panel.isVisible
+          && !panel.isKeyWindow && panel.ignoresMouseEvents,
+        "Reordering the outline covered the accessory panel: \(stacking())")
+      // Extend only the outline to the top of the display, keeping
+      // the fixture's bottom edge aligned with its suggestion panel.
+      let top = NSScreen.screens[0].frame.maxY - NSScreen.screens[0].visibleFrame.maxY
+      let flush = CGRect(
+        x: originalA.minX, y: top, width: originalA.width,
+        height: originalA.maxY - top)
+      panel.show(around: flush, color: .systemBlue, focused: a.ref)
+      let expectedEdge = showing ? expected : ["ring", "owner"]
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.06))
+      try requireTest(
+        waitUntil { stacking() == expectedEdge },
+        "Clipped focus ring order: \(stacking())")
+      try requireTest(
+        panel.edgePanels.filter(\.isVisible).count == (showing ? 1 : 0),
+        "Unexpected split in clipped outline")
+      panel.show(around: originalA, color: .systemBlue, focused: a.ref)
+      RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.06))
+      try requireTest(
+        waitUntil { stacking() == expected } && panel.edgePanels.allSatisfy { !$0.isVisible },
+        "Front strip remained after returning to an ordinary outline")
+    }
   }
 
   static func test() throws {
@@ -732,40 +815,7 @@ private final class FixtureWindow: NSWindow {
           focus.update(color: .systemBlue, front: { a.ref.pid }, resolve: { _ in focused })
           RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.12))
           try requireTest(focus.current == focused && panel.isVisible, "Fixture focus ring missing")
-          // Ask WindowServer for the real front-to-back order across two
-          // processes. Ordering above a parent also jumps above its children.
-          panel.alphaValue = 0.01
-          func stacking() -> [String] {
-            let rows =
-              CGWindowListCopyWindowInfo(
-                [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-            return (rows ?? []).compactMap { row in
-              guard let id = row[kCGWindowNumber as String] as? ID else { return nil }
-              if id == ID(panel.windowNumber) { return "ring" }
-              if id == a.ref.id { return "owner" }
-              if row[kCGWindowOwnerPID as String] as? pid_t == a.ref.pid,
-                let bounds = row[kCGWindowBounds as String] as? NSDictionary,
-                CGRect(dictionaryRepresentation: bounds)?.size == CGSize(width: 164, height: 26)
-              {
-                return "popup"
-              }
-              return nil
-            }
-          }
-          for showing in [true, false] {
-            try requireTest(
-              a.process.isRunning && kill(a.ref.pid, SIGUSR2) == 0, "Popup fixture stopped")
-            let expected = showing ? ["popup", "owner", "ring"] : ["owner", "ring"]
-            try requireTest(
-              waitUntil { stacking() == expected },
-              "Unexpected outline order as the child changed: \(stacking())")
-            panel.show(around: originalA, color: .systemBlue, focused: a.ref.id)
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.06))
-            try requireTest(
-              stacking() == expected && focus.current == focused && panel.isVisible
-                && !panel.isKeyWindow && panel.ignoresMouseEvents,
-              "Reordering the outline covered the accessory panel: \(stacking())")
-          }
+          try checkOutlineOrder(a, panel: panel, focus: focus, focused: focused)
           panel.alphaValue = 0
           _ = try settled(a.ref, at: originalA)
           _ = try settled(b.ref, at: originalB)

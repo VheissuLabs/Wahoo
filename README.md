@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.2/Wahoo-0.10.2.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.2/Wahoo-0.10.2.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.3/Wahoo-0.10.3.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.3/Wahoo-0.10.3.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[Fixed in 0.10.2](docs/changes.md#0102)** · Wahoo now ignores an idle Dock window that could keep tiling paused on macOS 27.
+**[Fixed in 0.10.3](docs/changes.md#0103)** · The focus outline keeps an even color around screen-edge corners. Wahoo also warns if Mission Control stays active for 30 seconds.
 
 [New in 0.10.0](docs/changes.md#0100) · [Scroll](#scroll) through horizontal columns or give each window the full work area.
 
@@ -64,7 +64,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.2/Wahoo-0.10.2.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.2/Wahoo-0.10.2.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.3/Wahoo-0.10.3.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.3/Wahoo-0.10.3.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -202,7 +202,7 @@ With the default clockwise order, focus window 3 and press **Control–Option–
 
 ### Outlines
 
-The outline follows the focused window, including floating windows. Wahoo draws the outer border behind the window, so [suggestions and popups](docs/troubleshooting.md#a-popup-crosses-the-focus-outline) cover it naturally. Where a screen edge leaves too little room, the border moves inside the window. During a drag the outline marks the drop target. Release to return to the focused window. Pausing Wahoo hides both indicators.
+The outline follows the focused window, including floating windows. At a screen edge, Wahoo draws the ring above the window shadow to keep the color even. It leaves room for [suggestions and popups](docs/troubleshooting.md#a-popup-crosses-the-focus-outline). During a drag the outline marks the drop target. Release to return to the focused window. Pausing Wahoo hides both indicators.
 
 Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. The sample draws two example windows so you can see the result while Settings is in front. **Reset Color** restores the macOS accent color.
 

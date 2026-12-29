@@ -31,7 +31,15 @@ XDG_CONFIG_HOME="$test_config" ./Wahoo.app/Contents/MacOS/Wahoo
 
 This separates `config.json` only. The app still acts on real windows and shares the Mac’s login and permission settings. Avoid changing login registration while testing. Quit the development copy before reopening the one in Applications.
 
+### Replay a synthetic tiling scenario
+
+Run `make replay < Tests/Diagnostics/idle-dock.json` to check a simulated desktop against Wahoo’s Mission Control detector. Replay runs entirely in the test executable, before AppKit starts. It uses synthetic window data and never moves real windows.
+
+For a new regression, create a fictional fixture in `Tests/Diagnostics` and add its expected outcome to `DiagnosticReplay.check()`. Both `make test-controls` and `make test` run the scenarios.
+
 ### Optional live checks
+
+Run `make test-outline` on an ordinary desktop to check the focus ring with and without an attached panel. It uses one disposable window.
 
 The Settings probe and live tiler checks need Accessibility permission for the test host. Leave the Mac unlocked and the mouse button released. The tests use their own windows. Avoid changing Spaces during the run.
 

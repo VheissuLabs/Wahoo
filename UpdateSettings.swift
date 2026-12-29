@@ -3,6 +3,8 @@ import SwiftUI
 enum Installation: String {
   case development, homebrew, direct
 
+  var quitTitle: String { self == .development ? "Quit Wahoo Dev" : "Quit Wahoo" }
+
   static let current: Installation = {
     let bundle = Bundle.main
     let local =

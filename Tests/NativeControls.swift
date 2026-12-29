@@ -4,6 +4,17 @@ func trace(_ message: String) { print(message) }
 
 @main enum NativeControls {
   @MainActor static func main() throws {
+    if CommandLine.arguments.dropFirst().first == "--replay" {
+      do {
+        let data = FileHandle.standardInput.readData(ofLength: 262145)
+        let scenario = try DiagnosticReplay.decode(data)
+        print("Replay · \(DiagnosticReplay.replay(scenario))")
+      } catch {
+        print("Cannot replay synthetic scenario (\(error))")
+        exit(2)
+      }
+      return
+    }
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
@@ -15,6 +26,7 @@ func trace(_ message: String) { print(message) }
       let folder = URL(fileURLWithPath: CommandLine.arguments[2])
       exit(try ManagerLock(in: folder) == nil ? 0 : 1)
     }
+    try DiagnosticReplay.check()
     try testInstance()
     precondition(!desktopSessionAvailable(nil))
     precondition(!desktopSessionAvailable(["CGSSessionScreenIsLocked": true]))
@@ -728,6 +740,9 @@ func trace(_ message: String) { print(message) }
   static func testMenu() {
     let controls = Controls()
     let menu = NSMenu()
+    precondition(Installation.development.quitTitle == "Quit Wahoo Dev")
+    precondition(Installation.direct.quitTitle == "Quit Wahoo")
+    precondition(Installation.homebrew.quitTitle == "Quit Wahoo")
     var timings = [Double]()
     for _ in 0..<12 {
       let start = ProcessInfo.processInfo.systemUptime
@@ -739,7 +754,7 @@ func trace(_ message: String) { print(message) }
       precondition(
         selected.count == 1 && selected[0].title == controls.state.preferences.layout.rawValue)
       precondition(menu.item(withTitle: "Settings…")?.keyEquivalent == "")
-      precondition(menu.item(withTitle: "Quit Wahoo")?.keyEquivalent == "")
+      precondition(menu.item(withTitle: Installation.current.quitTitle)?.keyEquivalent == "")
       precondition(menu.items[1].title == "Move focused window to")
       precondition(!menu.items[0].isSeparatorItem)
       controls.menuDidClose(menu)

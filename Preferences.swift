@@ -204,18 +204,40 @@ final class SettingsModel: ObservableObject {
   @Published var rulesReadable = true
   @Published var paused = false
   @Published var needsAccess = false
-  var scanReport = Tiler.ScanReport.pending
+  private(set) var scanReport = Tiler.ScanReport.pending
+  @Published private(set) var prolongedOverview = false
+  private var overviewSince: TimeInterval?
+  private var lastDetection: TimeInterval?
+
+  // Count consecutive observations only. Sleep, session changes and a long
+  // gap between scans are not evidence of a stuck overview.
+  func recordScan(
+    _ scan: Tiler.ScanReport, now: TimeInterval = ProcessInfo.processInfo.systemUptime
+  ) {
+    scanReport = scan
+    if scan == .overview && !paused && !needsAccess {
+      if let lastDetection, now - lastDetection > 5 { overviewSince = nil }
+      overviewSince = overviewSince ?? now
+      lastDetection = now
+    } else {
+      overviewSince = nil
+      lastDetection = nil
+    }
+    let warning = overviewSince.map { now - $0 >= 30 } ?? false
+    if warning != prolongedOverview { prolongedOverview = warning }
+  }
   @Published var waitingDesktops = [DeferredLayouts.Desktop]()
   enum LayoutCheck { case idle, checking, waiting }
   @Published var layoutCheck: LayoutCheck = .idle
   var checkLayout: (() -> Void)?
   @Published var showingIssue = false
   enum Issue {
-    case accessibility, configuration, layout
+    case accessibility, configuration, overview, layout
     var label: String {
       switch self {
       case .accessibility: "Accessibility"
       case .configuration: "Config error"
+      case .overview: "Mission Control"
       case .layout: "Check layout"
       }
     }
@@ -223,6 +245,7 @@ final class SettingsModel: ObservableObject {
       switch self {
       case .accessibility: "Accessibility access required"
       case .configuration: "Check config.json"
+      case .overview: "Mission Control still detected"
       case .layout: DeferredLayouts.message
       }
     }
@@ -230,6 +253,7 @@ final class SettingsModel: ObservableObject {
   var issue: Issue? {
     if needsAccess { return .accessibility }
     if !rulesReadable || configError != nil { return .configuration }
+    if !paused && prolongedOverview { return .overview }
     if !paused && !waitingDesktops.isEmpty { return .layout }
     return nil
   }

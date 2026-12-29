@@ -12,9 +12,15 @@ Use a native terminal for routine testing. Run the app on the host architecture 
 
 ```sh
 make test test-actions
-make test-settings-live test-live test-tiler test-primary test-memory-live
+make test-settings-live test-live test-outline test-tiler test-primary test-memory-live
 xcrun swift-format lint --strict *.swift Tests/*.swift Tools/*.swift
 ```
+
+### Optional clean guest check
+
+Run `make guest-smoke` on the host. Copy `.cache/WahooGuestSmoke.zip` and the release candidate into an existing clean, single-display macOS 26 or 27 guest. Install Wahoo, approve its Accessibility access in the guest and leave the default Pinwheel settings in place. Close other windows. Unzip and launch **WahooGuestSmoke** in the guest.
+
+The helper creates two overlapping windows, adds a third and closes it. Each stage must settle into nonoverlapping tiles covering at least 80% of the usable display within 12 seconds. It checks its own windows without Accessibility access. Record the result and macOS version. On failure, reproduce with two regular windows and copy the support summary. For automation, run the helper executable with `--quiet` on an empty guest desktop and check its exit status. The host suite tests only the geometry checks.
 
 For updated screenshots, run `mkdir -p .cache/previews && .cache/settings-tests .cache/previews` from the project root after `make test`. This renders the Settings panes in both appearances using the test model. Review the screenshots for personal data, legibility and clipping before replacing the matching images in `docs/`. The filenames in `docs/` use lowercase letters.
 

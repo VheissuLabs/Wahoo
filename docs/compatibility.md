@@ -2,6 +2,10 @@
 
 Current builds target macOS 26 and later on Apple silicon and Intel. Earlier release notes below retain their original deployment targets. A successful build checks the target architecture and deployment version. Hardware reports help verify the private macOS interfaces Wahoo uses for Spaces and window IDs.
 
+## 0.10.3 focus outline
+
+On Apple silicon running macOS 27.4, the live outline test checked the stacking order around a disposable window with and without an attached suggestion panel. A screen-edge outline used one foreground panel when unobstructed. The exterior moved behind the window when the suggestion panel overlapped it. Rendering tests covered all 16 edge combinations at 1× and 2×. The Intel build was checked statically.
+
 ## Mission Control detection after 0.10.1
 
 On macOS 27.3.1, a user reported that 0.10.1 showed “Last scan · Mission Control detected” on an ordinary desktop. That build treated a display-sized Dock window at layer 20 as Mission Control on macOS 27. The updated detector ignores that window on all versions.

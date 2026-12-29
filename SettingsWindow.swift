@@ -143,7 +143,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, NSMen
     wahoo.addItem(
       withTitle: "Hide Wahoo", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
     wahoo.addItem(
-      withTitle: "Quit Wahoo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+      withTitle: Installation.current.quitTitle, action: #selector(NSApplication.terminate(_:)),
+      keyEquivalent: "q")
     submenu("File").addItem(
       withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
     let edit = submenu("Edit")

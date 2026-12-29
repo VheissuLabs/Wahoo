@@ -26,7 +26,7 @@ endif
 	Tools/raycast.sh "$(app)"
 	@codesign --force --timestamp=none --sign "$(signing_identity)" $(app)
 layoutSources=Strip.swift Layout.swift PrimaryPane.swift Rules.swift TileEngine.swift WorkspaceLayout.swift Spaces.swift DisplayChanges.swift DisplayMove.swift
-test: Bridge.o test-controls test-settings test-universal test-memory
+test: Bridge.o test-controls test-settings test-universal test-memory test-guest-geometry
 	mkdir -p .cache
 	swiftc $(flags) $(layoutSources) Tests/PrimaryLayouts.swift Tests/main.swift -o .tests
 	./.tests
@@ -59,7 +59,9 @@ $(livebin): $(engine) Bridge.o Bridge.h Info.plist Tests/LiveTiler.swift Tests/L
 	sed -e 's/Wahoo/LiveTiler/g' -e 's/com.vheissulabs.wahoo/com.vheissulabs.livetiler/g' Info.plist > $(liveapp)/Info.plist
 	swiftc $(flags) -import-objc-header Bridge.h $(engine) Tests/LiveTiler.swift Tests/LiveWorkspace.swift Bridge.o -o $@
 
-.PHONY: test-tiler test-primary test-memory-live test-memory-follow-live
+.PHONY: test-outline test-tiler test-primary test-memory-live test-memory-follow-live
+test-outline: $(livebin)
+	$(livebin) --outline
 test-tiler: $(livebin)
 	$(livebin)
 test-primary: $(livebin)
@@ -70,12 +72,16 @@ test-memory-live: $(livebin)
 test-memory-follow-live: $(livebin)
 	$(livebin) --workspace-follow
 
+.PHONY: replay
+replay: .cache/native-controls
+	@.cache/native-controls --replay
+
 .PHONY: test-controls
 test-controls: .cache/native-controls
 	.cache/native-controls
-.cache/native-controls: $(core) Controls.swift Bridge.h Bridge.o Tests/NativeControls.swift Tests/RaycastTests.swift Makefile
+.cache/native-controls: $(core) Controls.swift Bridge.h Bridge.o Tests/NativeControls.swift Tests/DiagnosticReplay.swift Tests/RaycastTests.swift Makefile
 	mkdir -p .cache
-	swiftc $(flags) -import-objc-header Bridge.h $(core) Controls.swift Tests/NativeControls.swift Tests/RaycastTests.swift Bridge.o -o $@
+	swiftc $(flags) -import-objc-header Bridge.h $(core) Controls.swift Tests/NativeControls.swift Tests/DiagnosticReplay.swift Tests/RaycastTests.swift Bridge.o -o $@
 
 .PHONY: test-actions
 test-actions: $(bin) .cache/native-controls
@@ -125,3 +131,16 @@ scroll-app: .cache/scroll-demo .cache/Wahoo.icns Tools/Scroll/Info.plist
 .PHONY: test-scroll-live
 test-scroll-live: $(livebin)
 	$(livebin) --scroll
+
+# Transfer the resulting ZIP into a clean guest. Never run it automatically on the host.
+.PHONY: guest-smoke test-guest-geometry
+test-guest-geometry: .cache/WahooGuestSmoke.zip
+	.cache/WahooGuestSmoke.app/Contents/MacOS/WahooGuestSmoke --self-test
+guest-smoke: .cache/WahooGuestSmoke.zip
+.cache/WahooGuestSmoke.zip: Tests/GuestSmoke.swift Makefile Info.plist
+	mkdir -p .cache/WahooGuestSmoke.app/Contents/MacOS
+	printf '%s\n' '{ CFBundleExecutable = WahooGuestSmoke; CFBundleIdentifier = "local.wahoo.guest-smoke"; CFBundlePackageType = APPL; }' > .cache/WahooGuestSmoke.app/Contents/Info.plist
+	plutil -convert xml1 .cache/WahooGuestSmoke.app/Contents/Info.plist
+	swiftc $(flags) -parse-as-library Tests/GuestSmoke.swift -o .cache/WahooGuestSmoke.app/Contents/MacOS/WahooGuestSmoke
+	codesign --force --sign - .cache/WahooGuestSmoke.app
+	ditto -c -k --keepParent .cache/WahooGuestSmoke.app $@

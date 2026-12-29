@@ -99,12 +99,35 @@ final class WindowOutline: OutlinePanel {
     return outer.intersection(screen)
   }
 
-  // AppKit orders a parent and its child panels as a group. Putting a
-  // normal-level outline just above the parent can cover its suggestions.
-  // Keep the exterior behind the group. Only where the display forces
-  // the stroke inside the window do we need a strip in front.
-  static func layers(outer: CGRect, visible box: CGRect) -> (back: CGRect?, front: [CGRect]) {
+  // Only check on a clipped focus redraw. Ordering above the owner also
+  // jumps above its attached panels. WindowServer reports these front to back
+  // in the same top-left coordinates as the tile.
+  private static func overlapsPanel(_ owner: WindowRef, tile: CGRect) -> Bool {
+    guard
+      let rows = CGWindowListCopyWindowInfo(
+        [.optionOnScreenAboveWindow, .excludeDesktopElements], owner.id) as? [NSDictionary]
+    else { return true }
+    let outer = tile.insetBy(dx: -outset, dy: -outset)
+    let inner = tile.insetBy(dx: OutlineView.radius, dy: OutlineView.radius)
+    return rows.contains { row in
+      guard row[kCGWindowOwnerPID] as? Int32 == owner.pid,
+        row[kCGWindowLayer] as? Int == 0,
+        (row[kCGWindowAlpha] as? Double ?? 1) > 0,
+        let data = row[kCGWindowBounds] as? NSDictionary,
+        let frame = CGRect(dictionaryRepresentation: data)
+      else { return false }
+      return frame.intersects(outer) && !inner.contains(frame)
+    }
+  }
+
+  // A split at the end of a corner leaves only the straight side under
+  // the owner's shadow. Keep the entire clipped ring in front unless an
+  // attached panel needs the exterior stroke behind it.
+  static func layers(outer: CGRect, visible box: CGRect, overlapsPanel: Bool) -> (
+    back: CGRect?, front: [CGRect]
+  ) {
     guard box != outer else { return (box, []) }
+    guard overlapsPanel else { return (nil, [box]) }
     let corner = OutlineView.radius + OutlineView.halfStroke
     var edges = [CGRectEdge]()
     if box.minX > outer.minX { edges.append(.minXEdge) }
@@ -124,7 +147,7 @@ final class WindowOutline: OutlinePanel {
     return (back, front)
   }
 
-  func show(around tile: CGRect, color: NSColor, focused owner: ID? = nil) {
+  func show(around tile: CGRect, color: NSColor, focused owner: WindowRef? = nil) {
     let screens = NSScreen.screens
     guard let top = screens.first?.frame.maxY,
       let box = Self.bounds(for: tile, primaryTop: top, visible: screens.map(\.visibleFrame))
@@ -140,10 +163,13 @@ final class WindowOutline: OutlinePanel {
       return
     }
 
-    let parts = Self.layers(outer: Self.outerFrame(for: tile, primaryTop: top), visible: box)
+    let outer = Self.outerFrame(for: tile, primaryTop: top)
+    let parts = Self.layers(
+      outer: outer, visible: box,
+      overlapsPanel: box != outer && Self.overlapsPanel(owner, tile: tile))
     level = .normal
     draw(parts.back ?? box, of: box, color: color)
-    order(parts.back == nil ? .above : .below, relativeTo: Int(owner))
+    order(parts.back == nil ? .above : .below, relativeTo: Int(owner.id))
     let strips = parts.back == nil ? [] : parts.front
     while edgePanels.count < strips.count { edgePanels.append(OutlinePanel()) }
     for (index, panel) in edgePanels.enumerated() {
@@ -153,7 +179,7 @@ final class WindowOutline: OutlinePanel {
       }
       panel.alphaValue = alphaValue
       panel.draw(strips[index], of: box, color: color)
-      panel.order(.above, relativeTo: Int(owner))
+      panel.order(.above, relativeTo: Int(owner.id))
     }
   }
 }

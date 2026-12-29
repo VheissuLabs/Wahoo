@@ -123,7 +123,7 @@ final class FocusIndicator {
           return
         }
         self.current = target
-        self.panel.show(around: target.frame, color: color, focused: target.ref.id)
+        self.panel.show(around: target.frame, color: color, focused: target.ref)
       }
     }
     lookup = job

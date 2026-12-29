@@ -58,7 +58,7 @@ Wahoo follows successful moves. If you are using Raycast, also check **Settings 
 
 **A gap extends past a rounded suggestion bar.** Versions 0.3.2 through 0.8.1 cut a rectangle out of the border to make room for small popups. That rectangle could include transparent margins around a bar.
 
-Starting in [0.8.2](changes.md#082), the outer border sits behind the focused window and its attached panels. macOS draws their rounded corners and shadows over the border. A translucent panel may let some color show through. When a window touches the screen edge, Wahoo draws that part of the border inside the window to keep it visible. The drop target keeps its full outline.
+Starting in [0.8.2](changes.md#082), the outer border sits behind the focused window and its attached panels. macOS draws their rounded corners and shadows over the border. A translucent panel may let some color show through. When a window touches the screen edge, Wahoo normally draws the whole ring in front so the window shadow can’t darken just one section. If another panel from that app crosses the border, Wahoo keeps the outer sections behind it. The shadow can then shade those sections until the panel closes. The drop target keeps its full outline.
 
 If the line crosses a popup, include the Wahoo version, app name, which edge it covers, whether the window is tiled or floating and whether that edge touches the screen. A sketch is enough. Leave out private screenshots and message text.
 
@@ -129,6 +129,8 @@ In **Layout → Outlines**, verify that the relevant switch is on and opacity is
 ## Inspect the running setup
 
 For a bug report, open **Settings → General → Diagnostics → View Summary**. Review the text, then choose **Copy Summary** if you want to share it. Wahoo copies exactly what you saw, even if the desktop changes during review. Reopen the summary to refresh it.
+
+**Mission Control still detected** appears after 30 seconds of consecutive detections. Exit Mission Control to resume tiling. If the warning persists on an ordinary desktop, check the last scan in the support summary.
 
 <img src="support-review.png" width="405" alt="Support summary showing version, display and layout details and status counts with a Copy Summary button">
 

@@ -841,7 +841,7 @@ func trace(_ message: String) { print(message) }
     window.contentView = view
     window.orderBack(nil)
     defer { window.close() }
-    for issue in [SettingsModel.Issue.accessibility, .configuration, .layout] {
+    for issue in [SettingsModel.Issue.accessibility, .configuration, .overview, .layout] {
       precondition(model.issue == issue)
       model.showingIssue = false
       view.rootView = AnyView(
@@ -863,6 +863,7 @@ func trace(_ message: String) { print(message) }
         switch issue {
         case .accessibility: try runProbe("Access")
         case .configuration: try runProbe("Reload")
+        case .overview: break
         case .layout: try runProbe("CheckLayout")
         }
         precondition(requests == 1 && reloads == (issue == .accessibility ? 0 : 1))
@@ -874,6 +875,17 @@ func trace(_ message: String) { print(message) }
         model.rulesReadable = true
         precondition(model.issue == .configuration)
         model.configError = nil
+        let overview = Tiler.ScanReport.overview
+        for second in 0..<30 { model.recordScan(overview, now: Double(second)) }
+        precondition(model.issue == .layout)
+        model.recordScan(overview, now: 30)
+        precondition(model.issue == .overview)
+        model.recordScan(overview, now: 50)
+        precondition(model.issue == .layout)
+        for second in 51...80 { model.recordScan(overview, now: Double(second)) }
+      } else if issue == .overview {
+        model.recordScan(.noDesktop, now: 81)
+        precondition(!model.prolongedOverview)
       }
     }
     model.paused = true
@@ -904,9 +916,9 @@ func trace(_ message: String) { print(message) }
         separate: true)
     }
     precondition(sample().text.contains("Last scan · No scan yet"))
-    model.scanReport = .overview
+    model.recordScan(.overview)
     precondition(sample().text.contains("Last scan · Mission Control detected"))
-    model.scanReport = .inspected(candidates: 5, standard: 4, resizable: 3, targets: 2, aligned: 0)
+    model.recordScan(.inspected(candidates: 5, standard: 4, resizable: 3, targets: 2, aligned: 0))
     let failed = sample()
     precondition(failed.text.contains("Visible candidates 5 · standard 4 · resizable 3"))
     precondition(failed.text.contains("Tile targets 2 · matching frames 0"))
@@ -1397,7 +1409,10 @@ func trace(_ message: String) { print(message) }
       let tile = CGRect(x: -1364 + x, y: -130 + y, width: w, height: h)
       let outer = WindowOutline.outerFrame(for: tile, primaryTop: 600)
       let box = WindowOutline.bounds(for: tile, primaryTop: 600, visible: [screen])!
-      let layers = WindowOutline.layers(outer: outer, visible: box)
+      let clear = WindowOutline.layers(outer: outer, visible: box, overlapsPanel: false)
+      precondition(clear.back == (mask == 0 ? box : nil))
+      precondition(clear.front == (mask == 0 ? [] : [box]))
+      let layers = WindowOutline.layers(outer: outer, visible: box, overlapsPanel: true)
       let parts = layers.front + [layers.back].compactMap { $0 }
       precondition((layers.back == nil) == (mask == 15))
       precondition(layers.front.count == (mask == 15 ? 1 : mask.nonzeroBitCount))
@@ -1487,19 +1502,21 @@ func trace(_ message: String) { print(message) }
       x: screen.visibleFrame.minX, y: screen.frame.maxY - screen.visibleFrame.maxY,
       width: screen.visibleFrame.width, height: 236)
     func showEdge() {
-      overlay.show(around: edge, color: color, focused: first.ref.id)
-      precondition(overlay.isVisible && overlay.edgePanels.count == 3)
-      for strip in overlay.edgePanels {
-        precondition(strip.isVisible && strip.level == .normal && strip.ignoresMouseEvents)
-        precondition(!strip.canBecomeKey && !strip.canBecomeMain && !strip.isKeyWindow)
-        precondition(strip.alphaValue == 0 && (strip.contentView as! OutlineView).color == color)
-      }
+      overlay.show(around: edge, color: color, focused: first.ref)
+      precondition(overlay.isVisible && overlay.edgePanels.allSatisfy { !$0.isVisible })
+      precondition(overlay.level == .normal && overlay.ignoresMouseEvents && !overlay.isKeyWindow)
+      precondition(overlay.alphaValue == 0 && ring.color == color)
+      precondition(
+        overlay.frame
+          == WindowOutline.bounds(
+            for: edge, primaryTop: screen.frame.maxY,
+            visible: [screen.visibleFrame]))
     }
     showEdge()
     focus.cancel()
     precondition(!overlay.isVisible && overlay.edgePanels.allSatisfy { !$0.isVisible })
     overlay.setOpacity(38)
-    precondition(overlay.edgePanels.allSatisfy { abs($0.alphaValue - 0.38) < 0.005 })
+    precondition(abs(overlay.alphaValue - 0.38) < 0.005)
     overlay.setOpacity(0)
     showEdge()
     overlay.show(around: first.frame, color: color)

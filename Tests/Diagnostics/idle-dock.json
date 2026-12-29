@@ -1,0 +1,20 @@
+{
+  "surfaces": [
+    {
+      "owner": "dock",
+      "layer": 20,
+      "visible": true,
+      "displaySized": true
+    }
+  ],
+  "desktops": [
+    {
+      "layout": "Pinwheel",
+      "windows": [
+        "unchecked",
+        "unchecked"
+      ],
+      "deferred": false
+    }
+  ]
+}

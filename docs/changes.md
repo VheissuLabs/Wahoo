@@ -1,5 +1,13 @@
 # What changed in Wahoo
 
+## 0.10.3
+
+[Download Wahoo 0.10.3](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.3) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+The focus outline now stays above the window shadow when it reaches a screen edge, avoiding a change of shade where the corner meets the side. Wahoo still makes room for overlapping suggestion panels.
+
+If Wahoo detects Mission Control continuously for 30 seconds, a warning explains why tiling is waiting.
+
 ## 0.10.2
 
 [Download Wahoo 0.10.2](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.2) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

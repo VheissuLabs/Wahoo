@@ -218,6 +218,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard !needsAccess, !AXIsProcessTrusted() else { return }
     queue.async { self.memory.cancelReturns() }
     state.needsAccess = true
+    state.recordScan(.pending)
     state.waitingDesktops = []
     state.layoutCheck = .idle
     keyboard.close()
@@ -876,7 +877,9 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !self.overviewVisible { self.schedule(delay: 0) }
             return
           }
-          self.state.scanReport = scanReport
+          let previousWarning = self.state.prolongedOverview
+          self.state.recordScan(scanReport)
+          if previousWarning != self.state.prolongedOverview { self.refreshIcon() }
           let returningFromOverview = self.overviewVisible && overview == nil
           if overview != self.overviewID || returningFromOverview { self.overviewGeneration += 1 }
           self.overviewID = overview
@@ -955,6 +958,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       }
       stopDiscovery()
       keyboard.close()
+      state.recordScan(.pending)
       state.waitingDesktops = []
       state.layoutCheck = .idle
       state.activeKeys = 0
@@ -1193,7 +1197,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     list.addItem(.separator())
     let settings = add("Settings…", #selector(showSettings(_:)), in: list)
     settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
-    let quit = add("Quit Wahoo", #selector(NSApplication.terminate(_:)), in: list)
+    let quit = add(Installation.current.quitTitle, #selector(NSApplication.terminate(_:)), in: list)
     quit.target = NSApp
   }
 
