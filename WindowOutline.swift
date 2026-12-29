@@ -5,6 +5,9 @@ import Cocoa
 final class OutlineView: NSView {
   static let radius: CGFloat = 18
   static let halfStroke: CGFloat = 3
+  var pathRadius = OutlineView.radius {
+    didSet { if pathRadius != oldValue { needsDisplay = true } }
+  }
   var color = NSColor.controlAccentColor { didSet { needsDisplay = true } }
   // Every piece draws the same path in its own coordinates. AppKit clips it
   // to the view, so adjoining edges never double up at partial opacity.
@@ -15,11 +18,11 @@ final class OutlineView: NSView {
   override func draw(_ dirtyRect: NSRect) {
     NSColor.clear.setFill()
     dirtyRect.fill(using: .copy)
-    Self.drawRing(in: pathBounds, color: color)
+    Self.drawRing(in: pathBounds, color: color, radius: pathRadius)
   }
 
   // The Settings sample uses the same three strokes on its own background.
-  static func drawRing(in bounds: CGRect, color: NSColor) {
+  static func drawRing(in bounds: CGRect, color: NSColor, radius: CGFloat = OutlineView.radius) {
     let path = NSBezierPath(
       roundedRect: bounds.insetBy(dx: halfStroke, dy: halfStroke), xRadius: radius, yRadius: radius)
     func stroke(_ ink: NSColor, width: CGFloat) {
@@ -56,7 +59,10 @@ class OutlinePanel: NSPanel {
     setAccessibilityElement(false)
   }
 
-  fileprivate func draw(_ piece: CGRect, of box: CGRect, color: NSColor) {
+  fileprivate func draw(
+    _ piece: CGRect, of box: CGRect, color: NSColor, radius: CGFloat = OutlineView.radius
+  ) {
+    ring.pathRadius = radius
     if ring.color != color { ring.color = color }
     ring.pathBounds = box.offsetBy(dx: -piece.minX, dy: -piece.minY)
     if frame != piece { setFrame(piece, display: true, animate: false) }
@@ -66,6 +72,13 @@ class OutlinePanel: NSPanel {
 final class WindowOutline: OutlinePanel {
   private(set) var edgePanels: [OutlinePanel] = []
   private static let outset: CGFloat = 5
+
+  // The stroke center sits two points outside the window. Keep square
+  // corners mitered and concentric rounded corners centered on the window.
+  static func ringRadius(for radius: CGFloat?) -> CGFloat {
+    guard let radius, radius.isFinite, radius >= 0 else { return OutlineView.radius }
+    return radius == 0 ? 0 : radius + outset - OutlineView.halfStroke
+  }
 
   // Dim the entire ring, including its two contrast strokes.
   func setOpacity(_ percent: Int) {
@@ -102,13 +115,13 @@ final class WindowOutline: OutlinePanel {
   // Only check on a clipped focus redraw. Ordering above the owner also
   // jumps above its attached panels. WindowServer reports these front to back
   // in the same top-left coordinates as the tile.
-  private static func overlapsPanel(_ owner: WindowRef, tile: CGRect) -> Bool {
+  private static func overlapsPanel(_ owner: WindowRef, tile: CGRect, radius: CGFloat) -> Bool {
     guard
       let rows = CGWindowListCopyWindowInfo(
         [.optionOnScreenAboveWindow, .excludeDesktopElements], owner.id) as? [NSDictionary]
     else { return true }
     let outer = tile.insetBy(dx: -outset, dy: -outset)
-    let inner = tile.insetBy(dx: OutlineView.radius, dy: OutlineView.radius)
+    let inner = tile.insetBy(dx: radius, dy: radius)
     return rows.contains { row in
       guard row[kCGWindowOwnerPID] as? Int32 == owner.pid,
         row[kCGWindowLayer] as? Int == 0,
@@ -123,12 +136,14 @@ final class WindowOutline: OutlinePanel {
   // A split at the end of a corner leaves only the straight side under
   // the owner's shadow. Keep the entire clipped ring in front unless an
   // attached panel needs the exterior stroke behind it.
-  static func layers(outer: CGRect, visible box: CGRect, overlapsPanel: Bool) -> (
+  static func layers(
+    outer: CGRect, visible box: CGRect, overlapsPanel: Bool, radius: CGFloat = OutlineView.radius
+  ) -> (
     back: CGRect?, front: [CGRect]
   ) {
     guard box != outer else { return (box, []) }
     guard overlapsPanel else { return (nil, [box]) }
-    let corner = OutlineView.radius + OutlineView.halfStroke
+    let corner = max(radius, OutlineView.halfStroke) + OutlineView.halfStroke
     var edges = [CGRectEdge]()
     if box.minX > outer.minX { edges.append(.minXEdge) }
     if box.maxX < outer.maxX { edges.append(.maxXEdge) }
@@ -166,11 +181,13 @@ final class WindowOutline: OutlinePanel {
     }
 
     let outer = Self.outerFrame(for: tile, primaryTop: top)
+    let radius = Self.ringRadius(for: windowCornerRadius(owner.id).map { CGFloat($0.doubleValue) })
     let parts = Self.layers(
       outer: outer, visible: box,
-      overlapsPanel: box != outer && Self.overlapsPanel(owner, tile: tile))
+      overlapsPanel: box != outer && Self.overlapsPanel(owner, tile: tile, radius: radius),
+      radius: radius)
     level = .normal
-    draw(parts.back ?? box, of: box, color: color)
+    draw(parts.back ?? box, of: box, color: color, radius: radius)
     order(parts.back == nil ? .above : .below, relativeTo: Int(owner.id))
     let strips = parts.back == nil ? [] : parts.front
     while edgePanels.count < strips.count { edgePanels.append(OutlinePanel()) }
@@ -180,7 +197,7 @@ final class WindowOutline: OutlinePanel {
         continue
       }
       panel.alphaValue = alphaValue
-      panel.draw(strips[index], of: box, color: color)
+      panel.draw(strips[index], of: box, color: color, radius: radius)
       panel.order(.above, relativeTo: Int(owner.id))
     }
   }
