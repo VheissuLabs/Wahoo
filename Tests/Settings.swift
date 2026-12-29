@@ -1300,6 +1300,10 @@ func trace(_ message: String) { print(message) }
       WindowOutline.bounds(
         for: CGRect(x: 0, y: 30, width: 1600, height: 970),
         primaryTop: 1000, visible: [primary]) == primary)
+    precondition(WindowOutline.ringRadius(for: nil) == 18)
+    precondition(WindowOutline.ringRadius(for: 0) == 0)
+    precondition(WindowOutline.ringRadius(for: 16) == 18)
+    precondition(WindowOutline.ringRadius(for: 8) == 10)
     checkOutlineEdges()
     let overlay = WindowOutline()
     for opacity in [0, 27, 80, 100] {
@@ -1401,7 +1405,7 @@ func trace(_ message: String) { print(message) }
   // Compare each combination of flush display edges with an uninterrupted
   // path. A seam, missing pixel or double-painted hairline changes the bitmap.
   @MainActor static func checkOutlineEdges() {
-    func render(_ box: CGRect, parts: [CGRect], scale: Int) -> Data {
+    func render(_ box: CGRect, parts: [CGRect], scale: Int, radius: CGFloat = 18) -> Data {
       let width = Int(box.width) * scale
       let height = Int(box.height) * scale
       let bitmap = NSBitmapImageRep(
@@ -1418,6 +1422,7 @@ func trace(_ message: String) { print(message) }
         cg.saveGState()
         cg.translateBy(x: piece.minX - box.minX, y: piece.minY - box.minY)
         let view = OutlineView(frame: CGRect(origin: .zero, size: piece.size))
+        view.pathRadius = radius
         view.pathBounds = box.offsetBy(dx: -piece.minX, dy: -piece.minY)
         cg.clip(to: view.bounds)
         view.draw(view.bounds)
@@ -1448,7 +1453,12 @@ func trace(_ message: String) { print(message) }
       for (i, part) in parts.enumerated() {
         precondition(parts.dropFirst(i + 1).allSatisfy { part.intersection($0).isEmpty })
       }
+      let square = WindowOutline.layers(outer: outer, visible: box, overlapsPanel: true, radius: 0)
+      let squareParts = square.front + [square.back].compactMap { $0 }
       for scale in [1, 2] {
+        let sharp = render(box, parts: squareParts, scale: scale, radius: 0)
+        precondition(sharp == render(box, parts: [box], scale: scale, radius: 0))
+        precondition(sharp != render(box, parts: [box], scale: scale))
         precondition(
           render(box, parts: parts, scale: scale) == render(box, parts: [box], scale: scale),
           "Focus seam at edge mask \(mask) on a \(scale)× screen")

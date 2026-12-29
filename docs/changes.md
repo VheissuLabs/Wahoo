@@ -1,5 +1,11 @@
 # What changed in Wahoo
 
+## 0.10.6
+
+[Download Wahoo 0.10.6](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.6) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+The focus outline now follows square corners and matches the radius of rounded windows when macOS reports a single radius. This keeps the outline visible around square corners. No settings changes or additional permissions are needed.
+
 ## 0.10.5
 
 [Download Wahoo 0.10.5](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.5) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

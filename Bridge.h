@@ -9,3 +9,4 @@ enum { wahooKeyCapacity = 128 };
 int bindKey(int key, int mods, int index);
 int listenKeys(void (*callback)(int));
 void unbindKey(int index);
+NSNumber *windowCornerRadius(uint32_t wid);

@@ -59,3 +59,30 @@ int listenKeys(void (*callback)(int)) {
     EventTypeSpec spec = {kEventClassKeyboard,kEventHotKeyPressed};
     return InstallApplicationEventHandler(pressed,1,&spec,NULL,NULL);
 }
+
+// Read WindowServer geometry without taking a screenshot. Zero is a valid
+// square corner. Missing metadata leaves the outline at its default radius.
+NSNumber *windowCornerRadius(uint32_t wid) {
+    CFTypeRef (*query)(int, CFArrayRef, int) = symbol("SLSWindowQueryWindows");
+    CFTypeRef (*windows)(CFTypeRef) = symbol("SLSWindowQueryResultCopyWindows");
+    bool (*advance)(CFTypeRef) = symbol("SLSWindowIteratorAdvance");
+    CFArrayRef (*radii)(CFTypeRef) = symbol("SLSWindowIteratorGetCornerRadii");
+    int cid = connection();
+    if (!cid || !wid || !query || !windows || !advance || !radii) return nil;
+    CFTypeRef result = query(cid, (__bridge CFArrayRef)@[@(wid)], 1);
+    if (!result) return nil;
+    CFTypeRef iterator = windows(result);
+    NSNumber *radius = nil;
+    if (iterator && advance(iterator)) {
+        NSArray *values = CFBridgingRelease(radii(iterator));
+        if (values.count == 4 && [values.firstObject isKindOfClass:NSNumber.class]) {
+            radius = values.firstObject;
+            for (id value in values) {
+                if (![radius isEqual:value]) radius = nil;
+            }
+        }
+    }
+    if (iterator) CFRelease(iterator);
+    CFRelease(result);
+    return radius;
+}
