@@ -468,6 +468,36 @@ func checkRules() throws {
   precondition((try? Rules.load(from: file)) == nil)
 }
 try checkRules()
+
+do {
+  func terminal(_ title: String, _ frame: CGRect) -> TileWindow {
+    TileWindow(
+      id: 10, pid: 10,
+      name: WindowName(app: "Terminal", bundle: "com.apple.Terminal", title: title),
+      board: desktop3, frame: frame, resizable: true, visible: true)
+  }
+  var engine = TileEngine(layout: .pinwheel)
+  let original = terminal("work — -zsh — 139×43", left)
+  engine.rules.set(.float, for: original.name, byTitle: false)
+  engine.rules.set(.tile, for: original.name, byTitle: true)
+  let tile = engine.arrange(snapshot([original], 10))[10]!
+  let resized = terminal("work — -zsh — 211×80", tile)
+  for _ in 0..<5 {
+    precondition(engine.arrange(snapshot([resized], 10)).isEmpty)
+    precondition(engine.placement(resized) == .tile)
+  }
+  precondition(engine.placement(terminal("other — -zsh — 211×80", tile)) == .float)
+  precondition(engine.placement(terminal("work — -zsh — 211×80 notes", tile)) == .float)
+  engine.rules.set(.float, for: resized.name, byTitle: true)
+  precondition(engine.rules.entries.count == 2 && engine.placement(original) == .float)
+  engine.rules.set(nil, for: original.name, byTitle: true)
+  precondition(engine.rules.entries.count == 1)
+  let editor = window(20, "Editor", desktop3, left, title: original.name.title)
+  engine.rules.set(.float, for: editor.name, byTitle: true)
+  precondition(
+    engine.placement(window(20, "Editor", desktop3, tile, title: resized.name.title)) == .tile)
+}
+print("Terminal grid resize and exact-title rule priority passed")
 print("Persistent app and exact-title rule checks passed")
 
 for count in 1...24 {

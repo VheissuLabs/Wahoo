@@ -108,8 +108,8 @@ An app can leave an invisible window behind after you close its last window. On 
 
 ## The layout looks different from the preview
 
-- **Gaps disappeared.** Check [Layout → Spacing](configuration.md#window-spacing). With the switch off, Wahoo leaves no gaps. With **Match macOS** selected, it also uses zero if tiled window margins are off in Desktop & Dock. Select **Custom** to bring back your saved numbers.
-- **A desktop ignores the new layout.** Check **Settings → Layout → Desktop Layouts…**. Choose **Default** for that number to follow the gallery, keyboard and Raycast selections.
+- **Gaps disappeared.** Check [Appearance → Spacing](configuration.md#window-spacing). With the switch off, Wahoo leaves no gaps. With **Match macOS** selected, it also uses zero if tiled window margins are off in Desktop & Dock. Select **Custom** to bring back your saved numbers.
+- **A desktop ignores the new layout.** Check **Settings → Layout → Desktop Layouts**. Choose **Default** for that number to follow the gallery, keyboard and Raycast selections.
 - **Centered looks like two columns.** Open a third tiled window. Wahoo uses both halves for a pair and puts the primary in the middle when the third tile arrives.
 - **A different window should be primary.** Focus the tile you want and choose **Arrange window → Make primary**. This appears for secondary tiles in Tall, Wide and Centered. A floating window must be tiled first.
 - **The primary is smaller than the slider suggests.** The percentage applies after margins and gaps. App minimum sizes can limit it. When a stack cannot fit, Wahoo tries extra columns or rows and then other splits. The gallery illustrates the layout without any app-specific size constraints.
@@ -126,7 +126,7 @@ Check **Window Rules** for an app, wildcard or exact-title rule. To tile one win
 
 ## I can't see an outline
 
-In **Layout → Outlines**, verify that the relevant switch is on and opacity is above zero. **Hide when alone** applies only to focus. Visible floating windows count. During a drag the drop outline takes priority and only appears over a valid slot.
+In **Appearance → Outlines**, verify that the relevant switch is on and opacity is above zero. **Hide when alone** applies only to focus. Visible floating windows count. During a drag the drop outline takes priority and only appears over a valid slot.
 
 ## Inspect the running setup
 

@@ -301,9 +301,18 @@ import Foundation
     memory.flush(force: true)
     let saved = try store.load()
     precondition(saved.profiles[0].homes.first?.desktop.space == secondUUID)
+    let launch = window(a, 23)
+    let active = scene([launch])
+    let immediate = memory.nextReturn(
+      in: active, context: WorkspaceContext(active)!, engine: engine, frontmost: launch.pid, now: 4)
+    precondition(immediate?.window == launch.ref && immediate?.destination == second)
     var reopened = scene([window(a, 21)])
     scan(memory, &engine, &reopened, at: 5)
     precondition(memory.due(now: 6))
+    let promoted = memory.nextReturn(
+      in: reopened, context: WorkspaceContext(reopened)!, engine: engine,
+      frontmost: reopened.windows[0].pid, now: 5.1)
+    precondition(promoted?.window == reopened.windows[0].ref)
     memory.configure(.restore)
     precondition(!memory.due(now: 6))
     var edited = scene([window(a, 22)])

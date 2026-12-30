@@ -2,7 +2,7 @@
 
 Wahoo keeps portable settings and rules in one file, **`~/.config/wahoo/config.json`**. Open **Settings → General → Show File** to find the exact file this copy uses. If the running app has an absolute `XDG_CONFIG_HOME`, Wahoo uses `$XDG_CONFIG_HOME/wahoo/config.json`. A shell setting may only apply to apps started from that shell.
 
-**Try a live edit.** In Wahoo 0.5.0 or later, press **⌘F** in Settings, search for `outlineOpacity` and press **Return** to reveal the slider and preview. Keep Settings open, change `outlineOpacity` to `65` in your editor and save. The slider in **Layout → Outlines** should move within a moment. Move it again in Wahoo and check the file. Both directions work without restarting.
+**Try a live edit.** In Wahoo 0.5.0 or later, press **⌘F** in Settings, search for `outlineOpacity` and press **Return** to reveal the slider and preview. Keep Settings open, change `outlineOpacity` to `65` in your editor and save. The slider in **Appearance → Outlines** should move within a moment. Move it again in Wahoo and check the file. Both directions work without restarting.
 
 [All defaults](config.example.json) · [Shortcut editor](shortcuts.md) · [Action IDs](reference.md) · [Raycast](raycast.md)
 
@@ -108,7 +108,7 @@ Wahoo 0.2.0 reads the 0.1.1 configuration. Both versions use the same default fi
 If one Mac still uses 0.1.1, keep these additions out of the shared file until both copies support them.
 
 - The `desktopLayouts` field, including an empty object.
-- The `edgePadding` field. Choose **Layout → Screen edges → All** to remove it and use the saved `padding` value.
+- The `edgePadding` field. Choose **Appearance → Spacing → Screen edges → All** to remove it and use the saved `padding` value.
 - The new action IDs in either `shortcuts` or `disabledKeys` — `resize.wider`, `resize.narrower`, `resize.taller`, `resize.shorter`, `toggleMaximize`, `undoLayout`, `display.previous` and `display.next`.
 
 Before adding settings that require 0.2.0, commit the working file in your dotfiles or export a copy. To switch back, restore that version and validate it with the older app before starting it. For example, if the installed app is still 0.1.1, run
@@ -151,7 +151,7 @@ Turning off a Wahoo shortcut frees it for other apps. A disabled action keeps it
 
 ## Window spacing
 
-In Wahoo 0.7.0 or later, open **Settings → Layout** and turn **Spacing** off to make tiles meet each other and the edges of the usable desktop. Wahoo leaves room for the menu bar and a permanently visible Dock. With Dock auto-hide enabled, tiles use that edge even when you briefly reveal the Dock. Wahoo remembers your mode, gap and margins. Turning the switch back on restores them.
+In Wahoo 0.7.0 or later, open **Settings → Appearance** and turn **Spacing** off to make tiles meet each other and the edges of the usable desktop. Wahoo leaves room for the menu bar and a permanently visible Dock. With Dock auto-hide enabled, tiles use that edge even when you briefly reveal the Dock. Wahoo remembers your mode, gap and margins. Turning the switch back on restores them.
 
 To turn spacing off from your dotfiles, add this field to your existing configuration.
 
@@ -176,11 +176,11 @@ The system value stays on that Mac. Switching modes leaves your custom numbers i
 
 ## Screen edge padding
 
-In **Settings → Layout → Spacing → Custom**, leave **Screen edges** on **All** for a single margin. Select **Per edge** to edit **Top**, **Right**, **Bottom** and **Left**. Type a whole number from 0 to 80 or use the small arrows. **Between windows** remains independent.
+In **Settings → Appearance → Spacing → Custom**, leave **Screen edges** on **All** for a single margin. Select **Per edge** to edit **Top**, **Right**, **Bottom** and **Left**. Type a whole number from 0 to 80 or use the small arrows. **Between windows** remains independent.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="layout-edges-dark.png">
-  <img src="layout-edges-light.png" alt="Layout settings with Per edge and Pixels selected and four independent margin controls" width="824">
+  <source media="(prefers-color-scheme: dark)" srcset="appearance-edges-dark.png">
+  <img src="appearance-edges-light.png" alt="Appearance settings with Per edge and Pixels selected and four independent margin controls" width="824">
 </picture>
 
 To leave extra room below the menu bar, try this example in 0.2.0 or later.
@@ -235,11 +235,11 @@ Change direction while Wahoo is running to flip existing tiles. On launch, Wahoo
 
 In the four-tile menu, **Layout** changes just the numbered desktop shown in the menu. **Default (Pinwheel)** follows the global layout, while **Pinwheel** keeps that desktop on Pinwheel even if the default changes.
 
-To manage all desktops, choose **Settings → Layout → Desktop Layouts…** and change a desktop from **Default** to **Pinwheel**, **Dwindle**, **Tall**, **Wide**, **Centered**, **Scroll** or **Float**. The gallery, layout shortcuts and Raycast commands such as **Use Tall Layout** set the default. **Use Tall on Current Desktop** sets an override, and **Reset Current Desktop Layout** removes it. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
+To manage all desktops, choose **Settings → Layout → Desktop Layouts** and change a desktop from **Default** to **Pinwheel**, **Dwindle**, **Tall**, **Wide**, **Centered**, **Scroll** or **Float**. The gallery, layout shortcuts and Raycast commands such as **Use Tall Layout** set the default. **Use Tall on Current Desktop** sets an override, and **Reset Current Desktop Layout** removes it. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="desktops-dark.png">
-  <img src="desktops-light.png" alt="Desktop 1 follows the default while desktops 2, 3 and 4 use Float, Pinwheel and Scroll" width="464">
+  <img src="desktops-light.png" alt="Desktop 1 follows the default while desktops 2, 3 and 4 use Float, Pinwheel and Scroll" width="528">
 </picture>
 
 Choose **Float** to move and resize windows freely. Wahoo restores the pre-tiling frame when available. Window rules and manual tiling choices apply again when you switch back to a tiling layout. Float is available only as a desktop override. Remove Float overrides before using this file with Wahoo 0.10.6 or earlier.
@@ -322,7 +322,7 @@ Reopen Wahoo and check the file. On another Mac, stow the package before startin
 
 ## Window rules
 
-Use **Settings → Window Rules → Add Rule** for an app, or focus a window and choose **Always float this title** or **Always tile this title** in the Wahoo menu. This saves the exact window title for that app, including any document name. Untitled windows only offer a temporary toggle. Let Wahoo fill in the app identifier. Wahoo checks exact titles first, then wildcard titles, then the app rule. Without a rule, ordinary resizable windows tile and recognized Settings and Preferences panels float.
+Use **Settings → Window Rules → Add Rule** for an app, or focus a window and choose **Always float this title** or **Always tile this title** in the Wahoo menu. This saves the exact window title for that app, including any document name. For Apple Terminal, exact rules ignore the trailing grid size (such as ` — 139×43`) so resizing keeps the same rule. Untitled windows only offer a temporary toggle. Let Wahoo fill in the app identifier. Wahoo checks exact titles first, then wildcard titles, then the app rule. Without a rule, ordinary resizable windows tile and recognized Settings and Preferences panels float.
 
 Choose **Wildcard title** and enter a pattern like `Settings - *`. Each `*` matches zero or more characters. The whole title must match, including spaces and capitalization. Every other character is literal. Include at least one non-star character, or choose **All windows** instead. For a literal asterisk, choose **Exact title**.
 

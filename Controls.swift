@@ -68,8 +68,13 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
     trace("Starting Wahoo · AX=\(AXIsProcessTrusted())")
     menu.delegate = self
-    item.menu = menu
-    item.button?.setAccessibilityLabel("Wahoo")
+    if let button = item.button {
+      button.setAccessibilityLabel("Wahoo")
+      button.setAccessibilityHelp("Click for the menu or right-click for Settings.")
+      button.target = self
+      button.action = #selector(statusClicked(_:))
+      button.sendAction(on: [.leftMouseDown, .rightMouseUp])
+    }
     let firstLaunch = !FileManager.default.fileExists(atPath: config.url.path)
     loadConfiguration(initial: true)
     memory.update = { [weak self] value in
@@ -325,6 +330,29 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         scrollStyle: next.scrollStyle)
     }
     schedule()
+  }
+
+  @objc private func statusClicked(_ button: NSStatusBarButton) {
+    if NSApp.currentEvent?.type == .rightMouseUp {
+      // Reopen through Launch Services so the accessory app receives focus
+      // even when another app owns the menu bar. The reopen delegate shows Settings.
+      if NSApp.isActive {
+        showSettings(nil)
+      } else {
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        config.createsNewApplicationInstance = false
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) {
+          [weak self] _, error in
+          if error != nil { DispatchQueue.main.async { self?.showSettings(nil) } }
+        }
+      }
+      return
+    }
+    // A permanently attached menu would swallow secondary clicks. Let
+    // AppKit track the native status menu only for this activation.
+    item.menu = menu
+    button.performClick(nil)
   }
 
   @objc private func showSettings(_ sender: Any?) {
@@ -1046,7 +1074,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       item.toolTip = "This window has no title to remember."
     } else {
       item.title = "Always \(next.rawValue) this title"
-      item.toolTip = "\(verb) windows in \(name.app) titled “\(name.title)”."
+      item.toolTip = nil
       item.representedObject = PlacementRule(
         app: name.app, key: name.key, title: name.title, placement: next)
     }
@@ -1140,6 +1168,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   func menuDidClose(_ menu: NSMenu) {
+    if menu === self.menu { item.menu = nil }
     menuGeneration += 1
     menuLookup?.cancel()
     menuLookup = nil

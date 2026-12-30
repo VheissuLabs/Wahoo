@@ -768,6 +768,7 @@ func trace(_ message: String) { print(message) }
       let rule = toggle.representedObject as! PlacementRule
       let expected: Placement = current == .tile ? .float : .tile
       precondition(toggle.isEnabled && toggle.title == "Always \(expected.rawValue) this title")
+      precondition(toggle.toolTip == nil)
       precondition(rule.title == name.title && rule.titlePattern == nil)
       rules.update(rule)
       precondition(rules.entries.count == 2 && rules.placement(for: name) == expected)

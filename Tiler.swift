@@ -287,7 +287,9 @@ final class Tiler {
     var restoring = WorkspaceRestore()
     if let memory, let context {
       if let move = memory.nextReturn(
-        in: snapshot, context: context, engine: engine, editing: drag != nil, action: action)
+        in: snapshot, context: context, engine: engine, editing: drag != nil, action: action,
+        frontmost: memory.mode == .follow
+          ? NSWorkspace.shared.frontmostApplication?.processIdentifier : nil)
       {
         let warning = restoreWindow(move, screens: screens, from: snapshot, memory: memory)
         // Never use a pre-move inventory for either the source or target.

@@ -47,15 +47,15 @@ struct SettingsResult: Identifiable, Equatable {
       .primary, .layout, "Primary layouts",
       "adjust panes tall wide centered size width height position primaryPanes"),
     Self(
-      .spacing, .layout, "Spacing",
+      .spacing, .appearance, "Spacing",
       "between windows gap gaps screen edges padding pixels points per edge edgePadding margins spacingEnabled spacingMode custom match macOS tiled windows have margins off no gaps"
     ),
     Self(
-      .mouse, .layout, "Mouse",
+      .mouse, .general, "Mouse",
       "drag swap tiles float option resize snap divider dragToResize"
     ),
     Self(
-      .outlines, .layout, "Outlines",
+      .outlines, .appearance, "Outlines",
       "color opacity border focus drop target hide when alone single window showFocusOutline showDropOutline hideFocusWhenAlone outlineOpacity outlineColor"
     ),
     Self(
@@ -144,7 +144,7 @@ struct SettingsResult: Identifiable, Equatable {
       !titles.contains(where: { $0.id == .mouse }),
       !related.contains(where: { $0.id == .mouse }),
       matches(
-        "Mouse Layout drag to maximize restore top edge double-click title bar dragToMaximize doubleClickToMaximize"
+        "Mouse General drag to maximize restore top edge double-click title bar dragToMaximize doubleClickToMaximize"
       )
     {
       related.append(mouse)

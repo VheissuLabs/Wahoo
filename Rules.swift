@@ -38,8 +38,23 @@ struct PlacementRule: Codable, Equatable {
   var titlePattern: String? = nil
 
   var label: String? { titlePattern.map { "Wildcard · " + $0 } ?? title }
+  // Terminal appends the current grid size to its title. A resize must not
+  // drop an exact rule and restore the frame that made it match.
+  private func matchesTitle(_ other: String?) -> Bool {
+    if title == other { return true }
+    guard key == "com.apple.Terminal", let title, let other else { return false }
+    func stem(_ value: String) -> Substring? {
+      guard let suffix = value.range(of: #" — [0-9]+×[0-9]+\z"#, options: .regularExpression),
+        suffix.lowerBound != value.startIndex
+      else { return nil }
+      return value[..<suffix.lowerBound]
+    }
+    guard let saved = stem(title) else { return false }
+    return saved == stem(other)
+  }
+
   func sameTarget(as other: Self) -> Bool {
-    key == other.key && title == other.title && titlePattern == other.titlePattern
+    key == other.key && matchesTitle(other.title) && titlePattern == other.titlePattern
   }
 
   static func validPattern(_ pattern: String) -> Bool {
@@ -48,7 +63,7 @@ struct PlacementRule: Codable, Equatable {
 
   func matches(_ name: WindowName) -> Bool {
     guard key == name.key else { return false }
-    guard let pattern = titlePattern else { return title == nil || title == name.title }
+    guard let pattern = titlePattern else { return title == nil || matchesTitle(name.title) }
     // Anchor both ends and consume literal pieces in order. No regex syntax
     // or backtracking, even for titles containing punctuation and newlines.
     let parts = pattern.split(separator: "*", omittingEmptySubsequences: false)
@@ -89,8 +104,8 @@ struct Rules: Codable, Equatable {
   }
 
   func rule(for name: WindowName, byTitle: Bool) -> PlacementRule? {
-    entries.first {
-      $0.key == name.key && $0.titlePattern == nil && $0.title == (byTitle ? name.title : nil)
+    entries.last {
+      $0.titlePattern == nil && ($0.title != nil) == byTitle && $0.matches(name)
     }
   }
 
@@ -100,6 +115,18 @@ struct Rules: Codable, Equatable {
     update(
       PlacementRule(app: name.app, key: name.key, title: title, placement: value ?? .tile),
       remove: value == nil)
+  }
+
+  // Keep older files with multiple sizes of one Terminal title readable.
+  // The last match wins until the user replaces that title rule.
+  mutating func appendFromFile(_ rule: PlacementRule) -> Bool {
+    guard
+      !entries.contains(where: {
+        $0.key == rule.key && $0.title == rule.title && $0.titlePattern == rule.titlePattern
+      })
+    else { return false }
+    entries.append(rule)
+    return true
   }
 
   mutating func update(_ rule: PlacementRule, remove: Bool = false) {

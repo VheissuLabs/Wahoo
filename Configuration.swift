@@ -255,9 +255,8 @@ struct Configuration: Equatable {
         raw.indices.contains(index),
         Set(raw[index].keys).isSubset(of: ["app", "key", "title", "titlePattern", "placement"]),
         raw[index]["titlePattern"] == nil || rule.titlePattern != nil,
-        !rules.entries.contains(where: { $0.sameTarget(as: rule) })
+        rules.appendFromFile(rule)
       else { throw Problem("Invalid or duplicate window rule \(index + 1).") }
-      rules.update(rule)
     }
     return Self(preferences: p, rules: rules)
   }
