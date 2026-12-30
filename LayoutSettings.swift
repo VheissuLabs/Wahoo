@@ -76,7 +76,7 @@ struct LayoutSettings: View {
           if !prefs.desktopLayouts.isEmpty {
             Text("\(prefs.desktopLayouts.count) custom").foregroundStyle(.secondary)
           }
-          Button("Desktops…") {
+          Button("Desktop Layouts…") {
             model.checkDesktopKeys()
             showDesktops = true
           }.accessibilityLabel("Desktop layouts").settingsTarget(.desktops)
@@ -161,7 +161,7 @@ struct DesktopLayoutSettings: View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Desktop Layouts").font(.headline)
       Text(
-        "Choose a layout for each desktop. Default follows \(model.preferences.layout.rawValue)."
+        "Default follows \(model.preferences.layout.rawValue). Choose Float to move and resize windows freely."
       )
       .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
       if numbers.isEmpty {
@@ -181,7 +181,9 @@ struct DesktopLayoutSettings: View {
                   Text(layout.rawValue).tag(Optional(layout))
                 }
               }
-              .labelsHidden().pickerStyle(.segmented).frame(width: 476)
+              .labelsHidden().pickerStyle(.menu).frame(width: 168, alignment: .trailing)
+              .accessibilityLabel("Desktop \(number) layout")
+              .accessibilityIdentifier("desktop.layout.\(number)")
             } label: {
               Text("Desktop \(number)")
               if !model.layoutDesktops.contains(number) { Text("Unavailable") }
@@ -189,7 +191,7 @@ struct DesktopLayoutSettings: View {
           }
         }
         .formStyle(.grouped).scrollContentBackground(.hidden)
-        .frame(height: min(310, CGFloat(numbers.count) * 50 + 44))
+        .frame(height: min(310, CGFloat(numbers.count) * 44 + 20))
         .padding(.horizontal, -20).padding(.vertical, -13)
       }
       if let error = model.configError { Text(error).foregroundStyle(.orange) }
@@ -199,7 +201,7 @@ struct DesktopLayoutSettings: View {
         Spacer()
         Button("Done", action: dismiss).keyboardShortcut(.defaultAction)
       }
-    }.frame(width: 628).padding(22)
+    }.frame(width: 420).padding(22)
   }
 }
 

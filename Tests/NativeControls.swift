@@ -145,6 +145,20 @@ func trace(_ message: String) { print(message) }
     // Mission Control keeps Desktop 3 on ID 8, even with fullscreen apps
     // before, after or in between the numbered desktops.
     let second = group([104, 96], active: 96)
+    var groups = [group([1, 2], active: 2), second]
+    groups[1]["Display Identifier"] = "External"
+    let indexed = Desktop.indexed(groups)!
+    let focused = DesktopWindow(id: 12, spaces: [2], onscreen: true)
+    precondition(
+      Controls.menuDesktop(focused, spaces: indexed, groups: groups, display: "external") == 2)
+    precondition(
+      Controls.menuDesktop(nil, spaces: indexed, groups: groups, display: "external") == 3)
+    precondition(Controls.menuDesktop(nil, spaces: indexed, groups: groups, display: nil) == nil)
+    let fullscreenGroups = [group([1, 104], active: 104)]
+    precondition(
+      Controls.menuDesktop(
+        nil, spaces: Desktop.indexed(fullscreenGroups)!, groups: fullscreenGroups, display: nil)
+        == nil)
     for ids: [UInt64] in [
       [3, 4, 8, 9, 10], [3, 4, 102, 8, 9, 10], [101, 3, 4, 102, 103, 8, 9, 10, 105],
     ] {
@@ -648,7 +662,7 @@ func trace(_ message: String) { print(message) }
       focused: 1, numbers: [key.space: 3, second.space: 6], active: [key])
     var delayed = DeferredLayouts()
     var coverage = WindowCoverage()
-    for layout in TileLayout.allCases {
+    for layout in TileLayout.tilingLayouts {
       var engine = TileEngine(layout: layout)
       scene.incomplete = coverage.incomplete(
         rows: [sibling, panel(false)], active: [key], inspected: [1])
@@ -744,7 +758,31 @@ func trace(_ message: String) { print(message) }
   }
 
   static func testMenu() {
+    let toggle = NSMenuItem()
+    let name = WindowName(app: "Editor", bundle: "test.editor", title: "Notes * Draft")
+    let other = WindowName(app: "Editor", bundle: name.bundle, title: "Notes 1 Draft")
+    var rules = Rules()
+    rules.set(.tile, for: name, byTitle: false)
+    for current in [Placement.tile, .float] {
+      Controls.configureToggle(toggle, name: name, options: .init(placement: current))
+      let rule = toggle.representedObject as! PlacementRule
+      let expected: Placement = current == .tile ? .float : .tile
+      precondition(toggle.isEnabled && toggle.title == "Always \(expected.rawValue) this title")
+      precondition(rule.title == name.title && rule.titlePattern == nil)
+      rules.update(rule)
+      precondition(rules.entries.count == 2 && rules.placement(for: name) == expected)
+      precondition(rules.placement(for: other) == .tile)
+      precondition(!rule.matches(WindowName(app: "Other", bundle: "other", title: name.title)))
+    }
+    Controls.configureToggle(
+      toggle, name: WindowName(app: name.app, bundle: name.bundle, title: ""),
+      options: .init(placement: .tile))
+    precondition(toggle.representedObject == nil && toggle.title == "Float this window temporarily")
+    Controls.configureToggle(
+      toggle, name: name, options: .init(placement: .float, canToggle: false))
+    precondition(!toggle.isEnabled && toggle.representedObject == nil)
     let controls = Controls()
+    controls.state.rules = rules
     let menu = NSMenu()
     precondition(Installation.development.quitTitle == "Quit Wahoo Dev")
     precondition(Installation.direct.quitTitle == "Quit Wahoo")
@@ -754,24 +792,50 @@ func trace(_ message: String) { print(message) }
       let start = ProcessInfo.processInfo.systemUptime
       controls.menuNeedsUpdate(menu)
       timings.append((ProcessInfo.processInfo.systemUptime - start) * 1000)
+      let heading = menu.item(withTitle: "Layout")!
+      let choices = heading.submenu!.items
+      precondition(!heading.isEnabled && menu.item(withTitle: "Pinwheel") == nil)
       precondition(
-        menu.items.compactMap { $0.representedObject as? TileLayout } == TileLayout.allCases)
-      let selected = menu.items.filter { $0.representedObject is TileLayout && $0.state == .on }
-      precondition(
-        selected.count == 1 && selected[0].title == controls.state.preferences.layout.rawValue)
+        choices.compactMap { $0.representedObject as? TileLayout } == TileLayout.allCases)
+      precondition(choices.first?.title == "Default (Pinwheel)")
+      precondition(choices.allSatisfy { !$0.isEnabled && $0.state == .off })
       precondition(menu.item(withTitle: "Settings…")?.keyEquivalent == "")
       precondition(menu.item(withTitle: Installation.current.quitTitle)?.keyEquivalent == "")
-      precondition(menu.items[1].title == "Move focused window to")
+      precondition(menu.items[1].title == "Move to")
       precondition(!menu.items[0].isSeparatorItem)
+      precondition(menu.items[2].submenu == nil && menu.items[2].action != nil)
+      precondition(menu.items[4].isSeparatorItem)
+      precondition(menu.item(withTitle: "Pause Wahoo") == nil)
+      precondition(menu.item(withTitle: "Resume Wahoo") == nil)
       controls.menuDidClose(menu)
     }
+    controls.state.preferences.desktopLayouts = [2: .float, 4: .scroll]
+    controls.menuNeedsUpdate(menu)
+    let heading = menu.item(withTitle: "Layout")!
+    let choices = heading.submenu!.items
+    controls.configureLayouts(heading, desktop: 3)
+    controls.menuDidClose(menu)
+    precondition(choices.filter { $0.state == .on } == [choices[0]])
+    for choice in Array(choices.dropFirst()) + [choices[0]] {
+      precondition(choice.tag == 3 && choice.isEnabled)
+      _ = controls.perform(choice.action!, with: choice)
+      controls.configureLayouts(heading, desktop: 3)
+      precondition(choices.filter { $0.state == .on } == [choice])
+      precondition(controls.state.preferences.layout == .pinwheel)
+      var expected: [Int: TileLayout] = [2: .float, 4: .scroll]
+      expected[3] = choice.representedObject as? TileLayout
+      precondition(controls.state.preferences.desktopLayouts == expected)
+      precondition(
+        heading.isEnabled
+          && heading.title == "Layout · " + (expected[3] ?? .pinwheel).rawValue)
+    }
+    controls.state.preferences.desktopLayouts = [:]
     let first = timings.first!
     let median = timings.sorted()[timings.count / 2]
     controls.state.preferences.pinwheelDirection = .mirrored
     controls.menuNeedsUpdate(menu)
-    precondition(menu.item(withTitle: "Pinwheel")?.toolTip?.contains("mirrored") == true)
-    precondition(
-      menu.items.compactMap { $0.representedObject as? TileLayout } == TileLayout.allCases)
+    let layouts = menu.item(withTitle: "Layout")!.submenu!
+    precondition(layouts.item(withTitle: "Pinwheel")?.toolTip?.contains("mirrored") == true)
     controls.menuDidClose(menu)
     controls.state.preferences.pinwheelDirection = .clockwise
     print(String(format: "Local menu construction · first %.2f ms · median %.2f ms", first, median))
@@ -786,16 +850,16 @@ func trace(_ message: String) { print(message) }
       _ = RunLoop.main.run(mode: .eventTracking, before: Date(timeIntervalSinceNow: 0.02))
     }
     precondition(!controls.loadingMenu && menu.items.count == initialCount)
-    if let move = menu.items.first(where: { $0.title == "Move focused window to" }), move.isEnabled
-    {
+    if let move = menu.items.first(where: { $0.title == "Move to" }), move.isEnabled {
       precondition(move.submenu?.items.filter { $0.state == .on && !$0.isEnabled }.count == 1)
     }
-    precondition(menu.items[1].title == "Move focused window to")
+    precondition(menu.items[1].title == "Move to")
     controls.menuDidClose(menu)
     controls.state.paused = true
     controls.state.waitingDesktops = [.init(number: 3, apps: ["Editor"])]
     controls.menuNeedsUpdate(menu)
-    precondition(menu.items[0].title == "Paused" && menu.items[1].isSeparatorItem)
+    precondition(menu.items[0].title == "Resume Wahoo" && menu.items[1].isSeparatorItem)
+    precondition(menu.items[0].isEnabled && menu.items[0].action != nil)
     controls.menuDidClose(menu)
     controls.state.paused = false
     controls.menuNeedsUpdate(menu)
@@ -813,7 +877,7 @@ func trace(_ message: String) { print(message) }
     controls.menuNeedsUpdate(menu)
     let access = menu.items.filter { $0.title.contains("Accessibility") }
     precondition(access.count == 1 && access[0].isEnabled && access[0].action != nil)
-    precondition(menu.item(withTitle: "Pause Wahoo")?.isEnabled == false)
+    precondition(menu.item(withTitle: "Pause Wahoo") == nil)
     controls.menuDidClose(menu)
     print("Actionable menu errors, permission priority and duplicate warning checks passed")
     print("In-place menu updates, closed-menu cancellation and menu-tracking run loop passed")

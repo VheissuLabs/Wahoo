@@ -542,8 +542,8 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     guard desktopSessionAvailable() else { return reply("Desktop unavailable.") }
     let command = action.operation
-    if command != .settings {
-      guard !paused else { return reply("Resume Wahoo first.") }
+    if command != .shortcut(.settings) {
+      guard !paused || command == .togglePause else { return reply("Resume Wahoo first.") }
       guard !needsAccess, tiler != nil else {
         return reply("Check Wahoo’s Accessibility permission.")
       }
@@ -552,15 +552,17 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       else { return reply("Wahoo is busy. Try again.") }
     }
     switch command {
-    case .settings:
+    case .shortcut(.settings):
       showSettings(nil)
       reply(nil)
-    case .select(let layout):
+    case .togglePause:
+      togglePause()
+      reply(nil)
+    case .shortcut(.select(let layout)):
       state.preferences.layout = layout
       reply(state.configError)
-    case .desktop, .layout:
+    case .shortcut(.desktop), .shortcut(.layout), .desktopLayout, .titleRule:
       // Silent Script Commands may arrive before Raycast restores focus.
-      // Never guess the target from an unrelated background window.
       let app = NSWorkspace.shared.frontmostApplication
       if app == nil || app?.bundleIdentifier == "com.raycast.macos" {
         guard attempts > 0 else { return reply("Focus a window and try again.") }
@@ -569,19 +571,46 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         return
       }
-      if case .desktop(let number, false) = command {
+      if case .shortcut(.desktop(let number, false)) = command {
         return desktop(number, move: false, completion: reply)
       }
       guard let app, app.activationPolicy == .regular, app.isActive,
-        let current = desktopWindows(app.processIdentifier)?.first(where: { $0.onscreen }),
-        app.isActive
+        let windows = desktopWindows(app.processIdentifier), app.isActive
       else { return reply("No focused window.") }
-      if case .desktop(let number, _) = command {
+      let current = windows.first(where: { $0.onscreen })
+      if case .desktopLayout(let layout) = command {
+        let groups = displays() as? [[String: Any]] ?? []
+        guard let spaces = Desktop.indexed(groups),
+          let number = Self.menuDesktop(
+            current, spaces: spaces, groups: groups, display: Self.pointerDisplay()),
+          app.isActive
+        else { return reply("Switch to an ordinary desktop first.") }
+        state.preferences.desktopLayouts[number] = layout
+        return reply(state.configError)
+      }
+      guard let current else { return reply("No focused window.") }
+      if case .shortcut(.desktop(let number, _)) = command {
         desktop(number, move: true, expected: current.id, completion: reply)
-      } else if case .layout(let action) = command {
+      } else if case .shortcut(.layout(let action)) = command {
         perform(
           action, expected: WindowRef(id: current.id, pid: app.processIdentifier), completion: reply
         )
+      } else if case .titleRule(let placement) = command {
+        guard rulesReadable, let window = frontWindow(app, window: current, access: WindowAccess()),
+          app.isActive, !window.name.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return reply("Focus a window with a title first.") }
+        if let placement {
+          guard window.resizable else { return reply("This window cannot be resized.") }
+          saveRule(
+            PlacementRule(
+              app: window.name.app, key: window.name.key,
+              title: window.name.title, placement: placement), remove: false)
+        } else if let rule = rules.rule(for: window.name, byTitle: true) {
+          saveRule(rule, remove: true)
+        } else {
+          return reply(nil)
+        }
+        reply(state.configError)
       }
     }
   }
@@ -942,12 +971,28 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     trace("Wahoo stopped")
   }
 
-  @objc private func switchMode(_ sender: NSMenuItem) {
-    guard !busy, !paused, let requested = sender.representedObject as? TileLayout else { return }
-    state.preferences.layout = requested
+  @objc private func selectDesktopLayout(_ sender: NSMenuItem) {
+    guard !busy, !paused, !needsAccess, rulesReadable, sender.tag > 0 else { return }
+    // The menu closes before AppKit delivers the action. Keep the displayed
+    // desktop number on the item, including when Default removes an override.
+    state.preferences.desktopLayouts[sender.tag] = sender.representedObject as? TileLayout
   }
 
-  @objc private func pause(_ sender: NSMenuItem) { togglePause() }
+  func configureLayouts(_ heading: NSMenuItem, desktop: Int) {
+    guard let items = heading.submenu?.items else { return }
+    let override = preferences.desktopLayouts[desktop]
+    heading.title = "Layout · " + (override ?? preferences.layout).rawValue
+    heading.isEnabled = true
+    for item in items {
+      item.tag = desktop
+      item.isEnabled = true
+      item.state = (item.representedObject as? TileLayout) == override ? .on : .off
+    }
+  }
+
+  @objc private func resumeWahoo(_ sender: NSMenuItem) {
+    if paused { togglePause() }
+  }
 
   private func togglePause() {
     state.paused.toggle()
@@ -978,8 +1023,33 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc private func toggleWindow(_ sender: NSMenuItem) {
-    guard let w = captured, !paused, !busy else { return }
-    perform(.toggle, expected: w.ref)
+    guard let w = captured, !paused, !busy, rulesReadable else { return }
+    if let rule = sender.representedObject as? PlacementRule, rule.matches(w.name) {
+      saveRule(rule, remove: false)
+    } else if w.name.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      perform(.toggle, expected: w.ref)
+    }
+  }
+
+  static func configureToggle(
+    _ item: NSMenuItem, name: WindowName, options: Tiler.WindowCommands
+  ) {
+    let next: Placement = options.placement == .float ? .tile : .float
+    let verb = next.rawValue.capitalized
+    item.isEnabled = options.canToggle
+    item.representedObject = nil
+    if !options.canToggle {
+      item.title = "Floating desktop"
+      item.toolTip = "Choose a tiling layout in Desktop Layouts to manage this window."
+    } else if name.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      item.title = "\(verb) this window temporarily"
+      item.toolTip = "This window has no title to remember."
+    } else {
+      item.title = "Always \(next.rawValue) this title"
+      item.toolTip = "\(verb) windows in \(name.app) titled “\(name.title)”."
+      item.representedObject = PlacementRule(
+        app: name.app, key: name.key, title: name.title, placement: next)
+    }
   }
 
   @objc private func arrangeWindow(_ sender: NSMenuItem) {
@@ -1005,20 +1075,18 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return list
   }
 
-  private struct Edit {
-    let rule: PlacementRule
-    let remove: Bool
-  }
-
-  @objc private func editRule(_ sender: NSMenuItem) {
-    guard let edit = sender.representedObject as? Edit, rulesReadable, !busy, !paused else {
-      return
-    }
-    saveRule(edit.rule, remove: edit.remove)
-  }
-
   private func saveRule(_ target: PlacementRule, remove: Bool) {
     guard rulesReadable else { return }
+    // A temporary drag or shortcut can put a window opposite its saved rule.
+    // Reapply that rule without reordering the config or writing it again.
+    if !remove, rules.entries.contains(target) {
+      if let service = tiler {
+        let current = rules
+        queue.async { service.setRules(current, reapply: target) }
+        schedule()
+      }
+      return
+    }
     var edited = rules
     edited.update(target, remove: remove)
     guard edited != rules else { return }
@@ -1061,59 +1129,6 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return entry
   }
 
-  private func short(_ text: String) -> String {
-    let line = text.replacingOccurrences(of: "\n", with: " ")
-    return line.count > 52 ? String(line.prefix(51)) + "…" : line
-  }
-
-  private func choices(for w: TileWindow, byTitle: Bool) -> NSMenu {
-    let list = NSMenu()
-    list.autoenablesItems = false
-    let selected = rules.rule(for: w.name, byTitle: byTitle)?.placement
-    if byTitle {
-      add(short(w.name.title), in: list)
-      list.addItem(.separator())
-    }
-    let appDefault = WindowName(app: w.name.app, bundle: w.name.bundle, title: "").defaultPlacement
-    let pattern = byTitle ? rules.patternRule(for: w.name) : nil
-    let inherited =
-      byTitle
-      ? pattern?.placement ?? rules.rule(for: w.name, byTitle: false)?.placement
-        ?? w.name.defaultPlacement : appDefault
-    let fallback =
-      (pattern != nil ? "Use wildcard" : byTitle ? "Use app setting" : "Use default") + " · "
-      + inherited.rawValue.capitalized
-    let options: [(String, Placement?)] = [
-      (fallback, nil), ("Always float", .float), ("Always tile", .tile),
-    ]
-    for (text, value) in options {
-      let entry = add(text, #selector(editRule(_:)), in: list)
-      entry.state = selected == value ? .on : .off
-      entry.representedObject = Edit(
-        rule: PlacementRule(
-          app: w.name.app, key: w.name.key,
-          title: byTitle ? w.name.title : nil, placement: value ?? inherited), remove: value == nil)
-    }
-    return list
-  }
-
-  private func savedRules() -> NSMenu {
-    let saved = NSMenu()
-    saved.autoenablesItems = false
-    for rule in rules.entries.sorted(by: {
-      $0.app.localizedCaseInsensitiveCompare($1.app) == .orderedAscending
-    }) {
-      let name = rule.app + (rule.label.map { " · " + short($0) } ?? "")
-      let list = NSMenu()
-      list.autoenablesItems = false
-      let remove = add("Remove rule", #selector(editRule(_:)), in: list)
-      remove.representedObject = Edit(rule: rule, remove: true)
-      let entry = add(name + " · " + rule.placement.rawValue.capitalized, in: saved, submenu: list)
-      entry.toolTip = rule.label
-    }
-    return saved
-  }
-
   // The initial menu is always local. WindowServer, AX, the tiling worker and
   // other processes can all stall independently. Fill existing rows in place
   // when their data arrives so the menu never jumps under the pointer.
@@ -1122,8 +1137,6 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let move: NSMenuItem
     let toggle: NSMenuItem
     let arrange: NSMenuItem
-    let app: NSMenuItem
-    let title: NSMenuItem
   }
 
   func menuDidClose(_ menu: NSMenu) {
@@ -1151,7 +1164,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if let issue = state.issue {
       add(issue.title + "…", #selector(reviewIssue(_:)), in: list)
     } else if paused {
-      add("Paused", in: list)
+      add("Resume Wahoo", #selector(resumeWahoo(_:)), in: list, enabled: !busy)
     } else if busy {
       add("Working…", in: list)
     } else if let pendingError {
@@ -1165,35 +1178,30 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
       add(description, in: list).toolTip = unavailable.joined(separator: "  ")
     }
     if !list.items.isEmpty { list.addItem(.separator()) }
-    let name = front?.localizedName ?? "App"
     let rows = WindowRows(
       context: add(front?.localizedName ?? "No visible window", in: list),
-      move: add("Move focused window to", in: list, enabled: false, submenu: NSMenu()),
+      move: add("Move to", in: list, enabled: false, submenu: NSMenu()),
       toggle: add("Toggle floating", #selector(toggleWindow(_:)), in: list, enabled: false),
-      arrange: add("Arrange window", in: list, enabled: false, submenu: NSMenu()),
-      app: add("All \(name) windows", in: list, enabled: false, submenu: NSMenu()),
-      title: add("This window title", in: list, enabled: false, submenu: NSMenu()))
-    if ready, let front, front.activationPolicy == .regular {
-      loadingMenu = true
-      loadWindow(front, rows: rows, generation: generation)
-    }
-    if !rules.entries.isEmpty {
-      add(
-        "Saved rules (\(rules.entries.count))", in: list, enabled: ready && rulesReadable,
-        submenu: savedRules())
-    }
+      arrange: add("Arrange window", in: list, enabled: false, submenu: NSMenu()))
     list.addItem(.separator())
-    for layout in TileLayout.allCases {
-      let option = add(layout.rawValue, #selector(switchMode(_:)), in: list, enabled: ready)
+    let layouts = NSMenu()
+    layouts.autoenablesItems = false
+    let heading = add("Layout", in: list, enabled: false, submenu: layouts)
+    for layout in [nil] + TileLayout.allCases.map(Optional.some) {
+      let title = layout?.rawValue ?? "Default (\(preferences.layout.rawValue))"
+      let option = add(title, #selector(selectDesktopLayout(_:)), in: layouts, enabled: false)
       option.representedObject = layout
-      option.state = layout == preferences.layout ? .on : .off
-      option.toolTip = layout.hint(
-        in: preferences.primaryPanes, direction: preferences.pinwheelDirection,
-        scrollStyle: preferences.scrollStyle)
+      option.toolTip =
+        layout?.hint(
+          in: preferences.primaryPanes, direction: preferences.pinwheelDirection,
+          scrollStyle: preferences.scrollStyle) ?? "Follow the layout selected in Settings."
     }
-    add(
-      paused ? "Resume Wahoo" : "Pause Wahoo", #selector(pause(_:)), in: list,
-      enabled: !busy && !needsAccess && rulesReadable)
+    if ready {
+      loadingMenu = true
+      loadWindow(
+        front?.activationPolicy == .regular ? front : nil, rows: rows,
+        heading: heading, generation: generation)
+    }
     list.addItem(.separator())
     let settings = add("Settings…", #selector(showSettings(_:)), in: list)
     settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
@@ -1209,16 +1217,53 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func loadWindow(_ front: NSRunningApplication, rows: WindowRows, generation: Int) {
+  // Prefer the desktop named in the window header. On an empty desktop
+  // or with a pinned window, use the display where the menu was opened.
+  static func menuDesktop(
+    _ window: DesktopWindow?, spaces: [Desktop], groups: [[String: Any]], display: String?
+  ) -> Int? {
+    if let window, window.spaces.count == 1 {
+      return spaces.first { $0.active && $0.id == window.spaces.first }?.number
+    }
+    if groups.count == 1 { return spaces.first(where: \.active)?.number }
+    guard let display,
+      let index = groups.firstIndex(where: {
+        ($0["Display Identifier"] as? String)?.lowercased() == display.lowercased()
+      })
+    else { return nil }
+    return spaces.first { $0.active && $0.display == index }?.number
+  }
+
+  private static func pointerDisplay() -> String? {
+    let pointer = NSEvent.mouseLocation
+    let screen = NSScreen.screens.first { $0.frame.contains(pointer) }
+    let displayID = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32
+    return displayID.flatMap { CGDisplayCreateUUIDFromDisplayID($0)?.takeRetainedValue() }
+      .map { CFUUIDCreateString(nil, $0)! as String }
+  }
+
+  private func loadWindow(
+    _ front: NSRunningApplication?, rows: WindowRows, heading: NSMenuItem,
+    generation: Int
+  ) {
     let service = tiler
+    let display = Self.pointerDisplay()
     let lookup = DispatchWorkItem { [weak self] in
       guard let self else { return }
-      let spaces = nativeDesktops()
-      let current = desktopWindows(front.processIdentifier)?.first(where: { $0.onscreen })
+      let groups = displays() as? [[String: Any]] ?? []
+      let spaces = Desktop.indexed(groups) ?? []
+      let current = front.flatMap {
+        desktopWindows($0.processIdentifier)?.first(where: { $0.onscreen })
+      }
+      let desktop = Self.menuDesktop(current, spaces: spaces, groups: groups, display: display)
       let source = spaces.first(where: { $0.id == current?.spaces.first })
       let context = describeFrontWindow(front, window: current, spaces: spaces)
       self.updateRows(generation) {
         rows.context.title = context
+        if let desktop {
+          if current?.spaces.count != 1 { rows.context.title = "\(context) · Desktop \(desktop)" }
+          self.configureLayouts(heading, desktop: desktop)
+        }
         guard let current, let source, source.ordinary, current.spaces.count == 1 else { return }
         self.moveID = current.id
         let destinations = NSMenu()
@@ -1234,7 +1279,7 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
         rows.move.submenu = destinations
         rows.move.isEnabled = !destinations.items.isEmpty
       }
-      guard let current, source?.ordinary == true,
+      guard let front, let current, source?.ordinary == true,
         let w = frontWindow(front, window: current, access: WindowAccess()), w.resizable
       else {
         self.updateRows(generation) { self.loadingMenu = false }
@@ -1252,21 +1297,12 @@ final class Controls: NSObject, NSApplicationDelegate, NSMenuDelegate {
           }
           rows.move.isEnabled = true
         }
-        if self.rulesReadable {
-          rows.app.submenu = self.choices(for: w, byTitle: false)
-          rows.app.isEnabled = true
-          rows.title.submenu = self.choices(for: w, byTitle: true)
-          rows.title.isEnabled = !w.name.title.isEmpty
-          rows.title.toolTip = w.name.title
-        }
       }
       let apply: (Tiler.WindowCommands?) -> Void = { options in
         self.updateRows(generation) {
           self.loadingMenu = false
           if let options {
-            rows.toggle.title =
-              options.placement == .float ? "Tile this window" : "Float this window"
-            rows.toggle.isEnabled = true
+            Self.configureToggle(rows.toggle, name: w.name, options: options)
             rows.arrange.submenu = self.layoutCommands(options)
             rows.arrange.isEnabled =
               options.canMaximize || options.canUndo || !options.sizes.isEmpty

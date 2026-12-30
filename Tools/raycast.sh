@@ -8,7 +8,8 @@ cp docs/wahoo.png "$out/wahoo.png"
 "$app/Contents/MacOS/Wahoo" --list-actions | while IFS=$'\t' read -r action title; do
   [[ $action =~ ^[a-zA-Z0-9.]+$ && -n $title ]] || exit 1
   # Keep the path of the original command for existing Raycast hotkeys.
-  file="$out/wahoo-${action/layout.pinwheel/layout.fib}.sh"
+  file="$out/wahoo-$action.sh"
+  if [[ "$action" == layout.pinwheel ]]; then file="$out/wahoo-layout.fib.sh"; fi
   cat > "$file" <<SCRIPT
 #!/bin/sh
 # @raycast.schemaVersion 1

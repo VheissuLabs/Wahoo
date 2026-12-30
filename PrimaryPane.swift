@@ -7,7 +7,7 @@ extension TileLayout {
     case .tall: [.left, .right]
     case .wide: [.top, .bottom]
     case .centered: [.center]
-    case .dwindle, .pinwheel, .scroll: []
+    case .dwindle, .pinwheel, .scroll, .float: []
     }
   }
 
@@ -28,6 +28,7 @@ extension TileLayout {
       return direction == .clockwise
         ? "Start at the top left and fill corners clockwise."
         : "Start at the top right and fill corners in mirrored order."
+    case .float: return "Move and resize windows freely on this desktop."
     case .scroll:
       if scrollStyle == .fullWidth {
         return

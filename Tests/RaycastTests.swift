@@ -47,12 +47,23 @@ import Cocoa
     action.id == "layout.pinwheel" ? "wahoo-layout.fib.sh" : "wahoo-\(action.id).sh"
   }
   let keys = Hotkey.actions
-  precondition(Set(actions.map(\.id)).count == actions.count && actions.count == keys.count)
   precondition(
-    actions.contains { $0.id == "makePrimary" && $0.operation == .layout(.makePrimary) })
+    Set(actions.map(\.id)).count == actions.count
+      && actions.count == keys.count + TileLayout.allCases.count + 5)
+  precondition(
+    actions.contains { $0.id == "makePrimary" && $0.operation == .shortcut(.layout(.makePrimary)) })
   precondition(
     Set(contentsOfScripts.filter { $0.hasSuffix(".sh") })
       == Set(actions.map(scriptName)))
+  for layout in TileLayout.allCases {
+    precondition(
+      RaycastAction.named("current." + layout.actionID)?.operation == .desktopLayout(layout))
+  }
+  precondition(RaycastAction.named("current.layout.default")?.operation == .desktopLayout(nil))
+  precondition(RaycastAction.named("title.float")?.operation == .titleRule(.float))
+  precondition(RaycastAction.named("title.tile")?.operation == .titleRule(.tile))
+  precondition(RaycastAction.named("title.reset")?.operation == .titleRule(nil))
+  precondition(RaycastAction.named("togglePause")?.operation == .togglePause)
   let list = try execute(executable, ["--list-actions"])
   precondition(list == actions.map { "\($0.id)\t\($0.title)\n" }.joined())
   precondition(
@@ -68,7 +79,7 @@ import Cocoa
   }
   precondition(server != nil)
   let legacy = try execute(executable, ["--action", "layout.fib"])
-  precondition(legacy.isEmpty && received.map(\.operation) == [.select(.pinwheel)])
+  precondition(legacy.isEmpty && received.map(\.operation) == [.shortcut(.select(.pinwheel))])
   received.removeAll()
   for action in actions {
     let url = scripts.appendingPathComponent(scriptName(action))

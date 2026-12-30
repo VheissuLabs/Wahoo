@@ -620,6 +620,25 @@ private final class FixtureWindow: NSWindow {
           pointer.scanReport
             == .inspected(candidates: 2, standard: 2, resizable: 2, targets: 2, aligned: 2),
           "Unexpected scan report: \(pointer.scanReport.summary)")
+        guard let number = original.numbers[source.id] else {
+          throw Failure.test("Missing desktop number for Float")
+        }
+        pointer.select(.pinwheel, desktopLayouts: [number: .float])
+        try scan()
+        try scan()
+        try requireTest(
+          pointer.engine.targets.isEmpty && pointer.commands(for: a.ref)?.canToggle == false,
+          "Float desktop still manages tiles")
+        let freeFrame = left.insetBy(dx: 36, dy: 42)
+        access.place([PlacementRequest(a.ref, freeFrame)])
+        _ = try settled(a.ref, at: freeFrame)
+        try scan()
+        _ = try settled(a.ref, at: freeFrame)
+        pointer.select(.pinwheel, desktopLayouts: [:])
+        try scan()
+        _ = try settled(a.ref, at: left)
+        _ = try settled(b.ref, at: right)
+        print("Live Float desktop preserved a manual frame and returned to Pinwheel")
         let originalA = try actual(a.ref)
         let originalB = try actual(b.ref)
         try requireTest(

@@ -122,7 +122,7 @@ struct Hotkey: Equatable, Identifiable {
       )
     }
     result.append(Hotkey(unassigned: "Make primary", command: .layout(.makePrimary)))
-    for layout in TileLayout.allCases {
+    for layout in TileLayout.tilingLayouts {
       result.append(Hotkey(unassigned: layout.rawValue, command: .select(layout)))
     }
     result.append(Hotkey(unassigned: "Open Wahoo Settings", command: .settings))

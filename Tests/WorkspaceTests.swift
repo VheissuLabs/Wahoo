@@ -546,7 +546,7 @@ import Foundation
 
   static func checkLayouts() throws {
     var checks = 0
-    for layout in TileLayout.allCases {
+    for layout in TileLayout.tilingLayouts {
       for direction in PinwheelDirection.allCases {
         for count in 2...12 {
           var engine = TileEngine(layout: layout, gap: 10, pinwheelDirection: direction)

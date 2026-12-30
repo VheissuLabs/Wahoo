@@ -5,7 +5,13 @@ import Cocoa
 struct RaycastAction: Equatable {
   let id: String
   let title: String
-  let operation: Hotkey.Command
+  enum Operation: Equatable {
+    case shortcut(Hotkey.Command)
+    case desktopLayout(TileLayout?)
+    case titleRule(Placement?)
+    case togglePause
+  }
+  let operation: Operation
 
   static let all: [Self] = {
     var actions = [Self]()
@@ -29,8 +35,23 @@ struct RaycastAction: Equatable {
       case .layout(.display(let step)):
         title = "Move Window to " + step.rawValue.capitalized + " Display"
       }
-      actions.append(Self(id: key.id, title: title, operation: key.command))
+      actions.append(Self(id: key.id, title: title, operation: .shortcut(key.command)))
     }
+    for layout in TileLayout.allCases {
+      let title =
+        layout == .float ? "Float Current Desktop" : "Use \(layout.rawValue) on Current Desktop"
+      actions.append(
+        Self(id: "current." + layout.actionID, title: title, operation: .desktopLayout(layout)))
+    }
+    actions += [
+      Self(
+        id: "current.layout.default", title: "Reset Current Desktop Layout",
+        operation: .desktopLayout(nil)),
+      Self(id: "title.float", title: "Always Float This Title", operation: .titleRule(.float)),
+      Self(id: "title.tile", title: "Always Tile This Title", operation: .titleRule(.tile)),
+      Self(id: "title.reset", title: "Reset This Title Rule", operation: .titleRule(nil)),
+      Self(id: "togglePause", title: "Toggle Pause", operation: .togglePause),
+    ]
     return actions
   }()
 

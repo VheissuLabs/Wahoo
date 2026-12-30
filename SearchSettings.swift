@@ -40,7 +40,9 @@ struct SettingsResult: Identifiable, Equatable {
       .layouts, .layout, "Default layout",
       "pinwheel direction mirrored reverse clockwise dwindle scroll horizontal columns full width fullscreen scrollStyle preview windows pinwheelDirection"
     ),
-    Self(.desktops, .layout, "Desktop layouts", "spaces overrides desktopLayouts"),
+    Self(
+      .desktops, .layout, "Desktop layouts",
+      "spaces overrides desktopLayouts float floating scroll per desktop"),
     Self(
       .primary, .layout, "Primary layouts",
       "adjust panes tall wide centered size width height position primaryPanes"),
@@ -154,7 +156,12 @@ struct SettingsResult: Identifiable, Equatable {
       let hits = group.actions.filter { matches("Raycast \(group.rawValue) \($0.title)") }
       guard let first = hits.first else { continue }
       if hits.count == 1 {
-        related.append(Self(.command(first.id), .raycast, first.title, ""))
+        let entry = Self(.command(first.id), .raycast, first.title, "")
+        if query.localizedCaseInsensitiveCompare("Raycast " + first.title) == .orderedSame {
+          titles.insert(entry, at: 0)
+        } else {
+          related.append(entry)
+        }
       } else {
         related.append(Self(.commands(group), .raycast, group.rawValue, ""))
       }

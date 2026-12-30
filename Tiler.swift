@@ -136,12 +136,14 @@ final class Tiler {
     misses.removeAll()
   }
 
-  func setRules(_ new: Rules) {
+  func setRules(_ new: Rules, reapply: PlacementRule? = nil) {
     memory?.cancelReturns()
     let old = engine.rules
     let removed = old.entries.filter { !new.entries.contains($0) }
     let added = new.entries.filter { !old.entries.contains($0) }
-    for changed in removed + added {
+    var changes = removed + added
+    if let reapply { changes.append(reapply) }
+    for changed in changes {
       engine.setRules(new, windows: lastSnapshot?.windows ?? [], affected: changed)
     }
     misses.removeAll()
@@ -150,6 +152,7 @@ final class Tiler {
 
   struct WindowCommands {
     let placement: Placement
+    var canToggle = true
     var canUndo = false
     var canMaximize = false
     var canMakePrimary = false
@@ -163,6 +166,7 @@ final class Tiler {
     else { return nil }
     var result = WindowCommands(
       placement: engine.placement(w),
+      canToggle: engine.layout(for: w.board, in: lastSnapshot) != .float,
       canUndo: engine.canUndo(w.board), maximized: engine.maximized[w.board] == ref)
     if let board = engine.boards[w.board], engine.targets[ref.id] != nil {
       result.canMaximize = !board.fullWidth && board.tileOrder.count > 1

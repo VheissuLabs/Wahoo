@@ -318,6 +318,10 @@ enum TileLayout: String, CaseIterable, Codable {
   case wide = "Wide"
   case centered = "Centered"
   case scroll = "Scroll"
+  case float = "Float"
+
+  // Float is a desktop override, never a global layout or shortcut.
+  static let tilingLayouts = allCases.filter { $0 != .float }
 
   // Older dotfiles, desktop overrides and UserDefaults used the original name.
   init?(savedName: String) {

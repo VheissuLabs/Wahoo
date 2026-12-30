@@ -173,6 +173,36 @@ let mail = window(71, "Mail", picture, area)
 let dialog = window(98, "Terminal", desktop4, right, resize: false)
 let before = snapshot([editor, browser4, slack, mail, dialog])
 do {
+  let desktop2 = BoardKey(display: "main", space: 7)
+  let original = CGRect(x: 55, y: 110, width: 720, height: 510)
+  let free = window(201, "Free", desktop2, original)
+  let standard = window(202, "Standard", desktop3, original)
+  var scene = snapshot([free, standard, editor, browser4], free.id)
+  scene.areas = [desktop2: macArea, desktop3: macArea, desktop4: macArea]
+  scene.numbers = [desktop2.space: 2, desktop3.space: 3, desktop4.space: 4]
+  scene.displays = ["main": CGRect(x: 0, y: 0, width: 2056, height: 1340)]
+  let overrides: [Int: TileLayout] = [2: .float, 3: .pinwheel, 4: .scroll]
+  var engine = TileEngine(layout: .wide, desktopLayouts: overrides)
+  precondition(engine.arrange(scene)[free.id] == nil && engine.targets[free.id] == nil)
+  precondition(engine.placement(free) == .float && engine.targets[standard.id] == macArea)
+  precondition(engine.boards[desktop4]?.selectedLayout == .scroll)
+  precondition(engine.edit(.toggle, on: free, in: scene) != nil)
+  let moved = original.offsetBy(dx: 90, dy: 20)
+  scene.windows[0].frame = moved
+  precondition(engine.arrange(scene)[free.id] == nil)
+  engine.select(.tall, desktopLayouts: [:])
+  precondition(engine.arrange(scene)[free.id] == macArea)
+  scene.windows[0].frame = macArea
+  engine.select(.wide, desktopLayouts: overrides)
+  precondition(engine.arrange(scene)[free.id] == moved)
+  scene.windows[0].frame = moved
+  precondition(engine.arrange(scene)[free.id] == nil)
+  scene.numbers = [desktop2.space: 3, desktop3.space: 2, desktop4.space: 4]
+  _ = engine.arrange(scene)
+  precondition(engine.targets[free.id] == macArea && engine.targets[standard.id] == nil)
+  print("Float, Pinwheel and Scroll coexist and follow desktop numbering")
+}
+do {
   let first = (1...4).map { window(ID($0), "Editor", desktop3, macArea) }
   let second = (5...8).map { window(ID($0), "Browser", desktop4, macArea) }
   var mixed = snapshot(first + second, 1)
@@ -252,7 +282,7 @@ let two = snapshot([a, b, slack], 10)
 do {
   // Switching tabs changes only the title. Neither window should move, even
   // if the current Space is inactive or the title is exactly "Settings".
-  for mode in TileLayout.allCases {
+  for mode in TileLayout.tilingLayouts {
     for board in [desktop3, desktop4] {
       var engine = TileEngine(layout: mode)
       func tab(_ title: String, _ frame: CGRect) -> TileWindow {
@@ -276,6 +306,10 @@ do {
       precondition(engine.placement(tab("Other", left)) == .tile)
       engine.toggle(settings)
       precondition(engine.placement(settings) == .tile)
+      let saved = engine.rules.rule(for: settings.name, byTitle: true)!
+      engine.setRules(engine.rules, windows: [settings, peer], affected: saved)
+      precondition(engine.placement(settings) == .float)
+      precondition(engine.placement(tab("Other", left)) == .tile)
     }
   }
   print("Tab changes, native panel titles and explicit placement rules passed in every layout")
@@ -354,7 +388,7 @@ do {
 
 // A window can retain a few points of its old size when padding changes.
 // Treating an impossible size as a minimum would strand it behind the next tile.
-for layout in TileLayout.allCases {
+for layout in TileLayout.tilingLayouts {
   for extra in [
     CGSize(width: 13, height: 0), CGSize(width: 0, height: 13),
     CGSize(width: 13, height: 13),
@@ -742,7 +776,7 @@ func defaultPair(_ mode: TileLayout) -> (CGRect, CGRect) {
 // Simulate a monitor mounted above and to the left of the Mac. Verify tile
 // coordinates and board removal as the same windows migrate between displays.
 func checkDisplayFrames() {
-  for mode in TileLayout.allCases {
+  for mode in TileLayout.tilingLayouts {
     var engine = TileEngine(layout: mode)
     let (left, right) = defaultPair(mode)
     let a = window(200, "One", desktop3, left)
@@ -775,7 +809,7 @@ func testMouse() {
   precondition(DragBehavior.swap.withOption(true) == .float)
   precondition(DragBehavior.float.withOption(true) == .swap)
   precondition(DragBehavior.swap.withOption(false) == .swap)
-  for kind in TileLayout.allCases {
+  for kind in TileLayout.tilingLayouts {
     let (left, right) = defaultPair(kind)
     let a = window(10, "A", desktop3, left)
     let b = window(20, "B", desktop3, right)
@@ -930,7 +964,7 @@ do {
   precondition(EdgePadding.uniform(0).inset(visible, pointsPerPixel: retina) == visible)
   precondition(
     EdgePadding.uniform(8).inset(visible, pointsPerPixel: retina) == visible.insetBy(dx: 8, dy: 8))
-  for kind in TileLayout.allCases {
+  for kind in TileLayout.tilingLayouts {
     var engine = TileEngine(layout: kind)
     engine.gap = 17
     var scene = snapshot([a, b, editor, mail, slack], a.id)
@@ -961,7 +995,7 @@ do {
 }
 
 func checkEdgeDrops() {
-  for (kind, direction) in TileLayout.allCases.map({ ($0, PinwheelDirection.clockwise) })
+  for (kind, direction) in TileLayout.tilingLayouts.map({ ($0, PinwheelDirection.clockwise) })
     + [(.pinwheel, .mirrored)]
   {
     func checkDrop(_ count: Int, in usable: CGRect) {

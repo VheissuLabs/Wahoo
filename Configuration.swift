@@ -157,7 +157,7 @@ struct Configuration: Equatable {
       throw Problem("Check the value of “\(path)” in config.json.")
     }
     guard doc.version == 1 else { throw Problem("Unsupported config version \(doc.version).") }
-    guard let layout = TileLayout(savedName: doc.layout) else {
+    guard let layout = TileLayout(savedName: doc.layout), layout != .float else {
       throw Problem("Choose Pinwheel, Dwindle, Tall, Wide, Centered or Scroll for layout.")
     }
     guard let name = doc.pinwheelDirection, let direction = PinwheelDirection(rawValue: name) else {

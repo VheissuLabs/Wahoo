@@ -106,6 +106,25 @@ These are the defaults for a new installation of Wahoo 0.8.1 or later. Mission C
 | --- | --- | --- | --- | --- |
 | Open Wahoo Settings | `settings` | Unassigned | `second.settings` | Unassigned |
 
+## Additional Raycast and command-line actions
+
+These commands have no Wahoo shortcut slots. Assign hotkeys in Raycast.
+
+| Raycast command | Command ID |
+| --- | --- |
+| Use Pinwheel on Current Desktop | `current.layout.pinwheel` |
+| Use Dwindle on Current Desktop | `current.layout.dwindle` |
+| Use Tall on Current Desktop | `current.layout.tall` |
+| Use Wide on Current Desktop | `current.layout.wide` |
+| Use Centered on Current Desktop | `current.layout.centered` |
+| Use Scroll on Current Desktop | `current.layout.scroll` |
+| Float Current Desktop | `current.layout.float` |
+| Reset Current Desktop Layout | `current.layout.default` |
+| Always Float This Title | `title.float` |
+| Always Tile This Title | `title.tile` |
+| Reset This Title Rule | `title.reset` |
+| Toggle Pause | `togglePause` |
+
 ## Supported keys
 
 Use `ctrl`, `option`, `shift` and `cmd` as modifiers. The key names below use physical Mac key positions.

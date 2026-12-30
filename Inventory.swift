@@ -210,7 +210,7 @@ struct DeferredLayouts {
     now: TimeInterval = ProcessInfo.processInfo.systemUptime
   ) {
     let visible = Set(
-      scene.windows.filter { $0.visible && engine.placement($0) == .tile }.map(\.board))
+      scene.windows.filter { $0.visible && engine.placement($0, in: scene) == .tile }.map(\.board))
     let blocked = scene.active.intersection(scene.incomplete).intersection(visible)
     since = since.filter { blocked.contains($0.key) }
     for key in blocked where since[key] == nil { since[key] = now }
