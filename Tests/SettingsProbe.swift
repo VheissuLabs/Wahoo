@@ -138,19 +138,6 @@ case "Layout":
   for name in ["Tall", "Wide", "Centered", "Scroll", "Pinwheel", "Dwindle"] {
     selectLayout(name)
   }
-  press("AXCheckBox", "Resize tiles")
-  press("AXCheckBox", "Drag to maximize")
-  press("AXCheckBox", "Double-click to maximize")
-  let wells = nodes(window).filter { read($0, "AXRole") as? String == "AXColorWell" }
-  guard wells.count == 1 else {
-    print("Expected one shared outline color well, found \(wells.count)")
-    exit(5)
-  }
-  press("AXButton", "Reset Color")
-  press("AXSlider", "Outline opacity", action: kAXDecrementAction)
-  press("AXCheckBox", "Hide focus outline for a single window")
-  press("AXCheckBox", "Show focused window outline")
-  press("AXCheckBox", "Show drop target outline")
 case "SearchRaycast":
   guard
     nodes(window).contains(where: {
@@ -260,7 +247,7 @@ case "PanesCancel", "PanesApply":
 case "PanesReset":
   press("AXButton", "panes.reset")
   press("AXButton", "panes.apply")
-case "LayoutDefaults": press("AXButton", "Use Default for All")
+case "LayoutDefaults": press("AXButton", "desktops.reset")
 case "Import", "Reset": press("AXButton", "config.confirm")
 case "Issue": press("AXButton", "status.issue")
 case "Access": press("AXButton", "issue.access")
@@ -313,7 +300,22 @@ case "Setup":
   press("AXButton", "setup.check")
   press("AXButton", "setup.shortcuts")
   press("AXDisclosureTriangle", "expand.Focus a window")
+case "Appearance":
+  let wells = nodes(window).filter { read($0, "AXRole") as? String == "AXColorWell" }
+  guard wells.count == 1 else {
+    print("Expected one shared outline color well, found \(wells.count)")
+    exit(5)
+  }
+  press("AXButton", "Reset Color")
+  press("AXSlider", "Outline opacity", action: kAXDecrementAction)
+  press("AXCheckBox", "Hide focus outline for a single window")
+  press("AXCheckBox", "Show focused window outline")
+  press("AXCheckBox", "Show drop target outline")
 case "General":
+  press("AXCheckBox", "Resize tiles")
+  press("AXCheckBox", "Drag to maximize")
+  press("AXCheckBox", "Double-click to maximize")
+
   press("AXCheckBox", "Show desktop number")
   let row = nodes(window).first { row in
     read(row, "AXRole") as? String == "AXRow"

@@ -56,7 +56,7 @@ Wahoo learns automatically from settled, visible desktops. It keeps different gr
 
 ## When Wahoo leaves a window alone
 
-Wahoo waits briefly for launch windows to settle before attempting a return. It checks the window owner, Space membership and available room again. Only **Return and follow** can switch desktops automatically. Wahoo never creates a Space or simulates a drag for a remembered move.
+With **Return and follow**, Wahoo switches as soon as it confirms the reopened window has focus and can move safely. Background returns and **Return when safe** wait briefly for launch windows to settle. It checks the window owner, Space membership and available room again. Only **Return and follow** can switch desktops automatically. Wahoo never creates a Space or simulates a drag for a remembered move.
 
 If two windows belong to one app, Wahoo cannot tell which is which by app ID. It skips that app and any saved tile group that depends on it. Normal tiling still works. Window titles never serve as an identity.
 

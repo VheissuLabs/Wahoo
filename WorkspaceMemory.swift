@@ -26,7 +26,7 @@ struct WorkspaceReturn: Equatable {
 
   enum Action { case keep, move, follow }
 
-  // Decide at the last inspection, after launch panels have settled. A
+  // Decide at the last inspection, since focus can change during launch. A
   // visible destination on another display doesn't need a Space switch.
   func action(mode: WorkspaceMode, frontmost: Int32?, focused: ID?) -> Action {
     switch mode {
@@ -228,12 +228,12 @@ final class WorkspaceMemory {
     }
   }
 
-  // Wait for siblings and launch panels before considering a move. An
+  // Allow siblings and launch panels to settle unless following focus. An
   // explicit move or a second window cancels it. Never retry an attempted
   // transfer, even if macOS refused or only partially completed it.
   func nextReturn(
     in scene: TileSnapshot, context: WorkspaceContext, engine: TileEngine,
-    editing: Bool = false, action: LayoutAction? = nil,
+    editing: Bool = false, action: LayoutAction? = nil, frontmost: Int32? = nil,
     now: TimeInterval = ProcessInfo.processInfo.systemUptime
   ) -> WorkspaceReturn? {
     guard enabled else { return nil }
@@ -285,10 +285,16 @@ final class WorkspaceMemory {
     }
     // Let a directional focus command run first, then decide whether to
     // follow based on the next inspection of the actual focused window.
-    guard !focusing,
-      let next = pending.values.filter({ now >= $0.due }).min(by: {
-        $0.move.window.id < $1.move.window.id
-      })
+    guard !focusing else { return nil }
+    // Prioritize the focused app even if it first appeared in the background.
+    let foreground = pending.values.first {
+      $0.move.action(mode: mode, frontmost: frontmost, focused: scene.focused) == .follow
+    }
+    guard
+      let next = foreground
+        ?? pending.values.filter({ now >= $0.due }).min(by: {
+          $0.move.window.id < $1.move.window.id
+        })
     else { return nil }
     pending[next.move.window] = nil
     seen.insert(next.move.window)

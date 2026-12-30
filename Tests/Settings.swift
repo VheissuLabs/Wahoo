@@ -83,11 +83,15 @@ func trace(_ message: String) { print(message) }
     let appearances: [NSAppearance.Name] =
       output == nil || interactive ? [.aqua] : [.aqua, .darkAqua]
     for appearance in appearances {
+      model.layoutDesktops = [1, 2, 3, 4]
+      if output != nil { app.appearance = NSAppearance(named: appearance) }
       for page in SettingsPage.allCases {
         let owner = SettingsWindow(model: model, page: page, defaults: nil)
         let window = owner.window
         if output != nil && !interactive {
-          if page == .layout { window.setContentSize(NSSize(width: 824, height: 1030)) }
+          if page == .layout || page == .appearance {
+            window.setContentSize(NSSize(width: 824, height: 790))
+          }
           if page == .keys { window.setContentSize(NSSize(width: 824, height: 700)) }
         }
         window.appearance = NSAppearance(named: appearance)
@@ -112,6 +116,22 @@ func trace(_ message: String) { print(message) }
           try captureWindow(window, to: path)
         }
         try capture(page.rawValue.replacingOccurrences(of: " ", with: ""))
+        if page == .appearance && output != nil {
+          let original = model.preferences
+          model.preferences.edgePadding = EdgePadding(
+            top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Appearance-edges")
+          model.preferences.spacingMode = .macOS
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Appearance-system")
+          model.preferences.spacingEnabled = false
+          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
+          try capture("Appearance-off")
+          model.preferences.spacingMode = .custom
+          model.preferences.spacingEnabled = true
+          model.preferences = original
+        }
         if page == .layout && output != nil {
           let beforePreviews = model.preferences
           // An offscreen window can draw halfway through the direction change
@@ -127,19 +147,7 @@ func trace(_ message: String) { print(message) }
           withTransaction(snapshot) {
             model.preferences.layout = .pinwheel
             model.preferences.pinwheelDirection = .clockwise
-            model.preferences.edgePadding = EdgePadding(
-              top: 36, right: 16, bottom: 22, left: 12, unit: .pixels)
           }
-          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
-          try capture("Layout-edges")
-          model.preferences.spacingMode = .macOS
-          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
-          try capture("Layout-system")
-          model.preferences.spacingEnabled = false
-          RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.12))
-          try capture("Layout-off")
-          model.preferences.spacingMode = .custom
-          model.preferences.spacingEnabled = true
           let split = owner.split
           split.setPosition(360, ofDividerAt: 0)
           model.preferences.outlineColor = .systemTeal
@@ -176,6 +184,14 @@ func trace(_ message: String) { print(message) }
         if interactive {
           if page == .layout {
             let original = model.preferences
+            for layout in TileLayout.allCases {
+              try runProbe("DesktopLayout." + layout.rawValue)
+              precondition(
+                model.preferences.desktopLayouts == [3: layout]
+                  && model.preferences.layout == .pinwheel)
+            }
+            try runProbe("LayoutDefaults")
+            precondition(model.preferences.desktopLayouts.isEmpty)
             try runProbe("Mirrored")
             precondition(model.preferences.pinwheelDirection == .mirrored)
             precondition(model.preferences.layout == original.layout)
@@ -189,11 +205,14 @@ func trace(_ message: String) { print(message) }
             print("Both Pinwheel direction controls changed only the corner order")
             try runProbe("Preview")
             precondition(model.preferences == original)
+          }
+          if page == .appearance {
+            let original = model.preferences
             model.preferences.gap = 19
             try runProbe("Edges")
             let edges = EdgePadding(top: 9, right: 10, bottom: 11, left: 12, unit: .pixels)
             precondition(model.preferences.edgePadding == edges && model.preferences.gap == 19)
-            try capture("Layout-ten")
+            try capture("Appearance-edges-live")
             let custom = model.preferences
             try runProbe("SpacingOff")
             precondition(model.spacing == .uniform(0))
@@ -223,10 +242,14 @@ func trace(_ message: String) { print(message) }
           precondition(!window.isKeyWindow)
           switch page {
           case .layout:
-            precondition(model.preferences.layout == .dwindle && !model.preferences.dragToResize)
+            precondition(model.preferences.layout == .dwindle)
+            print("Pinwheel direction visibility and Mirrored selection restoration passed")
+          case .general:
+            precondition(model.preferences.showNumber && model.preferences.layout == .pinwheel)
+            precondition(!model.preferences.dragToResize)
             precondition(
               model.preferences.dragToMaximize && model.preferences.doubleClickToMaximize)
-            print("Pinwheel direction visibility and Mirrored selection restoration passed")
+          case .appearance:
             precondition(!model.preferences.showFocusOutline && !model.preferences.showDropOutline)
             precondition(
               model.preferences.outlineRGB == nil && model.preferences.hideFocusWhenAlone)
@@ -243,8 +266,6 @@ func trace(_ message: String) { print(message) }
             precondition(model.preferences.raycastCommands)
             precondition(
               model.preferences.disabledKeys == Set((1...9).map { "desktop.\($0)" }))
-          case .general:
-            precondition(model.preferences.showNumber && model.preferences.layout == .pinwheel)
           case .setup:
             precondition(retries == 1)
           }
@@ -466,7 +487,7 @@ func trace(_ message: String) { print(message) }
     for (query, target) in [
       ("edgePadding", SettingsTarget.spacing), ("  pAdDinG  ", .spacing),
       ("match macOS", .spacing), ("no gaps", .spacing), ("tiled windows have margins", .spacing),
-      ("layout opacity", .outlines), ("outlineColor", .outlines), ("mouse", .mouse),
+      ("appearance opacity", .outlines), ("outlineColor", .outlines), ("mouse", .mouse),
       ("drag to maximize", .mouse), ("double-click title bar", .mouse),
       ("mirror", .layouts), ("tall", .primary), ("desktopLayouts", .desktops),
       ("import", .configuration), ("bottom left", .shortcut(.stack)),
@@ -556,12 +577,12 @@ func trace(_ message: String) { print(message) }
     type("outline opacity")
     send(#selector(NSResponder.insertNewline(_:)))
     settle()
-    precondition(!nav.searching && nav.page == .layout && nav.jump?.target == .outlines)
+    precondition(!nav.searching && nav.page == .appearance && nav.jump?.target == .outlines)
     try capture("Search-outlines")
     type("Match macOS")
     send(#selector(NSResponder.insertNewline(_:)))
     settle()
-    precondition(nav.page == .layout && nav.jump?.target == .spacing)
+    precondition(nav.page == .appearance && nav.jump?.target == .spacing)
     try capture("Search-spacing")
     type("bottom left")
     settle()
@@ -592,7 +613,7 @@ func trace(_ message: String) { print(message) }
       model.preferences.showFocusOutline = false
       model.preferences.outlineColor = .systemTeal
       model.preferences.outlineOpacity = 65
-      nav.show(.layout, target: .outlines)
+      nav.show(.appearance, target: .outlines)
       try capture("Outlines-drop")
       model.preferences.showDropOutline = false
       try capture("Outlines-hidden")
@@ -808,7 +829,9 @@ func trace(_ message: String) { print(message) }
     if output != nil && !interactive {
       model.layoutDesktops = [1, 2, 3, 4]
       model.preferences.desktopLayouts = [2: .float, 3: .pinwheel, 4: .scroll]
-      try render(DesktopLayoutSettings(model: model) {}, as: "Desktops")
+      try render(
+        Form { DesktopLayoutSettings(model: model) }.formStyle(.grouped).frame(
+          width: 528, height: 282), as: "Desktops")
       try render(PresetPreview(model: model, preset: .vim) {}, as: "Shortcut-preset")
       for group in ShortcutGroup.quick {
         let key = group.actions[0]
@@ -1133,18 +1156,6 @@ func trace(_ message: String) { print(message) }
       }
     }
     precondition(!window.isKeyWindow && dismissed == (interactive ? 2 : 0))
-    model.layoutDesktops = [3]
-    holder.rootView = AnyView(DesktopLayoutSettings(model: model) {})
-    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.14))
-    if interactive {
-      for layout in TileLayout.allCases {
-        try runProbe("DesktopLayout." + layout.rawValue)
-        precondition(
-          model.preferences.desktopLayouts == [3: layout] && model.preferences.layout == .pinwheel)
-      }
-      try runProbe("LayoutDefaults")
-      precondition(model.preferences.desktopLayouts.isEmpty)
-    }
     print("Setup access, conflicts, missing desktops and preset review passed")
   }
 

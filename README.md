@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.11.0/Wahoo-0.11.0.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.11.0/Wahoo-0.11.0.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.12.0/Wahoo-0.12.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.12.0/Wahoo-0.12.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -26,7 +26,7 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
 
-**[New in 0.11.0](docs/changes.md#0110)** · Choose a layout for the current desktop from the menu, float an entire desktop, or use 12 new Raycast commands.
+**[New in 0.12.0](docs/changes.md#0120)** · Right-click for Settings, see desktop layouts at a glance, and follow reopened windows sooner.
 
 **[Fixed in 0.10.6](docs/changes.md#0106)** · The focus outline follows square and rounded window corners.
 
@@ -68,7 +68,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.11.0/Wahoo-0.11.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.11.0/Wahoo-0.11.0.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.12.0/Wahoo-0.12.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.12.0/Wahoo-0.12.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -79,7 +79,7 @@ Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.
 3. For desktop switching and moving, open **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Enable **Switch to Desktop** for each desktop you use and keep the matching Control–number shortcut. Add desktops in Mission Control as needed.
 4. Choose **Check Again** in Setup. It checks the ordinary desktops you have, up to Desktop 9. **Review Shortcuts** lets you resolve registration conflicts and reclaim keys used by other apps.
 
-Wahoo leaves your desktops in their existing order. Open the four-tile menu and choose **Settings…** to adjust layouts, mouse controls, shortcuts or app rules.
+Wahoo leaves your desktops in their existing order. Click the four-tile icon for the Wahoo menu. Right-click it to open **Settings** or bring the existing Settings window to the front.
 
 > **Upgrading from 0.8.0 or earlier?** Your existing config keeps its shortcuts. To switch to the new defaults, review **Settings → Shortcuts → Presets → Wahoo**. Applying a preset replaces all custom and disabled bindings. [Change only the desktop keys](docs/shortcuts.md#leave-commandnumber-free) if you want to keep the rest.
 
@@ -93,9 +93,9 @@ Open **Settings** from Wahoo’s four-tile menu. Click the search field or press
 
 | Try searching for | Where you land |
 | --- | --- |
-| `no gaps` | **Layout → Spacing**, where you can turn off all gaps and margins |
-| `edgePadding` | **Layout → Spacing**, including point and pixel margins |
-| `opacity` | **Layout → Outlines**, with a live sample of your color and opacity |
+| `no gaps` | **Appearance → Spacing**, where you can turn off all gaps and margins |
+| `edgePadding` | **Appearance → Spacing**, including point and pixel margins |
+| `opacity` | **Appearance → Outlines**, with a live sample of your color and opacity |
 | `bottom left` | The expanded **Stack in a lower corner** shortcut group |
 | `ctrl+shift+5` | Move window and follow → Desktop 5 on a fresh install |
 | `Raycast stack window at bottom left` | The exact command in **Raycast → Available Actions** |
@@ -185,7 +185,7 @@ Open **Settings → Layout → Adjust panes…** to [change the size or side](do
 
 Open the four-tile menu and expand **Layout** to change the current desktop. The menu shows the active layout beside the label. **Float** leaves windows free to move, **Pinwheel** tiles them automatically and **Scroll** arranges them in a strip. Choose **Default** to follow the global layout again.
 
-Set the global layout in **Settings → Layout**. Open **Desktop Layouts…** there to [review or change every desktop](docs/configuration.md#a-different-layout-on-one-desktop).
+Set the global layout in **Settings → Layout**. Use **Desktop Layouts** below the gallery to [review or change every desktop](docs/configuration.md#a-different-layout-on-one-desktop).
 
 ### Preview and spacing
 
@@ -210,7 +210,7 @@ With the default clockwise order, focus window 3 and press **Control–Option–
 
 The outline follows the focused window, including floating windows. Wahoo matches the corner radius reported by macOS. If the corners differ or the radius is unavailable, Wahoo uses its usual rounded outline. At a screen edge, Wahoo draws the ring above the window shadow to keep the color even. It leaves room for [suggestions and popups](docs/troubleshooting.md#a-popup-crosses-the-focus-outline). During a drag the outline marks the drop target. Release to return to the focused window. Pausing Wahoo hides both indicators.
 
-Under **Settings → Layout → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. The sample draws two example windows so you can see the result while Settings is in front. **Reset Color** restores the macOS accent color.
+Under **Settings → Appearance → Outlines**, switch **Focused window** and **Drop target** on or off independently. Click the swatch to choose a shared color and use **Opacity** to adjust both outlines from 0% to 100%. The sample draws two example windows so you can see the result while Settings is in front. **Reset Color** restores the macOS accent color.
 
 During Mission Control, Wahoo pauses tiling and hides the outline. If the same window stays focused, its outline can return as soon as the window reaches its original position and size.
 
@@ -218,7 +218,7 @@ Turn on **Hide when alone** to suppress the focus outline on a desktop with just
 
 ### Mouse controls
 
-Under **Settings → Layout → Mouse**, turn on **Drag to the top edge to maximize**. With two or more tiles, drag a title bar to the very top of the same display. Release when the outline fills the work area. Drag the maximized tile down and release to restore its original split. You can also use **Maximize or restore** from [Shortcuts](docs/shortcuts.md#resize-maximize-or-undo). Hold Option to use the usual alternate drag action.
+Under **Settings → General → Mouse**, turn on **Drag to the top edge to maximize**. With two or more tiles, drag a title bar to the very top of the same display. Release when the outline fills the work area. Drag the maximized tile down and release to restore its original split. You can also use **Maximize or restore** from [Shortcuts](docs/shortcuts.md#resize-maximize-or-undo). Hold Option to use the usual alternate drag action.
 
 **Double-click a title bar to maximize or restore** is a separate option. Set the title bar double-click action to **Do Nothing** in **System Settings → Desktop & Dock** first. Double-click an empty part of a standard title bar. Custom tab strips and controls keep their own actions. If macOS takes over your top-edge drag, check the menu bar tiling option in Desktop & Dock. Wahoo leaves system settings alone.
 
@@ -229,11 +229,11 @@ Both options start off. Wahoo 0.8.4 and earlier reject the new configuration key
 - With **three Pinwheel tiles**, drag either stacked window to the **top or bottom third of the tall window**. Release when the outline covers the slot you want. For example, drag window 3 to the lower third of window 1 to put 3 below 1 and give window 2 the entire right column. Drag it back to the lower third of 2 to reverse the move. A fourth window fills the open corner.
 - Hold **Option** as you drop a tile to float it at that position. An ordinary drag moves a floating window freely.
 - To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⌥⇧Space**. These actions affect only that window and leave saved app rules intact.
-- Drag an inside edge to resize adjacent tiles together. You can change the drag behavior or turn off divider resizing under **Layout**.
+- Drag an inside edge to resize adjacent tiles together. You can change the drag behavior or turn off divider resizing under **General → Mouse**.
 
 ## Window rules
 
-Choose **Always float this title** or **Always tile this title** in the Wahoo menu. One click saves the exact title for the focused app and applies it to matching windows now and when they reopen. Hover over the action to see the title. Remove the rule under **Settings → Window Rules** to return to the previous behavior.
+Choose **Always float this title** or **Always tile this title** in the Wahoo menu. One click saves the exact title for the focused app and applies it to matching windows now and when they reopen. For Apple Terminal, exact rules ignore the trailing grid size (such as ` — 139×43`) so resizing keeps the same rule. Remove the rule under **Settings → Window Rules** to return to the previous behavior.
 
 Use **⌥⇧Space** for a temporary change. For an untitled window the menu also offers a temporary change. Exact titles take priority over wildcard titles, then app rules.
 

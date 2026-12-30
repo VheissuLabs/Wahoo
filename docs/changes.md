@@ -1,5 +1,19 @@
 # What changed in Wahoo
 
+## 0.12.0
+
+[Download Wahoo 0.12.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.12.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Right-click the menu bar icon to open Settings.** If Settings is already open, Wahoo brings it forward. A regular click still opens the menu.
+
+**Find desktop layouts directly under Layout.** Appearance now groups spacing and outlines together. Mouse controls are in General.
+
+**Follow reopened windows sooner.** Return and follow skips the 750 ms wait once Wahoo confirms the reopened window has focus. Background returns still wait for launch windows to settle.
+
+**Stop Terminal from bouncing between tiled and floating.** Exact-title rules for Apple Terminal ignore the trailing grid size. Exact titles still take priority over wildcards and app-wide rules.
+
+Existing settings carry over. If multiple Terminal rules differ only by grid size, the last one in the file wins.
+
 ## 0.11.0
 
 [Download Wahoo 0.11.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.11.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

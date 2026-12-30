@@ -52,6 +52,7 @@ struct GeneralSettings: View {
         }.settingsTarget(.displays)
       }
       WorkspaceMemorySettings(model: model)
+      MouseSettings(model: model)
       Section("Configuration") {
         LabeledContent {
           HStack {
@@ -119,6 +120,43 @@ struct GeneralSettings: View {
       model.loginError = "Allow Wahoo in System Settings to finish setup."
     } else if LoginItem.enabled == model.preferences.openAtLogin {
       model.loginError = nil
+    }
+  }
+}
+
+private struct MouseSettings: View {
+  @ObservedObject var model: SettingsModel
+  private var optionHint: String {
+    let action = model.preferences.drag == .float ? "Hold ⌥ to swap." : "Hold ⌥ to float."
+    return action + " ⌥-drag to the left or right edge to tile again."
+  }
+
+  var body: some View {
+    Section("Mouse") {
+      Picker(selection: $model.preferences.drag) {
+        ForEach(DragBehavior.allCases, id: \.self) { mode in
+          Text(mode.rawValue).tag(mode)
+        }
+      } label: {
+        Text("Drag a tiled window")
+        Text(optionHint)
+      }.settingsTarget(.mouse)
+      Toggle(
+        "Drag an inside edge to resize adjacent tiles", isOn: $model.preferences.dragToResize
+      )
+      .accessibilityLabel("Resize tiles")
+      Toggle(isOn: $model.preferences.dragToMaximize) {
+        Text("Drag to the top edge to maximize")
+        Text("Release at the top to fill the desktop. Drag down and release to restore the tile.")
+      }
+      .accessibilityLabel("Drag to maximize")
+      Toggle(isOn: $model.preferences.doubleClickToMaximize) {
+        Text("Double-click a title bar to maximize or restore")
+        Text(
+          "Requires the title bar double-click action in System Settings → Desktop & Dock to be set to Do Nothing."
+        )
+      }
+      .accessibilityLabel("Double-click to maximize")
     }
   }
 }

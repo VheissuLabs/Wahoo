@@ -110,8 +110,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, NSMen
   }
 
   func show() {
+    if NSApp.isHidden { NSApp.unhide(nil) }
+    if window.isMiniaturized { window.deminiaturize(nil) }
     NSApp.activate()
     window.makeKeyAndOrderFront(nil)
+    // Activation can still be pending when another app owns the menu bar.
+    if !NSApp.isActive { window.orderFrontRegardless() }
   }
 
   func windowDidBecomeKey(_ notification: Notification) {
@@ -168,6 +172,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSToolbarDelegate, NSMen
 
 enum SettingsPage: String, CaseIterable {
   case layout = "Layout"
+  case appearance = "Appearance"
   case rules = "Window Rules"
   case keys = "Shortcuts"
   case raycast = "Raycast"
@@ -177,6 +182,7 @@ enum SettingsPage: String, CaseIterable {
   var symbol: String {
     switch self {
     case .layout: "rectangle.split.2x2"
+    case .appearance: "paintpalette"
     case .rules: "macwindow.on.rectangle"
     case .keys: "keyboard"
     case .raycast: "command"
@@ -279,6 +285,7 @@ private struct SettingsDetail: View {
     Group {
       switch navigation.page {
       case .layout: LayoutSettings(model: model)
+      case .appearance: AppearanceSettings(model: model)
       case .rules: RuleSettings(model: model)
       case .keys: ShortcutSettings(model: model)
       case .raycast: RaycastSettings(model: model)
@@ -308,7 +315,7 @@ private struct SettingsSidebar: View {
       SettingsSearchField(field: navigation.field)
         .padding(.horizontal, 11).padding(.top, 4).padding(.bottom, 9)
       List(selection: selection) {
-        Section { pages([.general, .layout, .rules, .keys]) }
+        Section { pages([.general, .layout, .appearance, .rules, .keys]) }
         Section { pages([.raycast, .setup]) }
       }.listStyle(.sidebar)
       Divider().padding(.horizontal, 12)
@@ -358,6 +365,7 @@ struct PageIcon: View {
   private var color: Color {
     switch page {
     case .layout: .blue
+    case .appearance: .orange
     case .rules: .teal
     case .keys: .indigo
     case .raycast: .pink
