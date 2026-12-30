@@ -1,6 +1,6 @@
 # Troubleshooting Wahoo
 
-Open the four-tile menu first. In normal use, the first line shows the app and its current desktop. A warning above it points to a problem Wahoo encountered. **Pause Wahoo** releases the shortcuts and suspends window management until you choose **Resume Wahoo**.
+Open the four-tile menu first. In normal use, the first line shows the app and its current desktop. A warning above it points to a problem Wahoo encountered. The pause button in the **Settings** sidebar releases the shortcuts and suspends window management until you choose **Resume Wahoo**.
 
 ## macOS says App Update Required
 
@@ -48,7 +48,7 @@ Use a resizable window that is easy to identify, then try the following in order
 | Open Mission Control and find the destination | Use the number on the desktop label. As of 0.2.0, fullscreen Spaces no longer shift the numbers. Move-and-follow needs an ordinary desktop on the same display. |
 | Press Control and the destination number directly | If macOS does not switch, enable **Switch to Desktop** under **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**. Set it to Control and that number. |
 | Open **Settings → Shortcuts** in Wahoo | Look for a disabled key, a conflict or a missing Mission Control assignment. Use **Retry** after freeing a key. |
-| Select your destination from **Move focused window to** in the menu | If this works, the move itself is available. Check the shortcut, including screenshot keys and any hotkeys owned by other apps. |
+| Select your destination from **Move to** in the menu | If this works, the move itself is available. Check the shortcut, including screenshot keys and any hotkeys owned by other apps. |
 | Check **Options → Assign To** on the app’s Dock icon | Wahoo skips pinned apps and windows on multiple Spaces. Set the assignment to **None** if you want to move them freely. |
 | Try one ordinary window of that app | A single-window move uses a temporary native assignment. Multiple windows require a usable title bar and a simulated drag. Wahoo looks for empty space beside the traffic lights or an exposed window title. It skips a blocked tab strip, toolbar or control. |
 
@@ -66,7 +66,7 @@ If the line crosses a popup, include the Wahoo version, app name, which edge it 
 
 In 0.3.0 and earlier, Wahoo could float a whole browser window when a tab title contained “Settings” or “Preferences”. The other tile then filled the desktop behind it. The same thing could happen with a document or a terminal title. [Update to 0.3.1](../README.md#install) to get the narrower title check.
 
-If a window still floats, focus it and open the four-tile menu. **Tile this window** puts it back in the layout for this session. The default shortcut is **⌥⇧Space**. If only one tab triggers the change, check **This window title** for a saved rule. An [exact-title rule](configuration.md#window-rules) takes priority over **All [app] windows**.
+Press **⌥⇧Space** to tile a floating window temporarily, or choose **Always tile this title** in the four-tile menu to remember it. If only one tab triggers the change, check **Settings → Window Rules**. An [exact-title rule](configuration.md#window-rules) takes priority over app rules.
 
 ## An app takes a moment to tile after reopening
 
@@ -109,20 +109,20 @@ An app can leave an invisible window behind after you close its last window. On 
 ## The layout looks different from the preview
 
 - **Gaps disappeared.** Check [Layout → Spacing](configuration.md#window-spacing). With the switch off, Wahoo leaves no gaps. With **Match macOS** selected, it also uses zero if tiled window margins are off in Desktop & Dock. Select **Custom** to bring back your saved numbers.
-- **A desktop ignores the new layout.** Check **Settings → Layout → Desktops…**. Choose **Default** for that number to follow the gallery, keyboard and Raycast selections.
+- **A desktop ignores the new layout.** Check **Settings → Layout → Desktop Layouts…**. Choose **Default** for that number to follow the gallery, keyboard and Raycast selections.
 - **Centered looks like two columns.** Open a third tiled window. Wahoo uses both halves for a pair and puts the primary in the middle when the third tile arrives.
 - **A different window should be primary.** Focus the tile you want and choose **Arrange window → Make primary**. This appears for secondary tiles in Tall, Wide and Centered. A floating window must be tiled first.
 - **The primary is smaller than the slider suggests.** The percentage applies after margins and gaps. App minimum sizes can limit it. When a stack cannot fit, Wahoo tries extra columns or rows and then other splits. The gallery illustrates the layout without any app-specific size constraints.
 
 ## A move between displays failed
 
-Wait for the screens to settle and check that the destination is showing an ordinary desktop. The number shortcuts move within the current display. Use **Move focused window to → Other display** or [assign a display shortcut](shortcuts.md#move-between-displays). Test with a resizable window and check its Dock assignment. If the new tile cannot fit alongside the existing windows, try floating the window first.
+Wait for the screens to settle and check that the destination is showing an ordinary desktop. The number shortcuts move within the current display. Use **Move to → Other display** or [assign a display shortcut](shortcuts.md#move-between-displays). Test with a resizable window and check its Dock assignment. If the new tile cannot fit alongside the existing windows, try floating the window first.
 
 If the screen arrangement changes while the Mac is locked, let the desktop finish returning after unlock. Wahoo waits for a usable session before retiling.
 
 ## A window keeps floating
 
-Check **Window Rules** for an app, wildcard or exact-title rule. To tile one window, choose **Tile this window** in the menu or Option-drag its title bar to a side edge. Change the app’s rule to **Tile** to make it stick for future windows. Fixed-size windows always float.
+Check **Window Rules** for an app, wildcard or exact-title rule. To tile one window temporarily, press **⌥⇧Space** or Option-drag its title bar to a side edge. Change the app’s rule to **Tile** to make it stick for future windows. Fixed-size windows always float.
 
 ## I can't see an outline
 

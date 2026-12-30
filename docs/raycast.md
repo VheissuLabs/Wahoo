@@ -25,7 +25,7 @@ Use **Show in Finder** to inspect the bundled scripts. Keep the directory inside
 
 ## Commands to try
 
-In Wahoo 0.5.0 or later, open **Settings → Raycast → Available Actions** to browse the available commands. Expand **Desktops and displays**, **Arrange windows** or **Layouts and Settings**. You can also press **⌘F** in Settings and search for `Raycast swap tile left` to reveal that command. Browsing works with the integration off. Run the actual command from Raycast.
+In Wahoo 0.5.0 or later, open **Settings → Raycast → Available Actions** to browse the available commands. Expand **Desktops and displays**, **Arrange windows**, **Current desktop layout**, **Window rules** or **Layouts and Settings**. You can also press **⌘F** in Settings and search for `Raycast swap tile left` to reveal that command. Browsing works with the integration off. Run the actual command from Raycast.
 
 | Search in Raycast | What it does |
 | --- | --- |
@@ -41,7 +41,15 @@ In Wahoo 0.5.0 or later, open **Settings → Raycast → Available Actions** to 
 | **Undo Layout Change** | Reverse the last local layout edit on this desktop and display |
 | **Use Pinwheel Layout**, **Use Dwindle Layout**, **Use Tall Layout**, **Use Wide Layout**, **Use Centered Layout** or **Use Scroll Layout** | Change the saved default. [Desktop overrides](configuration.md#a-different-layout-on-one-desktop) stay in place |
 | **Make Window Primary** | Swap the focused tile with the [primary pane](configuration.md#primary-panes) in Tall, Wide or Centered |
+| **Use Pinwheel on Current Desktop** (also Dwindle, Tall, Wide, Centered and Scroll) | Save a layout for just the current desktop |
+| **Float Current Desktop** | Leave windows free to move and resize on this desktop |
+| **Reset Current Desktop Layout** | Remove this desktop’s override and follow the global default |
+| **Always Float This Title** or **Always Tile This Title** | Save the focused window’s exact title for this app, including any document name |
+| **Reset This Title Rule** | Remove only the exact-title rule. Wildcards and app rules still apply |
+| **Toggle Pause** | Pause window management and release Wahoo shortcuts, or resume and retile |
 | **Open Wahoo Settings** | Open the Settings window |
+
+For example, run **Use Scroll on Current Desktop** on Desktop 4 and **Float Current Desktop** on Desktop 2. **Use Pinwheel Layout** then changes the default for desktops without overrides. These desktop and title commands, and **Toggle Pause**, can take hotkeys in Raycast even though they have no Wahoo shortcut slots.
 
 Each action has one Raycast command, even if you assign [two Wahoo shortcuts](shortcuts.md#use-two-shortcuts-for-one-action). For example, both ⌥H and ⌥← correspond to **Focus Window Left**. See the [full list of command names and IDs](reference.md).
 

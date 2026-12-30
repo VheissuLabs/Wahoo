@@ -129,13 +129,17 @@ struct RaycastSettings: View {
 enum CommandGroup: String, CaseIterable {
   case move = "Desktops and displays"
   case arrange = "Arrange windows"
+  case current = "Current desktop layout"
+  case rules = "Window rules"
   case layouts = "Layouts and Settings"
 
   init(_ action: RaycastAction) {
     switch action.operation {
-    case .desktop, .layout(.display): self = .move
-    case .layout: self = .arrange
-    case .select, .settings: self = .layouts
+    case .shortcut(.desktop), .shortcut(.layout(.display)): self = .move
+    case .shortcut(.layout): self = .arrange
+    case .shortcut(.select), .shortcut(.settings), .togglePause: self = .layouts
+    case .desktopLayout: self = .current
+    case .titleRule: self = .rules
     }
   }
   var actions: [RaycastAction] { RaycastAction.all.filter { CommandGroup($0) == self } }

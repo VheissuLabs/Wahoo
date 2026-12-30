@@ -26,7 +26,7 @@ func checkReference(write: Bool = false) throws {
     ]
     for key in group.actions {
       let second = key.secondary
-      guard let action = RaycastAction.named(key.id), action.operation == key.command,
+      guard let action = RaycastAction.named(key.id), action.operation == .shortcut(key.command),
         second.command == key.command
       else {
         preconditionFailure("Missing action for \(key.id)")
@@ -42,6 +42,17 @@ func checkReference(write: Bool = false) throws {
     }
     lines.append("")
   }
+  lines += [
+    "## Additional Raycast and command-line actions", "",
+    "These commands have no Wahoo shortcut slots. Assign hotkeys in Raycast.", "",
+    "| Raycast command | Command ID |", "| --- | --- |",
+  ]
+  for action in RaycastAction.all {
+    if case .shortcut = action.operation { continue }
+    lines.append("| \(action.title) | `\(action.id)` |")
+    commands.append(action.id)
+  }
+  lines.append("")
   precondition(commands.sorted() == RaycastAction.all.map(\.id).sorted())
   lines += [
     "## Supported keys", "",

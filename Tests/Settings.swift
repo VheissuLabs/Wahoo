@@ -647,7 +647,7 @@ func trace(_ message: String) { print(message) }
       let vertical = max(a.minY, b.minY) - min(a.maxY, b.maxY)
       return max(horizontal, vertical)
     }
-    for (layout, direction) in TileLayout.allCases.map({ ($0, PinwheelDirection.clockwise) })
+    for (layout, direction) in TileLayout.tilingLayouts.map({ ($0, PinwheelDirection.clockwise) })
       + [(.pinwheel, .mirrored)]
     {
       var scene = TileSnapshot(
@@ -710,7 +710,7 @@ func trace(_ message: String) { print(message) }
   @MainActor static func checkPreviews() {
     var prefs = Preferences()
     let asymmetric = EdgePadding(top: 0, right: 7, bottom: 80, left: 26, unit: .pixels)
-    for (layout, direction) in TileLayout.allCases.map({ ($0, PinwheelDirection.clockwise) })
+    for (layout, direction) in TileLayout.tilingLayouts.map({ ($0, PinwheelDirection.clockwise) })
       + [(.pinwheel, .mirrored)]
     {
       prefs.pinwheelDirection = direction
@@ -807,7 +807,7 @@ func trace(_ message: String) { print(message) }
     }
     if output != nil && !interactive {
       model.layoutDesktops = [1, 2, 3, 4]
-      model.preferences.desktopLayouts = [2: .tall, 3: .wide, 4: .centered]
+      model.preferences.desktopLayouts = [2: .float, 3: .pinwheel, 4: .scroll]
       try render(DesktopLayoutSettings(model: model) {}, as: "Desktops")
       try render(PresetPreview(model: model, preset: .vim) {}, as: "Shortcut-preset")
       for group in ShortcutGroup.quick {
@@ -1137,11 +1137,8 @@ func trace(_ message: String) { print(message) }
     holder.rootView = AnyView(DesktopLayoutSettings(model: model) {})
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.14))
     if interactive {
-      try runProbe("DesktopLayout")
-      precondition(
-        model.preferences.desktopLayouts == [3: .dwindle] && model.preferences.layout == .pinwheel)
-      for layout in [TileLayout.tall, .wide, .centered] {
-        try runProbe(layout.rawValue)
+      for layout in TileLayout.allCases {
+        try runProbe("DesktopLayout." + layout.rawValue)
         precondition(
           model.preferences.desktopLayouts == [3: layout] && model.preferences.layout == .pinwheel)
       }

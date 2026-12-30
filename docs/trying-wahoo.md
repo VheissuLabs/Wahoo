@@ -2,7 +2,7 @@
 
 [Get the latest release](https://github.com/VheissuLabs/Wahoo/releases/latest) · [See what changed](changes.md) · [Report a problem](https://github.com/VheissuLabs/Wahoo/issues/new?template=bug.md)
 
-Wahoo automatically arranges windows on your existing macOS desktops. It runs on macOS 26 or later with System Integrity Protection enabled. You can **Pause Wahoo** from the four-tile menu at any time to release the shortcuts and stop tiling.
+Wahoo automatically arranges windows on your existing macOS desktops. It runs on macOS 26 or later with System Integrity Protection enabled. You can use the pause button in the **Settings** sidebar at any time to release the shortcuts and stop tiling.
 
 ## Get set up
 
@@ -27,7 +27,7 @@ Start on a clear desktop with the default Pinwheel layout. Use new, resizable wi
 
 **Try Mirrored in 0.4.0 or later.** With three Pinwheel tiles in their default positions, open **Settings → Layout**. Select **Pinwheel**, then choose **Mirrored** under **Pinwheel direction**. The full-height window moves to the right. The stacked pair moves to the left. Open a fourth tile to fill the bottom right. Choose **Clockwise** to flip the tiles back. This setting applies to every Pinwheel desktop. [Check compatibility](configuration.md#sharing-settings-between-versions) first if your Macs share one settings file.
 
-**Optional desktop check.** With two ordinary desktops on the same display, follow [First launch](../README.md#first-launch) to enable the matching Control–number keys in Mission Control. Focus a test window, choose **Move focused window to** from Wahoo’s menu and pick the other desktop. Wahoo should follow it. Swipe back and check that the remaining tiles have filled the gap.
+**Optional desktop check.** With two ordinary desktops on the same display, follow [First launch](../README.md#first-launch) to enable the matching Control–number keys in Mission Control. Focus a test window, choose **Move to** from Wahoo’s menu and pick the other desktop. Wahoo should follow it. Swipe back and check that the remaining tiles have filled the gap.
 
 **Optional restart check.** Use two different apps with one window each. Turn on [Workspace Memory](workspace-memory.md) and choose **Keep it where it opens**. Swap the tiles and widen one. After a moment, quit one test app and reopen it on the same desktop. Check that both windows return to the sides and sizes you picked.
 

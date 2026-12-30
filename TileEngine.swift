@@ -408,7 +408,14 @@ struct TileEngine {
 
   mutating func finishedRestoring(_ id: ID) { returning[id] = nil }
 
-  func placement(_ w: TileWindow) -> Placement {
+  // Memory and display moves can inspect a new desktop before arrange updates its board.
+  func placement(_ w: TileWindow, in scene: TileSnapshot? = nil) -> Placement {
+    let mode = scene.map { layout(for: w.board, in: $0) } ?? boards[w.board]?.selectedLayout
+    if mode == .float { return .float }
+    return windowPlacement(w)
+  }
+
+  private func windowPlacement(_ w: TileWindow) -> Placement {
     w.resizable ? (manual[w.id] ?? rules.placement(for: w.name)) : .float
   }
 
@@ -508,6 +515,9 @@ struct TileEngine {
   mutating func edit(_ action: LayoutAction, on w: TileWindow, in snapshot: TileSnapshot) -> String?
   {
     let key = w.board
+    if layout(for: key, in: snapshot) == .float {
+      return "Choose a tiling layout for this desktop in Desktop Layouts."
+    }
     guard w.visible, snapshot.byID[w.id]?.ref == w.ref,
       let previous = savedLayout(key, in: snapshot)
     else { return "Window layout changed" }
@@ -613,7 +623,7 @@ struct TileEngine {
         for w in windows where live.contains(w.id) { next[w.id] = targets[w.id] }
         continue
       }
-      let tiles = windows.filter { placement($0) == .tile }
+      let tiles = layout == .float ? [] : windows.filter { windowPlacement($0) == .tile }
       // A limit learned on a larger display may be impossible here. Give
       // the app a fresh chance to fit, preserving the other axis.
       for tile in tiles {
@@ -955,7 +965,8 @@ extension TileEngine {
       return nil
     }
     let moved = after.windows.filter { w in
-      guard w.visible, w.resizable, placement(w) == .float, let prior = previous[w.id],
+      guard w.visible, w.resizable, layout(for: w.board, in: after) != .float,
+        placement(w) == .float, let prior = previous[w.id],
         prior.visible, prior.ref == w.ref, prior.board == w.board, prior.frame.contains(drag.start),
         before.areas[w.board] == after.areas[w.board],
         !before.incomplete.contains(w.board), !after.incomplete.contains(w.board),

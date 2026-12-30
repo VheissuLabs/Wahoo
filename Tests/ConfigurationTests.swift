@@ -29,6 +29,12 @@ func checkConfiguration() throws {
   }
   print("Workspace Memory defaults, explicit choices, invalid values and round trips passed")
   try checkSpacing(in: folder)
+  let desktops = try Configuration.decode(
+    Data(#"{"desktopLayouts":{"2":"Float","3":"Pinwheel","4":"Scroll"}}"#.utf8))
+  precondition(desktops.preferences.desktopLayouts == [2: .float, 3: .pinwheel, 4: .scroll])
+  let decoded = try Configuration.decode(desktops.encoded())
+  precondition(decoded == desktops)
+  precondition((try? Configuration.decode(Data(#"{"layout":"Float"}"#.utf8))) == nil)
   let mixed = try Configuration.decode(
     Data(#"{"layout":"Pinwheel","desktopLayouts":{"3":"Dwindle","5":"Pinwheel"}}"#.utf8))
   precondition(mixed.preferences.desktopLayouts == [3: .dwindle, 5: .pinwheel])
@@ -100,7 +106,7 @@ func checkConfiguration() throws {
   precondition(primaryCopy == primary)
   let normalized = try Configuration.decode(Data(#"{"primaryPanes":{"Tall":{"percent":60}}}"#.utf8))
   precondition(normalized == (try? Configuration.decode(Data("{}".utf8))))
-  for mode in TileLayout.allCases {
+  for mode in TileLayout.tilingLayouts {
     let launch = primary.preferences.overridingLayout(arguments: ["--" + mode.rawValue.lowercased()]
     )
     precondition(

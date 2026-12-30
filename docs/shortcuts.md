@@ -124,7 +124,7 @@ For example, these dotfile bindings use Control–Option–Command with H/L, K/J
 
 ## Move between displays
 
-On a Mac with two screens, focus a resizable window and choose **Move focused window to → Other display**. With three or more displays, choose **Previous display** or **Next display**. The order wraps from left to right, then top to bottom for screens at the same horizontal position.
+On a Mac with two screens, focus a resizable window and choose **Move to → Other display**. With three or more displays, choose **Previous display** or **Next display**. The order wraps from left to right, then top to bottom for screens at the same horizontal position.
 
 Wahoo moves just that window to the ordinary desktop already active on the destination display. It leaves Mission Control's desktop selection alone. A tile joins the destination layout. A floating window keeps its relative position and size where possible. Wahoo checks the result with WindowServer.
 

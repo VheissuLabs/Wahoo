@@ -106,7 +106,9 @@ struct DisplayMove: Equatable {
     else { throw Problem.unavailable }
     guard scene.incomplete.isDisjoint(with: [key, w.board]) else { throw Problem.missing }
     var frame = translate(w.frame, from: source, to: area)
-    if engine.placement(w) == .tile {
+    var destination = w
+    destination.board = key
+    if engine.placement(destination, in: scene) == .tile {
       // Build the prospective layout without changing any existing window.
       var preview = engine
       var projected = scene

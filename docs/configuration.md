@@ -233,19 +233,23 @@ Change direction while Wahoo is running to flip existing tiles. On launch, Wahoo
 
 ## A different layout on one desktop
 
-Choose **Layout → Desktops…** and change a desktop from **Default** to **Pinwheel**, **Dwindle**, **Tall**, **Wide**, **Centered** or **Scroll**. The gallery, menu layout choices, keyboard shortcuts and Raycast layout commands set the default. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
+In the four-tile menu, **Layout** changes just the numbered desktop shown in the menu. **Default (Pinwheel)** follows the global layout, while **Pinwheel** keeps that desktop on Pinwheel even if the default changes.
+
+To manage all desktops, choose **Settings → Layout → Desktop Layouts…** and change a desktop from **Default** to **Pinwheel**, **Dwindle**, **Tall**, **Wide**, **Centered**, **Scroll** or **Float**. The gallery, layout shortcuts and Raycast commands such as **Use Tall Layout** set the default. **Use Tall on Current Desktop** sets an override, and **Reset Current Desktop Layout** removes it. An explicit choice stays in force when you change the default. **Use Default for All** clears every override.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="desktops-dark.png">
-  <img src="desktops-light.png" alt="Desktop 1 follows the default while desktops 2, 3 and 4 use Tall, Wide and Centered" width="672">
+  <img src="desktops-light.png" alt="Desktop 1 follows the default while desktops 2, 3 and 4 use Float, Pinwheel and Scroll" width="464">
 </picture>
 
-For example, keep Pinwheel everywhere except Desktop 3.
+Choose **Float** to move and resize windows freely. Wahoo restores the pre-tiling frame when available. Window rules and manual tiling choices apply again when you switch back to a tiling layout. Float is available only as a desktop override. Remove Float overrides before using this file with Wahoo 0.10.6 or earlier.
+
+For example, float windows on Desktop 2, tile Desktop 3 with Pinwheel and scroll through windows on Desktop 4.
 
 ```json
 {
   "layout": "Pinwheel",
-  "desktopLayouts": { "3": "Dwindle" }
+  "desktopLayouts": { "2": "Float", "3": "Pinwheel", "4": "Scroll" }
 }
 ```
 
@@ -318,7 +322,7 @@ Reopen Wahoo and check the file. On another Mac, stow the package before startin
 
 ## Window rules
 
-Use **Settings → Window Rules → Add Rule** for an app, or focus a window and open the Wahoo menu to save a rule for its current title. Let Wahoo fill in the app identifier. Wahoo checks exact titles first, then wildcard titles, then the app rule. Without a rule, ordinary resizable windows tile and recognized Settings and Preferences panels float.
+Use **Settings → Window Rules → Add Rule** for an app, or focus a window and choose **Always float this title** or **Always tile this title** in the Wahoo menu. This saves the exact window title for that app, including any document name. Untitled windows only offer a temporary toggle. Let Wahoo fill in the app identifier. Wahoo checks exact titles first, then wildcard titles, then the app rule. Without a rule, ordinary resizable windows tile and recognized Settings and Preferences panels float.
 
 Choose **Wildcard title** and enter a pattern like `Settings - *`. Each `*` matches zero or more characters. The whole title must match, including spaces and capitalization. Every other character is literal. Include at least one non-star character, or choose **All windows** instead. For a literal asterisk, choose **Exact title**.
 

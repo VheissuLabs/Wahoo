@@ -7,8 +7,8 @@
 <p align="center">Automatic window tiling on your existing macOS Spaces.</p>
 
 <p align="center">
-  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.6/Wahoo-0.10.6.dmg"><strong>Download for Mac</strong></a>
-  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.6/Wahoo-0.10.6.zip">ZIP</a>
+  <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.11.0/Wahoo-0.11.0.dmg"><strong>Download for Mac</strong></a>
+  · <a href="https://github.com/VheissuLabs/Wahoo/releases/download/v0.11.0/Wahoo-0.11.0.zip">ZIP</a>
   · <a href="https://github.com/VheissuLabs/Wahoo/releases/latest">Release notes</a>
   · <a href="LICENSE">MIT License</a>
 </p>
@@ -25,6 +25,8 @@ Wahoo lives in the menu bar. Open a window and it takes a tile. Move it to anoth
 </p>
 
 **[Try Wahoo in five minutes](docs/trying-wahoo.md)** · [Keyboard shortcuts](docs/shortcuts.md) · [Dotfiles](docs/configuration.md) · [Raycast](docs/raycast.md) · [All actions](docs/reference.md) · [Troubleshooting](docs/troubleshooting.md)
+
+**[New in 0.11.0](docs/changes.md#0110)** · Choose a layout for the current desktop from the menu, float an entire desktop, or use 12 new Raycast commands.
 
 **[Fixed in 0.10.6](docs/changes.md#0106)** · The focus outline follows square and rounded window corners.
 
@@ -66,7 +68,7 @@ This uses the [VheissuLabs tap](https://github.com/VheissuLabs/homebrew-tap). Us
 
 ### Direct download
 
-Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.6/Wahoo-0.10.6.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.10.6/Wahoo-0.10.6.zip), unzip it and move **Wahoo.app** to **Applications**.
+Open the [disk image](https://github.com/VheissuLabs/Wahoo/releases/download/v0.11.0/Wahoo-0.11.0.dmg) and drag **Wahoo** to **Applications**. If you downloaded the [ZIP](https://github.com/VheissuLabs/Wahoo/releases/download/v0.11.0/Wahoo-0.11.0.zip), unzip it and move **Wahoo.app** to **Applications**.
 
 **General → Updates → View Latest Release** opens the GitHub release in your browser. To update, quit Wahoo, replace the app in Applications and open it again.
 
@@ -127,7 +129,7 @@ Mission Control owns **Control–number**. Wahoo leaves those keys to macOS, eve
 
 **Each action has two independent shortcut slots.** In **Settings → Shortcuts**, edit **Toggle floating** or **Open Settings** at the top of the list. Expand **Focus a window** to see how **⌥H** and **⌥←** both focus left. To give any action a second shortcut, click **+** under **Secondary**, press the keys and choose **Save**. [Keyboard guide](docs/shortcuts.md) · [Action IDs and defaults](docs/reference.md)
 
-**Pause Wahoo** suspends tiling, outlines and monitor recovery, and releases the shortcuts. **Resume Wahoo** registers your enabled shortcuts and retiles.
+The pause button at the bottom of the **Settings** sidebar suspends tiling, outlines and monitor recovery, and releases the shortcuts. Choose **Resume Wahoo** in the four-tile menu to register your enabled shortcuts and retile.
 
 **Arrange window** lets you [resize, temporarily maximize or undo a layout change](docs/shortcuts.md#resize-maximize-or-undo) on the focused desktop. These actions also work through Raycast. Assign keys in Shortcuts if you want them.
 
@@ -181,7 +183,9 @@ Choose a layout with a primary pane when you want to keep an editor, browser or 
 
 Open **Settings → Layout → Adjust panes…** to [change the size or side](docs/configuration.md#primary-panes). With two windows, Centered uses a side-by-side split until the third arrives. To put a different tile in the primary pane, focus it and choose **Arrange window → Make primary** or drag it onto the current primary.
 
-Choose **Layout → Desktops…** to [set a different layout for a desktop](docs/configuration.md#a-different-layout-on-one-desktop). Set it back to **Default** to follow the main layout again.
+Open the four-tile menu and expand **Layout** to change the current desktop. The menu shows the active layout beside the label. **Float** leaves windows free to move, **Pinwheel** tiles them automatically and **Scroll** arranges them in a strip. Choose **Default** to follow the global layout again.
+
+Set the global layout in **Settings → Layout**. Open **Desktop Layouts…** there to [review or change every desktop](docs/configuration.md#a-different-layout-on-one-desktop).
 
 ### Preview and spacing
 
@@ -224,12 +228,14 @@ Both options start off. Wahoo 0.8.4 and earlier reject the new configuration key
 - With **Swap tiles**, drag the title bar onto another display and release there. Wahoo can move the tile even if most of the window is still on the first display.
 - With **three Pinwheel tiles**, drag either stacked window to the **top or bottom third of the tall window**. Release when the outline covers the slot you want. For example, drag window 3 to the lower third of window 1 to put 3 below 1 and give window 2 the entire right column. Drag it back to the lower third of 2 to reverse the move. A fourth window fills the open corner.
 - Hold **Option** as you drop a tile to float it at that position. An ordinary drag moves a floating window freely.
-- To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⌥⇧Space** or choose **Tile this window** in the menu. These actions affect only that window and leave saved app rules intact.
+- To snap a floating window back, **Option-drag its title bar to the left or right screen edge**. Release while the outline marks your preferred slot. For stacked tiles, move up or down along the edge to pick a slot. Let go of Option before dropping to keep the window floating. You can also press **⌥⇧Space**. These actions affect only that window and leave saved app rules intact.
 - Drag an inside edge to resize adjacent tiles together. You can change the drag behavior or turn off divider resizing under **Layout**.
 
 ## Window rules
 
-The menu acts on the focused window. **Float this window** and **Tile this window** are temporary. **All [app] windows** and **This window title** save rules. Exact titles take priority over wildcard titles, then app rules.
+Choose **Always float this title** or **Always tile this title** in the Wahoo menu. One click saves the exact title for the focused app and applies it to matching windows now and when they reopen. Hover over the action to see the title. Remove the rule under **Settings → Window Rules** to return to the previous behavior.
+
+Use **⌥⇧Space** for a temporary change. For an untitled window the menu also offers a temporary change. Exact titles take priority over wildcard titles, then app rules.
 
 To match changing titles, choose **Settings → Window Rules → Add Rule**, select an app, then choose **Wildcard title**. Use `Settings - *` for a family of settings panes, `*.pdf` for PDF filenames, or `*Preview*` for titles containing Preview. Choose **Float** or **Tile** and save. [Matching details and configuration](docs/configuration.md#window-rules)
 
@@ -264,13 +270,13 @@ Wahoo saves layouts, appearance, shortcuts, app rules and other preferences in *
 
 ## Raycast
 
-Turn on **Settings → Raycast → Enable Raycast commands** and click **Copy Folder Path**. In Raycast 2, open **Settings → Script Commands**, turn on the upper-right switch and click **+** beside **Script Folders**. Press **⇧⌘G**, paste the path and choose the folder. Run **Open Wahoo Settings** in Raycast to check the connection. Then try **Move Window to Desktop 3** or **Stack Window at Bottom Left**. To use Raycast hotkeys, switch off the matching Wahoo shortcuts. [Connect Raycast](docs/raycast.md)
+Turn on **Settings → Raycast → Enable Raycast commands** and click **Copy Folder Path**. In Raycast 2, open **Settings → Script Commands**, turn on the upper-right switch and click **+** beside **Script Folders**. Press **⇧⌘G**, paste the path and choose the folder. Run **Open Wahoo Settings** in Raycast to check the connection. Try **Use Scroll on Current Desktop**, **Always Float This Title** or **Toggle Pause**. Run **Reload Script Commands** in Raycast after upgrading if new commands are missing. To use Raycast hotkeys, switch off the matching Wahoo shortcuts. [Connect Raycast](docs/raycast.md)
 
 ## General and native Spaces
 
 **General** includes optional login startup and a temporary desktop number beside the icon. **Refresh the Dock when a display connects** is on by default. It restarts the Dock once after an added display settles to restore desktop shortcuts. Turn it off to keep the Dock running. Wahoo still remaps screens and retiles after display changes.
 
-**Move focused window to → Other display** sends a resizable window to the ordinary desktop already open on your second screen. With three or more screens, choose **Previous display** or **Next display**. Wahoo retiles the two desktops and keeps floating windows floating. [Display controls and shortcuts](docs/shortcuts.md#move-between-displays)
+**Move to → Other display** sends a resizable window to the ordinary desktop already open on your second screen. With three or more screens, choose **Previous display** or **Next display**. Wahoo retiles the two desktops and keeps floating windows floating. [Display controls and shortcuts](docs/shortcuts.md#move-between-displays)
 
 For an app with a single ordinary window, Wahoo briefly assigns the process to the destination Space and immediately releases the assignment. With multiple windows it uses a title-bar drag while switching desktops, then restores the pointer. Custom title bars and covered controls can prevent the gesture. Wahoo checks that the window arrived and reflows the desktop it left, even while that desktop is inactive.
 

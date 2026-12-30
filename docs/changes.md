@@ -1,5 +1,17 @@
 # What changed in Wahoo
 
+## 0.11.0
+
+[Download Wahoo 0.11.0](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.11.0) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.
+
+**Choose a layout for the current desktop.** Open **Layout** in the menu bar to set an override. Try Float on Desktop 2, Pinwheel on Desktop 3 and Scroll on Desktop 4. Choose Default to follow the global layout again. Set the global layout and review all desktops under **Settings → Layout**.
+
+**Remember a window by title.** The menu’s Float and Tile actions now save the exact title for that app, which can include a document name. Manage rules under **Settings → Window Rules**. Use ⌥⇧Space for a temporary change. Pause is in the Settings sidebar, and Resume appears in the menu while paused.
+
+**12 new Raycast commands** bring the total to 57. Set or reset the current desktop layout, save or clear an exact-title rule, or toggle pause. Existing layout commands still change the global default. Run **Reload Script Commands** in Raycast to refresh the list.
+
+Existing settings carry over. Remove Float desktop overrides before using the configuration with Wahoo 0.10.6 or earlier.
+
 ## 0.10.6
 
 [Download Wahoo 0.10.6](https://github.com/VheissuLabs/Wahoo/releases/tag/v0.10.6) or quit Wahoo, run `brew upgrade --cask vheissulabs/tap/wahoo` and reopen it.

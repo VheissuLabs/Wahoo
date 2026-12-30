@@ -107,7 +107,7 @@ struct Preferences: Equatable {
 
   static func layoutOverride(arguments: [String] = CommandLine.arguments) -> TileLayout? {
     let flags = Set(arguments)
-    return TileLayout.allCases.first {
+    return TileLayout.tilingLayouts.first {
       flags.contains("--" + $0.rawValue.lowercased())
         || ($0 == .pinwheel && flags.contains("--fib"))
         || ($0 == .dwindle && flags.contains("--tile"))
@@ -129,7 +129,9 @@ struct Preferences: Equatable {
     hasLegacyData: Bool = false
   ) -> Self {
     var prefs = Self()
-    if let name = store.string(forKey: "layout"), let layout = TileLayout(savedName: name) {
+    if let name = store.string(forKey: "layout"), let layout = TileLayout(savedName: name),
+      layout != .float
+    {
       prefs.layout = layout
     }
     func points(_ key: String) -> Int {

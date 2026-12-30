@@ -266,7 +266,7 @@ final class WorkspaceMemory {
         scene.active.contains(w.board), !scene.incomplete.contains(candidate.move.destination),
         context.addresses[candidate.move.destination] == candidate.destination,
         context.addresses[w.board] == candidate.source,
-        engine.placement(w) == .tile || w.frame.near(candidate.initial)
+        engine.placement(w, in: scene) == .tile || w.frame.near(candidate.initial)
       else { return false }
       return true
     }
@@ -332,14 +332,14 @@ final class WorkspaceMemory {
       guard let address = context.addresses[key], let area = scene.areas[key],
         !scene.incomplete.contains(key)
       else { continue }
-      for w in windows where fresh.contains(w.ref) && engine.placement(w) == .float {
+      for w in windows where fresh.contains(w.ref) && engine.placement(w, in: scene) == .float {
         if let frame = profile.homes.first(where: {
           $0.app == w.name.bundle && $0.desktop == address
         })?.floating {
           result.floats[w.ref] = frame.frame(in: area)
         }
       }
-      let tiles = windows.filter { engine.placement($0) == .tile }
+      let tiles = windows.filter { engine.placement($0, in: scene) == .tile }
       guard tiles.count > 1,
         ready.contains(key) || tiles.contains(where: { fresh.contains($0.ref) }),
         tiles.allSatisfy({ context.apps[$0.name.bundle] == $0.ref && pending[$0.ref] == nil })
@@ -375,13 +375,13 @@ final class WorkspaceMemory {
         let area = scene.areas[key], let windows = groups[key], let board = engine.boards[key],
         engine.maximized[key] == nil
       else { continue }
-      let tiles = windows.filter { engine.placement($0) == .tile }
+      let tiles = windows.filter { engine.placement($0, in: scene) == .tile }
       var names = [ID: String]()
       for w in windows where w.visible && pending[w.ref] == nil && kept[w.ref] == nil {
         let bundle = w.name.bundle
         guard context.apps[bundle] == w.ref else { continue }
         let floating: WorkspaceFrame?
-        if engine.placement(w) == .tile {
+        if engine.placement(w, in: scene) == .tile {
           guard engine.targets[w.id]?.near(w.frame) == true else { continue }
           names[w.id] = bundle
           floating = nil

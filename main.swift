@@ -129,7 +129,7 @@ if CommandLine.arguments.contains("--preview") {
   for w in snapshot.windows {
     let space = snapshot.numbers[w.board.space] ?? 0
     print(
-      "Desktop", space, w.name.app, w.id, engine.placement(w).rawValue,
+      "Desktop", space, w.name.app, w.id, engine.placement(w, in: snapshot).rawValue,
       engine.layout(for: w.board, in: snapshot).rawValue,
       w.frame,
       snapshot.incomplete.contains(w.board)
@@ -205,7 +205,10 @@ if CommandLine.arguments.contains("--check-menu") {
   while controls.loadingMenu && ProcessInfo.processInfo.systemUptime - begin < 5 {
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
   }
-  precondition(menu.items.compactMap { $0.representedObject as? TileLayout } == TileLayout.allCases)
+  precondition(
+    menu.items.first { $0.title.hasPrefix("Layout") }?.submenu?.items.compactMap {
+      $0.representedObject as? TileLayout
+    } == TileLayout.allCases)
   for item in menu.items where !item.isSeparatorItem {
     print(item.title, item.submenu.map { "(\($0.items.count) choices)" } ?? "")
     if item.isEnabled && item.submenu == nil {

@@ -239,8 +239,17 @@ case "Clear", "ClearSecond":
   press("AXButton", "Save")
 case "SetupAccess": press("AXButton", "setup.access")
 case "Preset": press("AXButton", "Apply Preset")
-case "DesktopLayout": press("AXRadioButton", "Dwindle")
-case "Tall", "Wide", "Centered": press("AXRadioButton", page)
+case let request where request.hasPrefix("DesktopLayout."):
+  let choice = String(request.dropFirst("DesktopLayout.".count))
+  press("AXPopUpButton", "desktop.layout.3")
+  press("AXMenuItem", choice)
+  for _ in 0..<30 {
+    let value = read(control("AXPopUpButton", "desktop.layout.3"), "AXValue") as? String
+    if value == choice { exit(0) }
+    Thread.sleep(forTimeInterval: 0.04)
+  }
+  print("Desktop layout did not change to " + choice)
+  exit(4)
 case "PanesCancel", "PanesApply":
   press("AXRadioButton", "Right")
   press("AXRadioButton", "Bottom")
@@ -287,6 +296,8 @@ case "Raycast":
   for (name, title) in [
     ("Desktops and displays", "Move Window to Desktop 4"),
     ("Arrange windows", "Make Window Primary"),
+    ("Current desktop layout", "Float Current Desktop"),
+    ("Window rules", "Reset This Title Rule"),
     ("Layouts and Settings", "Open Wahoo Settings"),
   ] {
     press("AXDisclosureTriangle", "raycast." + name)
